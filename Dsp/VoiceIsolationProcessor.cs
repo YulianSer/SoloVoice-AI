@@ -61,7 +61,7 @@ public sealed class VoiceIsolationProcessor : IDisposable
     private int _enrollWritePos;
     private int _enrollTargetSamples;
 
-    // 5-second A/B Test Recorder
+    // 10-second A/B Test Recorder
     private volatile bool _isRecordingAbTest;
     private float[]? _abRawBuffer;
     private float[]? _abProcessedBuffer;
@@ -166,7 +166,7 @@ public sealed class VoiceIsolationProcessor : IDisposable
         _tseEngine.ApplyEnrollment(null);
     }
 
-    public void StartAbTestRecording(float seconds = 5f)
+    public void StartAbTestRecording(float seconds = 10f)
     {
         int samples = (int)(seconds * SampleRate);
         _abRawBuffer = new float[samples];

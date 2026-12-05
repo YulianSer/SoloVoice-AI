@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     private bool _suppressUiEvents;
     private bool _isInstallingVbCable;
     private bool _windowsMicRestoredOnExit;
+    private Action? _darkDialogPrimaryAction;
 
     public MainWindow()
     {
@@ -113,44 +114,66 @@ public partial class MainWindow : Window
         LblCardProfile.Text = Loc.Pick("Голосовой профиль", "Voice Profile");
         ResetProfileBtn.Content = Loc.Pick("Сбросить", "Reset");
 
-        LblCardTest.Text = Loc.Pick("Проверка микрофона", "Microphone Test");
-        RecordAbBtn.Content = Loc.Pick("🔴 Записать тест (5 сек)", "🔴 Record Test (5s)");
+        LblCardTest.Text = Loc.Pick("Проверка микрофона (10 сек)", "Microphone Test (10s)");
+        LblTestDesc.Text = Loc.Pick(
+            "Запишите 10 секунд речи, чтобы сравнить необработанный звук («Оригинал») и очищенный («С обработкой») или послушать себя в реальном времени.",
+            "Record 10 seconds of speech to compare raw ('Original') vs. isolated ('Processed') audio, or monitor your voice live.");
+        RecordAbBtn.Content = Loc.Pick("🔴 Записать тест (10 сек)", "🔴 Record Test (10s)");
         PlayRawBtn.Content = Loc.Pick("▶ Оригинал", "▶ Original");
         PlayCleanBtn.Content = Loc.Pick("▶ С обработкой", "▶ Processed");
 
         LblRightHeader.Text = Loc.Pick("Параметры обработки голоса", "Voice Processing Settings");
         LblPresetMaxTitle.Text = Loc.Pick("Максимум", "Maximum");
         LblPresetMaxSub.Text = Loc.Pick("Шумное окружение", "Noisy environment");
+        PresetMaxRadio.ToolTip = Loc.Pick(
+            "Максимальное отделение вашего голоса от громких разговоров рядом, телевизора и бытового шума.",
+            "Maximum separation of your voice from nearby conversations, TV audio, and loud room noise.");
+
         LblPresetBalTitle.Text = Loc.Pick("Сбалансированный", "Balanced");
         LblPresetBalSub.Text = Loc.Pick("Повседневное общение", "Everyday calls");
+        PresetBalancedRadio.ToolTip = Loc.Pick(
+            "Универсальный баланс между подавлением фоновых звуков и естественностью тембра для Discord, игр и звонков.",
+            "Balanced suppression of background noise and natural vocal warmth for Discord, gaming, and calls.");
+
         LblPresetSoftTitle.Text = Loc.Pick("Мягкий", "Gentle");
         LblPresetSoftSub.Text = Loc.Pick("Тихое помещение", "Quiet room");
+        PresetSoftRadio.ToolTip = Loc.Pick(
+            "Деликатная очистка лёгкого гула ПК и комнаты с сохранением максимума живых обертонов.",
+            "Gentle cleanup of light PC fan and room hum while preserving maximum natural room air.");
 
         LblSliderTse.Text = Loc.Pick("Изоляция целевого голоса (AI TSE)", "Target Voice Isolation (AI TSE)");
         LblSliderTseDesc.Text = Loc.Pick(
-            "Нейросеть отделяет ваш голос по частотным характеристикам от посторонней речи и фоновых шумов",
-            "Separates your vocal characteristics from background speech and ambient room noise");
+            "Отделяет именно ваш голос (по записанному образцу) от чужих разговоров и фонового шума. Чем выше %, тем сильнее глушатся посторонние голоса и громкий фон; на меньших значениях остаётся больше естественной акустики комнаты.",
+            "Separates your enrolled voice from other people talking and room noise. Higher % suppresses background chatter and loud noise more strongly; lower % keeps more natural room acoustics.");
 
         LblSliderAgc.Text = Loc.Pick("Выравнивание громкости (Auto Gain)", "Volume Leveling (Auto Gain)");
         LblSliderAgcDesc.Text = Loc.Pick(
-            "Плавно выравнивает тихие и громкие участки речи до комфортного уровня",
-            "Smoothly balances quiet and loud speech segments to a consistent level");
-
-        LblSliderSilence.Text = Loc.Pick("Приглушение пауз", "Idle Silence Cleanup");
-        LblSliderSilenceDesc.Text = Loc.Pick("Смягчает остаточный фон в тишине", "Attenuates residual floor during silence");
-        LblSliderGain.Text = Loc.Pick("Усиление (Gain)", "Output Gain");
-        LblSliderGainDesc.Text = Loc.Pick("Выходной уровень сигнала", "Master output level");
+            "Автоматически удерживает речь на ровной комфортной громкости: плавно подтягивает тихие фразы (если вы отодвинулись от микрофона) и мягко сдерживает резкие вскрики без перегруза. В паузах усиление замораживается и не вытягивает шум.",
+            "Automatically keeps your speech at a steady comfortable volume: gently boosts quiet speech (when leaning back) and tames sudden loud shouts without clipping. Freezes gain during silence so background noise is never boosted.");
 
         StudioToneCheck.Content = Loc.Pick(
-            "Студийная коррекция тембра и мягкий де-эссер",
-            "Studio tone enhancement & soft de-esser");
+            "Выравнивание голоса и тембра (Студийный EQ и де-эссер)",
+            "Voice & Tone Leveling (Studio EQ & Soft De-Esser)");
+        LblStudioToneDesc.Text = Loc.Pick(
+            "Выравнивает звучание и частотный баланс самого голоса: добавляет естественную плотность и чёткость дикции, сглаживает перепады между слогами и мягко убирает резкие свистящие звуки («с», «ц», «ш»).",
+            "Balances the tonal quality and dynamics of your voice: adds natural chest warmth and speech clarity, evens out syllable transitions, and gently tames harsh sibilants ('s', 'sh', 'ch').");
+
+        LblSliderSilence.Text = Loc.Pick("Приглушение пауз", "Idle Silence Cleanup");
+        LblSliderSilenceDesc.Text = Loc.Pick(
+            "Плавно убирает остаточный шорох, дыхание и тихий гул комнаты, когда вы молчите, не обрезая начала и окончания слов.",
+            "Smoothly attenuates residual room hum, keyboard clicks, and breathing while you are silent without chopping word edges.");
+
+        LblSliderGain.Text = Loc.Pick("Усиление (Gain)", "Output Gain");
+        LblSliderGainDesc.Text = Loc.Pick(
+            "Ручная подстройка итоговой громкости микрофона (в дБ), уходящей в Discord, игры и звонки после всей обработки.",
+            "Manual adjustment of final microphone output volume (in dB) sent to Discord, games, and calls after processing.");
 
         CloseToTrayCheck.Content = Loc.Pick(
             "Сворачивать в область уведомлений при закрытии окна",
             "Minimize to system tray when closing the window");
         LblAutoSwitchNote.Text = Loc.Pick(
-            "Виртуальный микрофон назначается в системе при запуске и автоматически отключается при выходе.",
-            "Virtual microphone is set automatically while running and restored to your physical mic on exit.");
+            "При закрытии на крестик программа продолжает работать в трее у часов. Виртуальный микрофон включается в Windows автоматически при запуске и возвращается на обычный при выходе.",
+            "Closing the window keeps SoloVoice AI running in the system tray. Virtual microphone is set automatically while running and restored to your physical mic on exit.");
 
         // Voice Changer Tab
         LblVcPresetsHeader.Text = Loc.Pick("Выберите эффект модуляции:", "Select a voice effect:");
@@ -174,9 +197,21 @@ public partial class MainWindow : Window
         LblVcCustomHeader.Text = Loc.Pick("Ручная настройка эффекта", "Custom Effect Controls");
         LblVcCustomSub.Text = Loc.Pick("Тонкая регулировка параметров выбранного пресета:", "Fine-tune the active voice effect parameters:");
         LblVcPitch.Text = Loc.Pick("Высота тона (Pitch)", "Pitch Shift");
+        LblVcPitchDesc.Text = Loc.Pick(
+            "Сдвигает тон голоса вниз в глубокий бас (влево) или вверх в высокий голос (вправо) в полутонах.",
+            "Shifts your voice pitch down into a deep bass register (left) or higher (right) in semitones.");
         LblVcBass.Text = Loc.Pick("Низкие частоты (Bass)", "Low-End Resonance");
+        LblVcBassDesc.Text = Loc.Pick(
+            "Усиливает грудные басовые частоты и суб-октаву для плотного, массивного звучания.",
+            "Boosts warm chest frequencies and sub-octave bass resonance for a heavier vocal tone.");
         LblVcDrive.Text = Loc.Pick("Насыщенность / Модуляция", "Drive & Modulation");
+        LblVcDriveDesc.Text = Loc.Pick(
+            "Регулирует силу спецэффекта пресета: перегруз рации, синтетический тембр робота или вибрато.",
+            "Controls effect character intensity: walkie-talkie grit, synthetic robot ring-mod, or vibrato.");
         LblVcEcho.Text = Loc.Pick("Пространство и эхо", "Echo & Space");
+        LblVcEchoDesc.Text = Loc.Pick(
+            "Добавляет объёмную реверберацию и акустическое эхо большого зала или пещеры.",
+            "Adds spatial reverb and acoustic echo depth like a large hall or cavern.");
         ResetVcBtn.Content = Loc.Pick("↺ Отключить модуляцию", "↺ Disable Voice Changer");
 
         // Enrollment Modal (Clean, natural human conversational prompt!)
@@ -212,9 +247,39 @@ public partial class MainWindow : Window
         RefreshEnrollmentSummary();
         SyncMonitorButtonsVisual();
         UpdateSliderLabels();
+        UpdatePresetExplanation();
         UpdateVcSliderLabels();
         UpdateMasterPowerVisuals();
         UpdateVoiceChangerVisuals();
+    }
+
+    private sealed class DarkTrayColorTable : Forms.ProfessionalColorTable
+    {
+        public override System.Drawing.Color ToolStripDropDownBackground => System.Drawing.Color.FromArgb(17, 22, 34);
+        public override System.Drawing.Color MenuBorder => System.Drawing.Color.FromArgb(42, 55, 82);
+        public override System.Drawing.Color MenuItemSelected => System.Drawing.Color.FromArgb(37, 49, 77);
+        public override System.Drawing.Color MenuItemSelectedGradientBegin => System.Drawing.Color.FromArgb(37, 49, 77);
+        public override System.Drawing.Color MenuItemSelectedGradientEnd => System.Drawing.Color.FromArgb(37, 49, 77);
+        public override System.Drawing.Color MenuItemBorder => System.Drawing.Color.FromArgb(79, 70, 229);
+        public override System.Drawing.Color ImageMarginGradientBegin => System.Drawing.Color.FromArgb(17, 22, 34);
+        public override System.Drawing.Color ImageMarginGradientMiddle => System.Drawing.Color.FromArgb(17, 22, 34);
+        public override System.Drawing.Color ImageMarginGradientEnd => System.Drawing.Color.FromArgb(17, 22, 34);
+        public override System.Drawing.Color SeparatorDark => System.Drawing.Color.FromArgb(38, 50, 74);
+        public override System.Drawing.Color SeparatorLight => System.Drawing.Color.FromArgb(38, 50, 74);
+    }
+
+    private sealed class DarkTrayMenuRenderer : Forms.ToolStripProfessionalRenderer
+    {
+        public DarkTrayMenuRenderer() : base(new DarkTrayColorTable())
+        {
+            RoundedEdges = false;
+        }
+
+        protected override void OnRenderItemText(Forms.ToolStripItemTextRenderEventArgs e)
+        {
+            e.TextColor = System.Drawing.Color.White;
+            base.OnRenderItemText(e);
+        }
     }
 
     private void SetupSystemTray()
@@ -222,17 +287,25 @@ public partial class MainWindow : Window
         _iconActive = TrayIconBuilder.CreateTrayIcon(active: true);
         _iconPaused = TrayIconBuilder.CreateTrayIcon(active: false);
 
-        var menu = new Forms.ContextMenuStrip();
-        _trayOpenItem = new Forms.ToolStripMenuItem("Open SoloVoice AI");
+        var menu = new Forms.ContextMenuStrip
+        {
+            ShowImageMargin = false,
+            BackColor = System.Drawing.Color.FromArgb(17, 22, 34),
+            ForeColor = System.Drawing.Color.White,
+            Font = new System.Drawing.Font("Segoe UI", 9.5f, System.Drawing.FontStyle.Regular),
+            Renderer = new DarkTrayMenuRenderer(),
+            Padding = new Forms.Padding(4)
+        };
+        _trayOpenItem = new Forms.ToolStripMenuItem("Open SoloVoice AI") { ForeColor = System.Drawing.Color.White, Padding = new Forms.Padding(8, 4, 8, 4) };
         _trayOpenItem.Click += (_, _) => Dispatcher.Invoke(RestoreFromTray);
 
-        _trayToggleItem = new Forms.ToolStripMenuItem("Toggle Voice Isolation");
+        _trayToggleItem = new Forms.ToolStripMenuItem("Toggle Voice Isolation") { ForeColor = System.Drawing.Color.White, Padding = new Forms.Padding(8, 4, 8, 4) };
         _trayToggleItem.Click += (_, _) => Dispatcher.Invoke(ToggleMasterFilter);
 
-        _trayVcItem = new Forms.ToolStripMenuItem("Toggle Voice Changer");
+        _trayVcItem = new Forms.ToolStripMenuItem("Toggle Voice Changer") { ForeColor = System.Drawing.Color.White, Padding = new Forms.Padding(8, 4, 8, 4) };
         _trayVcItem.Click += (_, _) => Dispatcher.Invoke(ToggleVoiceChangerMaster);
 
-        _trayExitItem = new Forms.ToolStripMenuItem("Exit");
+        _trayExitItem = new Forms.ToolStripMenuItem("Exit") { ForeColor = System.Drawing.Color.White, Padding = new Forms.Padding(8, 4, 8, 4) };
         _trayExitItem.Click += (_, _) => Dispatcher.Invoke(ExitApplication);
 
         menu.Items.Add(_trayOpenItem);
@@ -386,6 +459,7 @@ public partial class MainWindow : Window
             VcPresetAlienRadio.IsChecked = _settings.VoicePreset == VoiceChangerPreset.AlienUfo;
 
             UpdateSliderLabels();
+            UpdatePresetExplanation();
             UpdateVcSliderLabels();
             UpdateMasterPowerVisuals();
             UpdateVoiceChangerVisuals();
@@ -394,6 +468,25 @@ public partial class MainWindow : Window
         {
             _suppressUiEvents = false;
         }
+    }
+
+    private void UpdatePresetExplanation()
+    {
+        LblPresetExplain.Text = _settings.ActivePreset switch
+        {
+            FilterPreset.MaxIsolation => Loc.Pick(
+                "Режим «Максимум»: усиленное отсечение громких чужих разговоров, телевизора и сильного шума в комнате.",
+                "Maximum Mode: strongest isolation against nearby conversations, TV audio, and loud room noise."),
+            FilterPreset.Balanced => Loc.Pick(
+                "Режим «Сбалансированный»: оптимальное сочетание чистого подавления фона и живого голоса для игр и звонков.",
+                "Balanced Mode: optimal blend of clean background suppression and natural voice warmth for calls and gaming."),
+            FilterPreset.SoftStudio => Loc.Pick(
+                "Режим «Мягкий»: деликатная очистка лёгкого гула ПК для тихой комнаты с максимумом естественного тембра.",
+                "Gentle Mode: light ambient hum cleanup for quiet rooms while preserving maximum natural acoustics."),
+            _ => Loc.Pick(
+                "Ручной режим: активны ваши индивидуальные настройки параметров обработки ниже.",
+                "Custom Mode: using your manually adjusted processing settings below.")
+        };
     }
 
     private void UpdateSliderLabels()
@@ -417,17 +510,16 @@ public partial class MainWindow : Window
 
     private void RefreshEnrollmentSummary()
     {
+        EnrollmentStatusText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 255, 255));
         if (!_audioEngine.Processor.TseEngine.IsModelLoaded)
         {
             EnrollmentStatusText.Text = $"⚠️ {_audioEngine.Processor.TseEngine.ModelDiagnostics}";
-            EnrollmentStatusText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(253, 164, 175));
         }
         else if (_enrollment.IsEnrolled)
         {
             EnrollmentStatusText.Text = Loc.Pick(
                 "✅ Голосовой профиль активен. Нейросеть выделяет ваш голос и отсекает постороннюю речь на фоне.",
                 "✅ Voice profile active. Isolating your voice from background speech and ambient noise.");
-            EnrollmentStatusText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(110, 231, 183));
             EnrollVoiceBtn.Content = Loc.Pick("🎙 Обновить образец голоса (12 сек)", "🎙 Update Voice Sample (12s)");
         }
         else
@@ -435,7 +527,6 @@ public partial class MainWindow : Window
             EnrollmentStatusText.Text = Loc.Pick(
                 "Запишите короткий образец своего голоса (12 секунд), чтобы нейросеть выделяла именно ваш тембр среди окружающих разговоров и шума.",
                 "Record a 12-second sample of your voice so the AI model can isolate your vocal profile from surrounding speech and noise.");
-            EnrollmentStatusText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(253, 186, 116));
             EnrollVoiceBtn.Content = Loc.Pick("🎙 Записать образец голоса (12 сек)", "🎙 Record Voice Sample (12s)");
         }
     }
@@ -462,7 +553,7 @@ public partial class MainWindow : Window
                 sub.Text = _enrollment.IsEnrolled
                     ? Loc.Pick("Активно выделение целевого голоса", "Target speaker isolation enabled")
                     : Loc.Pick("Создайте голосовой профиль слева", "Create a voice profile on the left");
-                sub.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(110, 231, 183));
+                sub.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 255, 255));
             }
             if (_trayIcon != null && _iconActive != null) _trayIcon.Icon = _iconActive;
         }
@@ -470,15 +561,15 @@ public partial class MainWindow : Window
         {
             if (bd != null)
             {
-                bd.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(30, 36, 50));
-                bd.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(100, 116, 139));
+                bd.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(26, 32, 46));
+                bd.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(71, 85, 105));
             }
-            if (dot != null) dot.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(100, 116, 139));
+            if (dot != null) dot.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(71, 85, 105));
             if (title != null) title.Text = Loc.Pick("ОБРАБОТКА ПРИОСТАНОВЛЕНА", "PROCESSING PAUSED");
             if (sub != null)
             {
                 sub.Text = Loc.Pick("Сигнал микрофона передаётся напрямую", "Microphone audio passes through unfiltered");
-                sub.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(148, 163, 184));
+                sub.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 255, 255));
             }
             if (_trayIcon != null && _iconPaused != null) _trayIcon.Icon = _iconPaused;
         }
@@ -559,19 +650,18 @@ public partial class MainWindow : Window
         string sign = tel.AgcGainDb >= 0 ? "+" : "";
         AiAgcBadgeText.Text = $"{engineLabel}  •  AGC: {sign}{tel.AgcGainDb:F1} dB";
 
+        SuppressedStatusText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 255, 255));
         if (tel.IsOtherVoiceSuppressed)
         {
             SuppressedStatusText.Text = Loc.Pick(
                 $"Подавлено: -{tel.SuppressionReductionDb:F0} дБ (фон {tel.SuppressedOtherDb:F0} дБ)",
                 $"Suppressed: -{tel.SuppressionReductionDb:F0} dB (floor {tel.SuppressedOtherDb:F0} dB)");
-            SuppressedStatusText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(52, 211, 153));
         }
         else
         {
             SuppressedStatusText.Text = tel.SuppressedOtherDb > -52f
                 ? Loc.Pick($"Фон: {tel.SuppressedOtherDb:F0} дБ", $"Ambient: {tel.SuppressedOtherDb:F0} dB")
                 : Loc.Pick("Фоновый шум отсутствует", "Low ambient floor");
-            SuppressedStatusText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(148, 163, 184));
         }
 
         if (!string.IsNullOrEmpty(_audioEngine.ActiveError))
@@ -616,18 +706,20 @@ public partial class MainWindow : Window
 
         if (_audioEngine.Processor.IsRecordingAbTest)
         {
-            float ab = _audioEngine.Processor.AbTestProgress * 100f;
-            RecordAbBtn.Content = Loc.Pick($"⏺ Запись... {ab:F0}%", $"⏺ Recording... {ab:F0}%");
+            float progress = _audioEngine.Processor.AbTestProgress;
+            float ab = progress * 100f;
+            int remSec = Math.Max(1, (int)Math.Ceiling((1f - progress) * 10f));
+            RecordAbBtn.Content = Loc.Pick($"⏺ Запись... {remSec} сек ({ab:F0}%)", $"⏺ Recording... {remSec}s ({ab:F0}%)");
             AbStatusText.Text = Loc.Pick("Говорите в микрофон...", "Speak into your microphone...");
         }
         else if (RecordAbBtn.Content is string rs && rs.StartsWith("⏺"))
         {
-            RecordAbBtn.Content = Loc.Pick("🔴 Записать тест (5 сек)", "🔴 Record Test (5s)");
+            RecordAbBtn.Content = Loc.Pick("🔴 Записать тест (10 сек)", "🔴 Record Test (10s)");
             var (raw, clean) = _audioEngine.Processor.GetAbTestBuffers();
             bool has = raw != null && clean != null;
             PlayRawBtn.IsEnabled = has;
             PlayCleanBtn.IsEnabled = has;
-            AbStatusText.Text = Loc.Pick("Тест записан", "Sample ready");
+            AbStatusText.Text = Loc.Pick("Тест записан (10 сек)", "10s sample ready");
         }
     }
 
@@ -799,6 +891,7 @@ public partial class MainWindow : Window
         _suppressUiEvents = false;
 
         UpdateSliderLabels();
+        UpdatePresetExplanation();
         _audioEngine.Processor.UpdateSettings(_settings);
         SaveConfiguration();
     }
@@ -810,6 +903,7 @@ public partial class MainWindow : Window
         _settings.StudioTonePolish = StudioToneCheck.IsChecked == true;
 
         UpdateSliderLabels();
+        UpdatePresetExplanation();
         _audioEngine.Processor.UpdateSettings(_settings);
         SaveConfiguration();
     }
@@ -837,6 +931,40 @@ public partial class MainWindow : Window
         EnrollmentModal.Visibility = Visibility.Collapsed;
     }
 
+    private void ShowDarkDialog(string title, string body, string primaryText, Action? onPrimary = null, string? secondaryText = null)
+    {
+        DarkDialogTitle.Text = title;
+        DarkDialogBody.Text = body;
+        DarkDialogPrimaryBtn.Content = primaryText;
+        _darkDialogPrimaryAction = onPrimary;
+
+        if (!string.IsNullOrEmpty(secondaryText))
+        {
+            DarkDialogSecondaryBtn.Content = secondaryText;
+            DarkDialogSecondaryBtn.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            DarkDialogSecondaryBtn.Visibility = Visibility.Collapsed;
+        }
+
+        DarkDialogModal.Visibility = Visibility.Visible;
+    }
+
+    private void DarkDialogPrimaryBtn_Click(object sender, RoutedEventArgs e)
+    {
+        DarkDialogModal.Visibility = Visibility.Collapsed;
+        var act = _darkDialogPrimaryAction;
+        _darkDialogPrimaryAction = null;
+        act?.Invoke();
+    }
+
+    private void DarkDialogSecondaryBtn_Click(object sender, RoutedEventArgs e)
+    {
+        DarkDialogModal.Visibility = Visibility.Collapsed;
+        _darkDialogPrimaryAction = null;
+    }
+
     private void CompleteVoiceEnrollment()
     {
         var (ok, msg, updatedEnrollment) = _audioEngine.Processor.FinishVoiceEnrollment();
@@ -850,32 +978,31 @@ public partial class MainWindow : Window
             SaveConfiguration();
         }
 
-        System.Windows.MessageBox.Show(this, msg,
+        ShowDarkDialog(
             ok ? Loc.Pick("Голосовой профиль создан", "Voice Profile Created") : Loc.Pick("Повторите запись", "Recording Incomplete"),
-            MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            msg,
+            "OK");
     }
 
     private void ResetEnrollmentBtn_Click(object sender, RoutedEventArgs e)
     {
-        var confirm = System.Windows.MessageBox.Show(
-            this,
+        ShowDarkDialog(
+            Loc.Pick("Сброс голосового профиля", "Reset Voice Profile"),
             Loc.Pick(
                 "Удалить сохранённый голосовой профиль, чтобы записать образец заново?",
                 "Delete your saved voice profile so you can record a fresh voice sample?"),
-            Loc.Pick("Сброс голосового профиля", "Reset Voice Profile"),
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
+            Loc.Pick("Удалить", "Delete"),
+            onPrimary: () =>
+            {
+                _audioEngine.Processor.ResetEnrollment();
+                _enrollment = new NeuralVoiceEnrollment();
+                AppStorage.DeleteSavedFiles();
+                SaveConfiguration();
 
-        if (confirm != MessageBoxResult.Yes)
-            return;
-
-        _audioEngine.Processor.ResetEnrollment();
-        _enrollment = new NeuralVoiceEnrollment();
-        AppStorage.DeleteSavedFiles();
-        SaveConfiguration();
-
-        RefreshEnrollmentSummary();
-        UpdateMasterPowerVisuals();
+                RefreshEnrollmentSummary();
+                UpdateMasterPowerVisuals();
+            },
+            secondaryText: Loc.Pick("Отмена", "Cancel"));
     }
 
     // --- Self-Monitoring & A/B Test ---
@@ -918,8 +1045,8 @@ public partial class MainWindow : Window
         PlayRawBtn.IsEnabled = false;
         PlayCleanBtn.IsEnabled = false;
 
-        _audioEngine.Processor.StartAbTestRecording(5f);
-        RecordAbBtn.Content = Loc.Pick("⏺ Запись... 0%", "⏺ Recording... 0%");
+        _audioEngine.Processor.StartAbTestRecording(10f);
+        RecordAbBtn.Content = Loc.Pick("⏺ Запись... 10 сек (0%)", "⏺ Recording... 10s (0%)");
     }
 
     private void PlayRawBtn_Click(object sender, RoutedEventArgs e)

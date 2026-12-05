@@ -26,6 +26,20 @@ namespace SoloVoiceSetup
         [DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();
 
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        public static void ApplyDarkTitleBar(IntPtr handle)
+        {
+            try
+            {
+                int useDark = 1;
+                if (DwmSetWindowAttribute(handle, 20, ref useDark, 4) != 0)
+                    DwmSetWindowAttribute(handle, 19, ref useDark, 4);
+            }
+            catch { }
+        }
+
         [STAThread]
         private static int Main(string[] args)
         {
@@ -148,8 +162,9 @@ namespace SoloVoiceSetup
             MinimizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Color.FromArgb(11, 15, 23);
-            ForeColor = Color.FromArgb(241, 245, 249);
+            ForeColor = Color.White;
             Font = new Font("Segoe UI", 9.5f);
+            HandleCreated += (s, e) => Program.ApplyDarkTitleBar(Handle);
 
             var ico = LogoPainter.LoadEmbeddedIcon();
             if (ico != null) Icon = ico;
@@ -308,8 +323,8 @@ namespace SoloVoiceSetup
         private readonly Color BorderSubtle = Color.FromArgb(38, 50, 74);
         private readonly Color AccentIndigo = Color.FromArgb(99, 102, 241);
         private readonly Color AccentEmerald = Color.FromArgb(16, 185, 129);
-        private readonly Color TextPrimary = Color.FromArgb(241, 245, 249);
-        private readonly Color TextSecondary = Color.FromArgb(148, 163, 184);
+        private readonly Color TextPrimary = Color.White;
+        private readonly Color TextSecondary = Color.FromArgb(235, 240, 248);
 
         private bool _isEn;
         private readonly bool _dotNetAlreadyInstalled;
@@ -350,6 +365,7 @@ namespace SoloVoiceSetup
             BackColor = BgDeep;
             ForeColor = TextPrimary;
             Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
+            HandleCreated += (s, e) => Program.ApplyDarkTitleBar(Handle);
 
             var ico = LogoPainter.LoadEmbeddedIcon();
             if (ico != null) Icon = ico;
