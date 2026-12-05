@@ -1,0 +1,187 @@
+using System.Diagnostics;
+using SoloVoice.Audio;
+using SoloVoice.Dsp;
+
+namespace SoloVoice;
+
+public partial class App : System.Windows.Application
+{
+    protected override void OnStartup(System.Windows.StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        if (e.Args.Any(a => string.Equals(a, "--check", StringComparison.OrdinalIgnoreCase)))
+        {
+            int code = RunSelfCheck();
+            Shutdown(code);
+            return;
+        }
+
+        var mainWin = new MainWindow();
+        MainWindow = mainWin;
+
+        SessionEnding += (_, _) => mainWin.RestoreRealMicInWindowsSafe();
+        Exit += (_, _) => mainWin.RestoreRealMicInWindowsSafe();
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => mainWin.RestoreRealMicInWindowsSafe();
+        DispatcherUnhandledException += (_, _) => mainWin.RestoreRealMicInWindowsSafe();
+
+        mainWin.Show();
+    }
+
+    private static int RunSelfCheck()
+    {
+        var log = new System.Text.StringBuilder();
+        void Log(string line)
+        {
+            Console.WriteLine(line);
+            log.AppendLine(line);
+        }
+
+        string reportPath = System.IO.Path.Combine(AppContext.BaseDirectory, "selfcheck_report.txt");
+        try
+        {
+            var captures = AudioDeviceManager.GetCaptureDevices();
+            var renders = AudioDeviceManager.GetRenderDevices();
+            Log($"[SoloVoice v2 Check] Capture devices: {captures.Count}, Render devices: {renders.Count}");
+
+            using var proc = new VoiceIsolationProcessor();
+            Log($"[SoloVoice v2 Check] {proc.TseEngine.ModelDiagnostics}");
+            if (!proc.TseEngine.IsModelLoaded)
+            {
+                System.IO.File.WriteAllText(reportPath, log.ToString());
+                return 2;
+            }
+
+            // If real speech WAV test files exist in temp, run true two-speaker verification!
+            string spk1EnrollWav = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "sv_test_me_enroll.raw");
+            string spk1TestWav = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "sv_test_me_speak.raw");
+            string spk2RoommateWav = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "sv_test_other.raw");
+
+            float[] ReadRawFloat48k(string p)
+            {
+                byte[] b = System.IO.File.ReadAllBytes(p);
+                float[] f = new float[b.Length / 4];
+                Buffer.BlockCopy(b, 0, f, 0, b.Length);
+                return f;
+            }
+
+            if (System.IO.File.Exists(spk1EnrollWav) && System.IO.File.Exists(spk1TestWav) && System.IO.File.Exists(spk2RoommateWav))
+            {
+                float[] enrollPcm = ReadRawFloat48k(spk1EnrollWav);
+                float[] mePcm = ReadRawFloat48k(spk1TestWav);
+                float[] otherPcm = ReadRawFloat48k(spk2RoommateWav);
+
+                var (enrOk, enrMsg, enrObj) = proc.TseEngine.CreateEnrollmentFrom48kAudio(enrollPcm);
+                proc.SetEnrollment(enrObj);
+                Log($"[SoloVoice v2 Real-Speech Check] Enrollment OK={enrOk}: {enrMsg}");
+
+                float[] outBufReal = new float[256];
+                double meInSq = 0, meOutSq = 0;
+                int meCount = 0;
+
+                long tStart = Stopwatch.GetTimestamp();
+                for (int pos = 0; pos + 256 <= mePcm.Length; pos += 256)
+                {
+                    var slice = mePcm.AsSpan(pos, 256);
+                    proc.Process(slice, outBufReal, 0.5f, 16f);
+                    if (pos > 24000) // skip initial 0.5s filter settle
+                    {
+                        for (int i = 0; i < 256; i++)
+                        {
+                            meInSq += slice[i] * slice[i];
+                            meOutSq += outBufReal[i] * outBufReal[i];
+                        }
+                        meCount += 256;
+                    }
+                }
+                long tElapsed = Stopwatch.GetTimestamp() - tStart;
+                double audioSec = mePcm.Length / 48000.0;
+                double wallMs = tElapsed * 1000.0 / Stopwatch.Frequency;
+                double rtfReal = (wallMs / 1000.0) / audioSec;
+
+                // Feed 0.4s silence gap then Speaker 2 (Roommate)
+                float[] zeroHop = new float[256];
+                for (int h = 0; h < 75; h++) proc.Process(zeroHop, outBufReal, 0.5f, 16f);
+
+                double othInSq = 0, othOutSq = 0;
+                int othCount = 0;
+                for (int pos = 0; pos + 256 <= otherPcm.Length; pos += 256)
+                {
+                    var slice = otherPcm.AsSpan(pos, 256);
+                    proc.Process(slice, outBufReal, 0.5f, 16f);
+                    if (pos > 24000)
+                    {
+                        for (int i = 0; i < 256; i++)
+                        {
+                            othInSq += slice[i] * slice[i];
+                            othOutSq += outBufReal[i] * outBufReal[i];
+                        }
+                        othCount += 256;
+                    }
+                }
+
+                double meInDb = 10 * Math.Log10(meInSq / Math.Max(1, meCount) + 1e-10);
+                double meOutDb = 10 * Math.Log10(meOutSq / Math.Max(1, meCount) + 1e-10);
+                double othInDb = 10 * Math.Log10(othInSq / Math.Max(1, othCount) + 1e-10);
+                double othOutDb = 10 * Math.Log10(othOutSq / Math.Max(1, othCount) + 1e-10);
+
+                Log($"[SoloVoice v2 Real-Speech Check] Speed: RTF={rtfReal:F3} (~{rtfReal * 100.0 / Environment.ProcessorCount:F2}% total system CPU)");
+                Log($"[SoloVoice v2 Real-Speech Check] TARGET MY VOICE: In={meInDb:F1} dB -> Out={meOutDb:F1} dB");
+                Log($"[SoloVoice v2 Real-Speech Check] OTHER SPEAKER:   In={othInDb:F1} dB -> Out={othOutDb:F1} dB (Suppressed by {othInDb - othOutDb:F1} dB!)");
+                System.IO.File.WriteAllText(reportPath, log.ToString());
+                return 0;
+            }
+            // Fallback synthetic check if raw files aren't staged
+            proc.StartVoiceEnrollmentRecording(6.0f);
+            float[] inBuf = new float[256];
+            float[] outBuf = new float[256];
+            double phase = 0.0;
+            int totalHops6s = 6 * 48000 / 256;
+            for (int hop = 0; hop < totalHops6s; hop++)
+            {
+                for (int n = 0; n < 256; n++)
+                {
+                    double t = (hop * 256 + n) / 48000.0;
+                    double f0 = 128.0 + 12.0 * Math.Sin(2.0 * Math.PI * 2.5 * t);
+                    phase += 2.0 * Math.PI * f0 / 48000.0;
+                    inBuf[n] = (float)(0.20 * Math.Sin(phase) + 0.12 * Math.Sin(2 * phase) + 0.08 * Math.Sin(3 * phase) + 0.04 * Math.Sin(4 * phase));
+                }
+                proc.Process(inBuf, outBuf, 0.1f, 16f);
+            }
+
+            var (ok, msg, _) = proc.FinishVoiceEnrollment();
+            Log($"[SoloVoice v2 Check] Enrollment OK={ok}: {msg}");
+            if (!ok)
+            {
+                System.IO.File.WriteAllText(reportPath, log.ToString());
+                return 3;
+            }
+
+            // 2. Benchmark real-time streaming speed over 1.0 second of audio (187.5 hops = 48,000 samples)
+            long t0 = Stopwatch.GetTimestamp();
+            for (int hop = 0; hop < 188; hop++)
+            {
+                for (int n = 0; n < 256; n++)
+                {
+                    phase += 2.0 * Math.PI * 130.0 / 48000.0;
+                    inBuf[n] = (float)(0.20 * Math.Sin(phase) + 0.12 * Math.Sin(2 * phase) + 0.08 * Math.Sin(3 * phase));
+                }
+                proc.Process(inBuf, outBuf, 0.5f, 16f);
+            }
+            long elapsedTicks = Stopwatch.GetTimestamp() - t0;
+            double cpuMs = elapsedTicks * 1000.0 / Stopwatch.Frequency;
+            double rtf = cpuMs / 1000.0;
+            Log($"[SoloVoice v2 Check] Streaming 1000 ms audio took {cpuMs:F1} ms wall time (RTF={rtf:F3}, ~{rtf * 100.0 / Environment.ProcessorCount:F2}% total CPU)");
+            Log($"[SoloVoice v2 Check] Output={proc.Telemetry.OutputDb:F1} dBFS, NeuralActive={proc.Telemetry.IsNeuralTseActive}");
+
+            System.IO.File.WriteAllText(reportPath, log.ToString());
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            log.AppendLine($"[SoloVoice v2 Check Error] {ex}");
+            System.IO.File.WriteAllText(reportPath, log.ToString());
+            return 1;
+        }
+    }
+}

@@ -1,0 +1,719 @@
+<Window x:Class="SoloVoice.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="SoloVoice AI"
+        Width="1020" Height="820"
+        MinWidth="940" MinHeight="750"
+        WindowStartupLocation="CenterScreen"
+        Loaded="Window_Loaded"
+        Background="#0A0D14"
+        Foreground="#F1F5F9"
+        FontFamily="Segoe UI Variable Display, Segoe UI"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="0"
+                            ResizeBorderThickness="6"
+                            GlassFrameThickness="0"
+                            CornerRadius="14"
+                            UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
+
+    <Border BorderBrush="#243047" BorderThickness="1.2" Background="#0A0D14">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="52"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Header Bar -->
+            <Border Grid.Row="0" Background="#0E131D" BorderBrush="#1C2536" BorderThickness="0,0,0,1"
+                    MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid Margin="18,0,12,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Brand -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Margin="0,0,10,0">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#10B981" Offset="0"/>
+                                    <GradientStop Color="#4F46E5" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <TextBlock Text="🎙" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="SoloVoice AI" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="#F8FAFC"/>
+                        <Border Background="#182235" CornerRadius="6" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="HeaderSubtitleText" Text="Real-Time AI Voice Isolation" FontSize="11" Foreground="#94A3B8"/>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Live CPU & Latency Badge -->
+                    <Border Grid.Column="2" Background="#131B2A" BorderBrush="#23304A" BorderThickness="1"
+                            CornerRadius="8" Padding="10,4" VerticalAlignment="Center" Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="7" Height="7" Fill="#10B981" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                            <TextBlock x:Name="PerfBadgeText" Text="CPU: 1.5%  •  Latency: ~26 ms"
+                                       FontSize="11.5" Foreground="#CBD5E1" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Language & Window Controls -->
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="LangSwitchBtn" Style="{StaticResource TitleBarButtonStyle}" Width="46" Margin="0,0,6,0"
+                                Click="LangSwitchBtn_Click" ToolTip="Switch language / Сменить язык">
+                            <TextBlock x:Name="LangSwitchText" Text="RU" FontSize="11.5" FontWeight="Bold" Foreground="#A5B4FC"/>
+                        </Button>
+                        <Button x:Name="TrayBtn" Style="{StaticResource TitleBarButtonStyle}" Width="68" Margin="0,0,4,0"
+                                Click="HideToTrayButton_Click">
+                            <TextBlock x:Name="TrayBtnText" Text="▾ В трей" FontSize="11.5" Foreground="#94A3B8"/>
+                        </Button>
+                        <Button x:Name="ExitBtn" Style="{StaticResource TitleBarButtonStyle}" Width="72" Margin="0,0,6,0"
+                                Click="FullExitButton_Click">
+                            <TextBlock x:Name="ExitBtnText" Text="⏻ Выход" FontSize="11.5" Foreground="#FDA4AF"/>
+                        </Button>
+                        <Button Style="{StaticResource TitleBarButtonStyle}" Content="—" Click="MinimizeButton_Click"/>
+                        <Button Style="{StaticResource TitleBarButtonStyle}" Content="✕" Click="CloseButton_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Main Content Workspace -->
+            <Grid Grid.Row="1" Margin="18,12,18,14">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- HERO STATUS & LIVE METERS CARD -->
+                <Border Grid.Row="0" Background="#121826" BorderBrush="#232E45" BorderThickness="1" CornerRadius="14" Padding="18,14" Margin="0,0,0,12">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="295"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Left: Master Power Toggle & Status -->
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,18,0">
+                            <Button x:Name="MasterToggleButton" Click="MasterToggleButton_Click" Cursor="Hand" Height="56">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="PowerBd" Background="#0F2E26" BorderBrush="#10B981" BorderThickness="1.5" CornerRadius="12" Padding="14,8">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border x:Name="PowerDotWrap" Width="34" Height="34" CornerRadius="17" Background="#10B981" Margin="0,0,12,0">
+                                                    <TextBlock Text="⚡" FontSize="16" Foreground="#052E16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="MasterTitleText" Text="ИЗОЛЯЦИЯ АКТИВНА" FontSize="13" FontWeight="Bold" Foreground="#ECFDF5"/>
+                                                    <TextBlock x:Name="MasterSubText" Text="Активна фильтрация голоса" FontSize="11" Foreground="#6EE7B7"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+
+                            <Border Background="#161F30" BorderBrush="#25324C" BorderThickness="1"
+                                    CornerRadius="9" Padding="11,7" Margin="0,10,0,0">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse x:Name="LiveStateDot" Width="9" Height="9" Fill="#10B981" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="LiveStateText" Text="Готов к работе" FontSize="12" FontWeight="SemiBold" Foreground="#CBD5E1"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Right: Continuous Audio Meters -->
+                        <Grid Grid.Column="1" VerticalAlignment="Center">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- 1. Input Meter -->
+                            <StackPanel Grid.Row="0" Margin="0,0,0,9">
+                                <Grid Margin="0,0,0,3">
+                                    <TextBlock x:Name="LblMeterInput" Text="Входной сигнал микрофона" FontSize="11.5" Foreground="#94A3B8"/>
+                                    <TextBlock x:Name="InputDbText" Text="-65 dB" FontSize="11.5" Foreground="#94A3B8" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Grid x:Name="InputMeterTrack" Height="10">
+                                    <Border Background="#1B2334" CornerRadius="5"/>
+                                    <Border x:Name="InputMeterFill" HorizontalAlignment="Left" Width="0" CornerRadius="5">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Color="#38BDF8" Offset="0"/>
+                                                <GradientStop Color="#818CF8" Offset="0.75"/>
+                                                <GradientStop Color="#F43F5E" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                </Grid>
+                            </StackPanel>
+
+                            <!-- 2. Suppressed Background & Voices Meter -->
+                            <StackPanel Grid.Row="1" Margin="0,0,0,9">
+                                <Grid Margin="0,0,0,3">
+                                    <TextBlock x:Name="LblMeterSuppressed" Text="Подавляемый фоновый шум и речь" FontSize="11.5" FontWeight="SemiBold" Foreground="#FDBA74"/>
+                                    <TextBlock x:Name="SuppressedStatusText" Text="Фон чист" FontSize="11.5" FontWeight="SemiBold" Foreground="#94A3B8" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Grid x:Name="SuppressedMeterTrack" Height="10">
+                                    <Border Background="#1B2334" CornerRadius="5"/>
+                                    <Border x:Name="SuppressedMeterFill" HorizontalAlignment="Left" Width="0" CornerRadius="5">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Color="#F59E0B" Offset="0"/>
+                                                <GradientStop Color="#EF4444" Offset="0.65"/>
+                                                <GradientStop Color="#F43F5E" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <Border x:Name="SuppressedPeakMarker" Width="2.5" Height="13" Background="#FDA4AF"
+                                            HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="1"/>
+                                </Grid>
+                            </StackPanel>
+
+                            <!-- 3. Output Meter -->
+                            <StackPanel Grid.Row="2">
+                                <Grid Margin="0,0,0,3">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="LblMeterOutput" Text="Выходной сигнал (очищенный голос)" FontSize="11.5" Foreground="#E2E8F0" FontWeight="SemiBold"/>
+                                        <Border Background="#16283A" BorderBrush="#0EA5E9" BorderThickness="1" CornerRadius="5" Padding="6,1" Margin="8,0,0,0">
+                                            <TextBlock x:Name="AiAgcBadgeText" Text="AI TSE • AGC: 0.0 dB" FontSize="10" Foreground="#7DD3FC" FontWeight="SemiBold"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock x:Name="OutputDbText" Text="-∞" FontSize="11.5" Foreground="#10B981" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Grid x:Name="OutputMeterTrack" Height="10">
+                                    <Border Background="#1B2334" CornerRadius="5"/>
+                                    <Border x:Name="OutputMeterFill" HorizontalAlignment="Left" Width="0" CornerRadius="5">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Color="#059669" Offset="0"/>
+                                                <GradientStop Color="#10B981" Offset="0.7"/>
+                                                <GradientStop Color="#34D399" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- TAB NAVIGATION BAR -->
+                <Border Grid.Row="1" Background="#101522" BorderBrush="#222D44" BorderThickness="1" CornerRadius="11" Padding="4" Margin="0,0,0,12" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="TabIsolationRadio" IsChecked="True" Checked="MainTabRadio_Checked" Cursor="Hand">
+                            <RadioButton.Template>
+                                <ControlTemplate TargetType="RadioButton">
+                                    <Border x:Name="TabBd" Background="Transparent" CornerRadius="8" Padding="18,7">
+                                        <TextBlock x:Name="TabTxt" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontSize="12.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="TabBd" Property="Background" Value="#25314D"/>
+                                            <Setter TargetName="TabTxt" Property="Foreground" Value="#F8FAFC"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </RadioButton.Template>
+                        </RadioButton>
+
+                        <RadioButton x:Name="TabVoiceChangerRadio" Checked="MainTabRadio_Checked" Cursor="Hand" Margin="4,0,0,0">
+                            <RadioButton.Template>
+                                <ControlTemplate TargetType="RadioButton">
+                                    <Border x:Name="TabBd" Background="Transparent" CornerRadius="8" Padding="18,7">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock x:Name="TabTxt" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontSize="12.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                            <Border x:Name="VcActivePill" Background="#10B981" CornerRadius="5" Padding="6,1" Margin="8,0,0,0" Visibility="Collapsed">
+                                                <TextBlock x:Name="VcActivePillText" Text="ON" FontSize="10" FontWeight="Bold" Foreground="#052E16"/>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="TabBd" Property="Background" Value="#31255A"/>
+                                            <Setter TargetName="TabTxt" Property="Foreground" Value="#F8FAFC"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </RadioButton.Template>
+                        </RadioButton>
+                    </StackPanel>
+                </Border>
+
+                <!-- TAB 1: VOICE ISOLATION WORKSPACE -->
+                <Grid x:Name="IsolationTabGrid" Grid.Row="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="430"/>
+                        <ColumnDefinition Width="14"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- LEFT COLUMN -->
+                    <StackPanel Grid.Column="0">
+                        <!-- Card 1: Audio Devices -->
+                        <Border Background="#121826" BorderBrush="#232E45" BorderThickness="1" CornerRadius="14" Padding="16,12" Margin="0,0,0,12">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <TextBlock x:Name="LblCardDevices" Text="Аудиоустройства" FontSize="13.5" FontWeight="Bold" Foreground="#F8FAFC" VerticalAlignment="Center"/>
+                                    <Button x:Name="RefreshDevicesBtn" Style="{StaticResource ModernButtonStyle}" Padding="9,4" FontSize="11.5" HorizontalAlignment="Right"
+                                            Click="RefreshDevicesButton_Click" Content="↻ Обновить"/>
+                                </Grid>
+
+                                <TextBlock x:Name="LblInputMic" Text="Входное устройство (микрофон):" FontSize="11.5" Foreground="#94A3B8" Margin="0,0,0,4"/>
+                                <ComboBox x:Name="InputMicCombo" Style="{StaticResource DarkComboBoxStyle}"
+                                          SelectionChanged="InputMicCombo_SelectionChanged" Margin="0,0,0,8"/>
+
+                                <TextBlock x:Name="LblOutputCable" Text="Виртуальный аудиовыход:" FontSize="11.5" Foreground="#94A3B8" Margin="0,0,0,4"/>
+                                <ComboBox x:Name="OutputCableCombo" Style="{StaticResource DarkComboBoxStyle}"
+                                          SelectionChanged="OutputCableCombo_SelectionChanged" Margin="0,0,0,8"/>
+
+                                <Border x:Name="CableStatusCard" Background="#1A1D36" BorderBrush="#4F46E5" BorderThickness="1" CornerRadius="10" Padding="11,7">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="CableStatusText"
+                                                   Text="Проверка виртуального аудиокабеля..."
+                                                   FontSize="11.5" Foreground="#E2E8F0" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <Button x:Name="OpenCableWizardBtn" Grid.Column="1" Style="{StaticResource PrimaryButtonStyle}"
+                                                Padding="10,6" FontSize="11.5" Content="Инструкция" Click="OpenCableWizardBtn_Click"/>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Card 2: Voice Profile -->
+                        <Border Background="#121826" BorderBrush="#312E81" BorderThickness="1.3" CornerRadius="14" Padding="16,13" Margin="0,0,0,12">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <TextBlock x:Name="LblCardProfile" Text="Голосовой профиль" FontSize="13.5" FontWeight="Bold" Foreground="#F8FAFC" VerticalAlignment="Center"/>
+                                    <Button x:Name="ResetProfileBtn" Style="{StaticResource ModernButtonStyle}" Padding="8,3" FontSize="11"
+                                            Foreground="#FDA4AF" BorderBrush="#4C1D2E" HorizontalAlignment="Right"
+                                            Content="Сбросить" Click="ResetEnrollmentBtn_Click"/>
+                                </Grid>
+
+                                <TextBlock x:Name="EnrollmentStatusText"
+                                           Text="Запишите короткий образец голоса, чтобы нейросеть выделяла ваш тембр и подавляла окружающую речь."
+                                           FontSize="11.5" Foreground="#A5B4FC" TextWrapping="Wrap" Margin="0,0,0,10"/>
+
+                                <Button x:Name="EnrollVoiceBtn" Style="{StaticResource PrimaryButtonStyle}" Padding="12,10" FontSize="13"
+                                        Content="🎙 Записать образец голоса (12 сек)"
+                                        Click="StartVoiceEnrollmentBtn_Click"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Card 3: Audio Test -->
+                        <Border Background="#121826" BorderBrush="#232E45" BorderThickness="1" CornerRadius="14" Padding="16,12">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <TextBlock x:Name="LblCardTest" Text="Проверка звука" FontSize="13.5" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                    <TextBlock x:Name="AbStatusText" Text="" FontSize="11" Foreground="#64748B" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,2,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="MonitorToggleBtn" Grid.Column="0" Style="{StaticResource ModernButtonStyle}"
+                                            Content="🎧 Прослушивание: ВЫКЛ" Click="MonitorToggleBtn_Click"/>
+                                    <Button x:Name="RecordAbBtn" Grid.Column="2" Style="{StaticResource ModernButtonStyle}"
+                                            Content="🔴 Записать тест (5 сек)" Click="RecordAbBtn_Click"/>
+                                </Grid>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="PlayRawBtn" Grid.Column="0" Style="{StaticResource ModernButtonStyle}" IsEnabled="False"
+                                            Padding="10,7" FontSize="12" Content="▶ Оригинал" Click="PlayRawBtn_Click"/>
+                                    <Button x:Name="PlayCleanBtn" Grid.Column="2" Style="{StaticResource ModernButtonStyle}" IsEnabled="False"
+                                            Padding="10,7" FontSize="12" Content="▶ С обработкой" Click="PlayCleanBtn_Click"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- RIGHT COLUMN: Processing Parameters -->
+                    <Border Grid.Column="2" Background="#121826" BorderBrush="#232E45" BorderThickness="1" CornerRadius="14" Padding="18,14">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <TextBlock x:Name="LblRightHeader" Grid.Row="0" Text="Параметры обработки голоса" FontSize="14" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,0,0,10"/>
+
+                            <!-- 3 Presets -->
+                            <UniformGrid Grid.Row="1" Columns="3" Margin="-3,0,-3,14">
+                                <RadioButton x:Name="PresetMaxRadio" Style="{StaticResource PresetRadioStyle}" IsChecked="True" Click="PresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock x:Name="LblPresetMaxTitle" Text="Максимум" FontSize="12.5" FontWeight="Bold" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="LblPresetMaxSub" Text="Шумное окружение" FontSize="10.5" Foreground="#94A3B8" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="PresetBalancedRadio" Style="{StaticResource PresetRadioStyle}" Click="PresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock x:Name="LblPresetBalTitle" Text="Сбалансированный" FontSize="12.5" FontWeight="Bold" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="LblPresetBalSub" Text="Повседневное общение" FontSize="10.5" Foreground="#94A3B8" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="PresetSoftRadio" Style="{StaticResource PresetRadioStyle}" Click="PresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock x:Name="LblPresetSoftTitle" Text="Мягкий" FontSize="12.5" FontWeight="Bold" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="LblPresetSoftSub" Text="Тихое помещение" FontSize="10.5" Foreground="#94A3B8" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+                                </RadioButton>
+                            </UniformGrid>
+
+                            <!-- Smooth Sliders -->
+                            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+                                <StackPanel VerticalAlignment="Top">
+                                    <!-- 1. Target Voice Isolation -->
+                                    <Border Background="#111833" BorderBrush="#4F46E5" BorderThickness="1.2" CornerRadius="11" Padding="13,10" Margin="0,0,0,12">
+                                        <StackPanel>
+                                            <Grid>
+                                                <TextBlock x:Name="LblSliderTse" Text="Изоляция целевого голоса (AI TSE)" FontSize="12.5" FontWeight="Bold" Foreground="#C7D2FE"/>
+                                                <TextBlock x:Name="ValNeuralIsoText" Text="100%" FontSize="12.5" FontWeight="Bold" Foreground="#818CF8" HorizontalAlignment="Right"/>
+                                            </Grid>
+                                            <TextBlock x:Name="LblSliderTseDesc" Text="Отделяет ваш голос по частотным характеристикам от посторонней речи на фоне"
+                                                       FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,2,0,5"/>
+                                            <Slider x:Name="SliderNeuralIso" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="100" Value="100" ValueChanged="AnySlider_ValueChanged"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 2. RNNoise Background Suppression -->
+                                    <StackPanel Margin="0,0,0,12">
+                                        <Grid>
+                                            <CheckBox x:Name="AiRnNoiseCheck" IsChecked="True" Foreground="#E2E8F0" FontSize="12.2" FontWeight="SemiBold"
+                                                      Checked="AnyToggle_Changed" Unchecked="AnyToggle_Changed"
+                                                      Content="Подавление фонового шума (RNNoise)"/>
+                                            <TextBlock x:Name="ValRnNoiseText" Text="90%" FontSize="12.2" FontWeight="Bold" Foreground="#34D399" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                        <TextBlock x:Name="LblSliderRnDesc" Text="Устраняет шум вентиляторов ПК, кондиционера и нажатий клавиш" FontSize="11" Foreground="#64748B" Margin="0,2,0,3"/>
+                                        <Slider x:Name="SliderRnNoise" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="100" Value="90" ValueChanged="AnySlider_ValueChanged"/>
+                                    </StackPanel>
+
+                                    <!-- 3. Auto Gain Leveling -->
+                                    <StackPanel Margin="0,0,0,12">
+                                        <Grid>
+                                            <TextBlock x:Name="LblSliderAgc" Text="Выравнивание громкости (Auto Gain)" FontSize="12.2" FontWeight="SemiBold" Foreground="#E2E8F0"/>
+                                            <TextBlock x:Name="ValSmoothingText" Text="75%" FontSize="12.2" FontWeight="Bold" Foreground="#38BDF8" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                        <TextBlock x:Name="LblSliderAgcDesc" Text="Плавно выравнивает тихие и громкие участки речи до единого комфортного уровня" FontSize="11" Foreground="#64748B" Margin="0,2,0,3"/>
+                                        <Slider x:Name="SliderSmoothing" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="100" Value="75" ValueChanged="AnySlider_ValueChanged"/>
+                                    </StackPanel>
+
+                                    <!-- 4. Silence Cleanup & Gain -->
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="16"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Grid.Column="0">
+                                            <Grid>
+                                                <TextBlock x:Name="LblSliderSilence" Text="Приглушение пауз" FontSize="12" FontWeight="SemiBold" Foreground="#E2E8F0"/>
+                                                <TextBlock x:Name="ValSilenceText" Text="65%" FontSize="12" FontWeight="Bold" Foreground="#A78BFA" HorizontalAlignment="Right"/>
+                                            </Grid>
+                                            <TextBlock x:Name="LblSliderSilenceDesc" Text="Смягчает остаточный фон в тишине" FontSize="10.8" Foreground="#64748B" Margin="0,1,0,3"/>
+                                            <Slider x:Name="SliderSilence" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="100" Value="65" ValueChanged="AnySlider_ValueChanged"/>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="2">
+                                            <Grid>
+                                                <TextBlock x:Name="LblSliderGain" Text="Усиление (Gain)" FontSize="12" FontWeight="SemiBold" Foreground="#E2E8F0"/>
+                                                <TextBlock x:Name="ValGainText" Text="+1.5 dB" FontSize="12" FontWeight="Bold" Foreground="#38BDF8" HorizontalAlignment="Right"/>
+                                            </Grid>
+                                            <TextBlock x:Name="LblSliderGainDesc" Text="Выходной уровень громкости" FontSize="10.8" Foreground="#64748B" Margin="0,1,0,3"/>
+                                            <Slider x:Name="SliderGain" Style="{StaticResource ModernSliderStyle}" Minimum="-10" Maximum="15" Value="1.5" ValueChanged="AnySlider_ValueChanged"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <CheckBox x:Name="StudioToneCheck" IsChecked="True" Foreground="#CBD5E1" FontSize="11.8"
+                                              Checked="AnyToggle_Changed" Unchecked="AnyToggle_Changed"
+                                              Content="Студийная коррекция тембра и мягкий де-эссер"/>
+                                </StackPanel>
+                            </ScrollViewer>
+
+                            <!-- Tray & Auto-Switch Footer -->
+                            <Border Grid.Row="3" Background="#0E131E" CornerRadius="9" Padding="11,8" Margin="0,8,0,0">
+                                <StackPanel>
+                                    <CheckBox x:Name="CloseToTrayCheck" IsChecked="True" Foreground="#CBD5E1" FontSize="11.5" Margin="0,0,0,3"
+                                              Checked="CloseToTrayCheck_Changed" Unchecked="CloseToTrayCheck_Changed"
+                                              Content="Сворачивать в область уведомлений при закрытии окна"/>
+                                    <TextBlock x:Name="LblAutoSwitchNote" Text="Виртуальный микрофон назначается в системе автоматически при запуске и отключается при выходе."
+                                               FontSize="10.8" Foreground="#34D399" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- TAB 2: VOICE CHANGER WORKSPACE -->
+                <Grid x:Name="VoiceChangerTabGrid" Grid.Row="2" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="14"/>
+                        <ColumnDefinition Width="385"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Background="#121826" BorderBrush="#232E45" BorderThickness="1" CornerRadius="14" Padding="18,15">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0" Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="VcMasterToggleBtn" Grid.Column="0" Click="VcMasterToggleBtn_Click" Cursor="Hand" Height="48" Margin="0,0,10,0">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="VcPowerBd" Background="#1D2436" BorderBrush="#475569" BorderThickness="1.5" CornerRadius="11" Padding="14,6">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="🎭" FontSize="18" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock x:Name="VcMasterTitle" Text="VOICE CHANGER: OFF" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                        <TextBlock x:Name="VcMasterSub" Text="Click to enable voice modulation" FontSize="11" Foreground="#94A3B8"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+
+                                <Button x:Name="VcMonitorBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}" Height="48" Padding="14,0"
+                                        Content="🎧 Прослушивание: ВЫКЛ" Click="MonitorToggleBtn_Click"/>
+                            </Grid>
+
+                            <TextBlock x:Name="LblVcPresetsHeader" Grid.Row="1" Text="Выберите тембр голоса:" FontSize="12.5" FontWeight="SemiBold" Foreground="#CBD5E1" Margin="0,0,0,10"/>
+
+                            <UniformGrid Grid.Row="2" Columns="2" Rows="4" Margin="-4,-3">
+                                <RadioButton x:Name="VcPresetToughRadio" Style="{StaticResource PresetRadioStyle}" Margin="4,4" Tag="DeepToughGuy" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock x:Name="VcTitle1" Text="🧔 Низкий баритон" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="VcSub1" Text="Глубокий мужской тембр" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetDemonRadio" Style="{StaticResource PresetRadioStyle}" Margin="4,4" Tag="DemonBoss" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock x:Name="VcTitle2" Text="👹 Тёмный бас" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="VcSub2" Text="Сверхнизкий тон с суб-октавой" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetChipmunkRadio" Style="{StaticResource PresetRadioStyle}" Margin="4,4" Tag="Chipmunk" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock x:Name="VcTitle3" Text="🐿 Гелий" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="VcSub3" Text="Высокий тон (+7 полутонов)" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetRobotRadio" Style="{StaticResource PresetRadioStyle}" Margin="4,4" Tag="CyborgRobot" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock x:Name="VcTitle4" Text="🤖 Робот" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="VcSub4" Text="Синтетическая модуляция" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetRadioSwat" Style="{StaticResource PresetRadioStyle}" Margin="4,4" Tag="SwatRadio" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock x:Name="VcTitle5" Text="📻 Рация" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="VcSub5" Text="Полоса радиосвязи с перегрузом" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetMegaphoneRadio" Style="{StaticResource PresetRadioStyle}" Margin="4,4" Tag="Megaphone" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock x:Name="VcTitle6" Text="📢 Мегафон" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="VcSub6" Text="Громкоговоритель с откликом" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetGiantRadio" Style="{StaticResource PresetRadioStyle}" Margin="4,4" Tag="CaveGiant" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock x:Name="VcTitle7" Text="🗿 Большой зал" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="VcSub7" Text="Низкий тембр и объёмное эхо" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetAlienRadio" Style="{StaticResource PresetRadioStyle}" Margin="4,4" Tag="AlienUfo" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock x:Name="VcTitle8" Text="👽 Космос" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="VcSub8" Text="Частотное вибрато и задержка" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                            </UniformGrid>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Column="2" Background="#121826" BorderBrush="#232E45" BorderThickness="1" CornerRadius="14" Padding="18,15">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Grid.Row="0" Margin="0,0,0,14">
+                                <TextBlock x:Name="LblVcCustomHeader" Text="Ручная настройка эффекта" FontSize="14" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="LblVcCustomSub" Text="Тонкая регулировка параметров выбранного эффекта:" FontSize="11.5" Foreground="#94A3B8" TextWrapping="Wrap"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="1">
+                                <StackPanel Margin="0,0,0,15">
+                                    <Grid>
+                                        <TextBlock x:Name="LblVcPitch" Text="Высота тона (Pitch)" FontSize="12.5" FontWeight="SemiBold" Foreground="#E2E8F0"/>
+                                        <TextBlock x:Name="ValVcPitchText" Text="-3.6 st" FontSize="12.5" FontWeight="Bold" Foreground="#A78BFA" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <Slider x:Name="SliderVcPitch" Style="{StaticResource ModernSliderStyle}" Minimum="-12" Maximum="12" Value="-3.6" ValueChanged="AnyVcSlider_ValueChanged"/>
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,0,15">
+                                    <Grid>
+                                        <TextBlock x:Name="LblVcBass" Text="Усиление низких частот" FontSize="12.5" FontWeight="SemiBold" Foreground="#E2E8F0"/>
+                                        <TextBlock x:Name="ValVcBassText" Text="72%" FontSize="12.5" FontWeight="Bold" Foreground="#38BDF8" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <Slider x:Name="SliderVcBass" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="100" Value="72" ValueChanged="AnyVcSlider_ValueChanged"/>
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,0,15">
+                                    <Grid>
+                                        <TextBlock x:Name="LblVcDrive" Text="Насыщенность / Модуляция" FontSize="12.5" FontWeight="SemiBold" Foreground="#E2E8F0"/>
+                                        <TextBlock x:Name="ValVcDriveText" Text="24%" FontSize="12.5" FontWeight="Bold" Foreground="#F43F5E" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <Slider x:Name="SliderVcDrive" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="100" Value="24" ValueChanged="AnyVcSlider_ValueChanged"/>
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,0,10">
+                                    <Grid>
+                                        <TextBlock x:Name="LblVcEcho" Text="Реверберация и эхо" FontSize="12.5" FontWeight="SemiBold" Foreground="#E2E8F0"/>
+                                        <TextBlock x:Name="ValVcEchoText" Text="0%" FontSize="12.5" FontWeight="Bold" Foreground="#34D399" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <Slider x:Name="SliderVcEcho" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="100" Value="0" ValueChanged="AnyVcSlider_ValueChanged"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <Button x:Name="ResetVcBtn" Grid.Row="2" Style="{StaticResource ModernButtonStyle}" Content="↺ Отключить модуляцию"
+                                    Click="ResetVoiceChangerBtn_Click"/>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- MODAL 1: VOICE PROFILE ENROLLMENT -->
+            <Grid x:Name="EnrollmentModal" Grid.Row="0" Grid.RowSpan="2" Background="#D906090F" Visibility="Collapsed">
+                <Border Width="610" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Background="#131A29" BorderBrush="#4F46E5" BorderThickness="1.5" CornerRadius="16" Padding="26,24">
+                    <StackPanel>
+                        <TextBlock x:Name="EnrollModalTitle" Text="🎙 Создание голосового профиля (12 секунд)"
+                                   FontSize="18" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,0,0,8"/>
+                        <TextBlock x:Name="EnrollModalInstruction"
+                                   Text="Говорите в микрофон в обычном темпе в тихой обстановке. Вы можете рассказать вслух о своих планах на день своими словами или прочитать пример ниже:"
+                                   FontSize="12.5" Foreground="#A5B4FC" TextWrapping="Wrap" Margin="0,0,0,14"/>
+
+                        <Border Background="#0D121D" BorderBrush="#26334D" BorderThickness="1" CornerRadius="12" Padding="18,15" Margin="0,0,0,16">
+                            <TextBlock x:Name="EnrollSamplePassage"
+                                       Text="«Всем привет, проверяю качество звука и работу микрофона. Сегодня отличная погода, планирую закончить текущие дела, созвониться с друзьями и немного отдохнуть вечером. Надеюсь, меня слышно чётко, ровно и без постороннего шума на фоне.»"
+                                       FontSize="14" LineHeight="22" Foreground="#F1F5F9" TextWrapping="Wrap"/>
+                        </Border>
+
+                        <Grid Margin="0,0,0,6">
+                            <TextBlock x:Name="EnrollProgressStatus" Text="Запись образца голоса..." FontSize="12" Foreground="#CBD5E1"/>
+                            <TextBlock x:Name="EnrollPercentLabel" Text="0%" FontSize="12" FontWeight="Bold" Foreground="#10B981" HorizontalAlignment="Right"/>
+                        </Grid>
+                        <ProgressBar x:Name="EnrollProgressBar" Height="10" Minimum="0" Maximum="100" Value="0"
+                                     Background="#1E293B" Foreground="#10B981" BorderThickness="0" Margin="0,0,0,18"/>
+
+                        <Button x:Name="CancelEnrollBtn" Style="{StaticResource ModernButtonStyle}" HorizontalAlignment="Right" Width="130"
+                                Content="Отмена" Click="CancelEnrollmentBtn_Click"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- MODAL 2: VIRTUAL AUDIO CABLE SETUP GUIDE -->
+            <Grid x:Name="CableModal" Grid.Row="0" Grid.RowSpan="2" Background="#D906090F" Visibility="Collapsed">
+                <Border Width="660" MaxHeight="660" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Background="#131A29" BorderBrush="#37486B" BorderThickness="1.5" CornerRadius="16" Padding="24,20">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0" Margin="0,0,0,12">
+                            <TextBlock x:Name="CableModalHeader" Text="Настройка виртуального аудиокабеля"
+                                       FontSize="17.5" FontWeight="Bold" Foreground="#F8FAFC" VerticalAlignment="Center"/>
+                            <Button Style="{StaticResource TitleBarButtonStyle}" HorizontalAlignment="Right" Content="✕" Click="CloseCableModalBtn_Click"/>
+                        </Grid>
+
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
+                            <StackPanel>
+                                <Border x:Name="VbInstallBox" Background="#0F172A" BorderBrush="#4F46E5" BorderThickness="1.2" CornerRadius="12" Padding="15,12" Margin="0,0,0,11">
+                                    <StackPanel>
+                                        <TextBlock x:Name="VbStepHeaderText" Text="1. Драйвер VB-Audio Virtual Cable"
+                                                   FontSize="13.5" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,0,0,5"/>
+                                        <TextBlock x:Name="VbInstallStatusText" Text="Проверка..."
+                                                   FontSize="12" Foreground="#CBD5E1" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                        <ProgressBar x:Name="VbInstallProgressBar" Height="7" IsIndeterminate="True"
+                                                     Background="#1E293B" Foreground="#6366F1" BorderThickness="0"
+                                                     Visibility="Collapsed" Margin="0,0,0,10"/>
+
+                                        <WrapPanel Orientation="Horizontal">
+                                            <Button x:Name="AutoInstallVbBtn" Style="{StaticResource PrimaryButtonStyle}" Padding="12,7" FontSize="12"
+                                                    Content="Установить VB-Cable" Click="AutoInstallVbBtn_Click" Margin="0,0,8,6"/>
+                                            <Button x:Name="ApplyWinDefBtn" Style="{StaticResource ModernButtonStyle}" Padding="11,7" FontSize="12"
+                                                    Content="Настроить звук Windows" Click="ApplyWindowsDefaultsBtn_Click" Margin="0,0,8,6"/>
+                                            <Button x:Name="OpenSoundCplBtn" Style="{StaticResource ModernButtonStyle}" Padding="11,7" FontSize="12"
+                                                    Content="Параметры звука" Click="OpenWinSoundBtn_Click" Margin="0,0,8,6"/>
+                                            <Button x:Name="RestoreMicBtn" Style="{StaticResource ModernButtonStyle}" Padding="11,7" FontSize="12"
+                                                    Content="Сбросить на обычный микрофон" Click="RestoreRealMicDefaultBtn_Click" Margin="0,0,0,6"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Background="#0D121D" BorderBrush="#24314A" BorderThickness="1" CornerRadius="11" Padding="15,12">
+                                    <StackPanel>
+                                        <TextBlock x:Name="CableGuideStep2Title" Text="2. Использование в Discord, мессенджерах и играх"
+                                                   FontSize="13" FontWeight="Bold" Foreground="#818CF8" Margin="0,0,0,6"/>
+                                        <TextBlock x:Name="CableGuideStep2Body" FontSize="12" Foreground="#CBD5E1" TextWrapping="Wrap" LineHeight="19"
+                                                   Text="1. В настройках голосового чата (Discord, Zoom, Teams или игр) оставьте устройство ввода «По умолчанию» (Default) или выберите «CABLE Output».&#x0a;2. Для наиболее естественного звучания рекомендуется отключить дублирующее шумоподавление (например, Krisp в Discord) и автоматический порог чувствительности ввода, так как фильтрацию уже выполняет SoloVoice AI."/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <Grid Grid.Row="2" Margin="0,14,0,0">
+                            <Button x:Name="OpenVbSiteBtn" Style="{StaticResource ModernButtonStyle}" HorizontalAlignment="Left" Padding="12,8" FontSize="12"
+                                    Content="Официальный сайт vb-audio.com" Click="OpenVbWebsiteBtn_Click"/>
+                            <Button x:Name="CloseGuideBtn" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Right" Width="180"
+                                    Content="Закрыть" Click="CloseCableModalBtn_Click"/>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

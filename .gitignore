@@ -1,0 +1,10 @@
+bin/
+obj/
+InstallerStage/
+Installer/payload.zip
+Installer/*.exe
+*.pdb
+*.user
+.vs/
+solovoice_tse_v2.json
+selfcheck_report.txt
