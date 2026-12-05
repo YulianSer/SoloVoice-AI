@@ -12,14 +12,13 @@ public struct RealtimeTelemetry
     public bool IsUserSpeaking;
     public bool IsOtherVoiceSuppressed;
     public bool IsNeuralTseActive;
-    public bool IsRnNoiseActive;
     public float CpuUsagePercent;
     public float LatencyMs;
 }
 
 /// <summary>
-/// Continuous Neural Target-Speaker Extraction Pipeline (VoxLock TSE-BSRNN + RNNoise AI + Smooth Studio Leveler).
-/// Zero choppy noise gates: extracts the enrolled speaker's spectral-temporal signature smoothly in real time.
+/// Pure Single-Model Neural Target-Speaker Extraction Pipeline (VoxLock TSE-BSRNN + Smooth Studio Leveler).
+/// Zero secondary neural vocoder smearing, lower latency (~16 ms algorithmic), crystal-natural voice timbre.
 /// </summary>
 public sealed class VoiceIsolationProcessor : IDisposable
 {
@@ -27,22 +26,20 @@ public sealed class VoiceIsolationProcessor : IDisposable
     private const int HopSize = 256; // 5.33 ms chunking
 
     private readonly VoxLockTseEngine _tseEngine = new();
-    private readonly RnNoiseAiFilter _rnNoise = new();
     private readonly StudioVoiceLeveler _voiceLeveler = new();
     private readonly VoiceChangerEffect _voiceChanger = new();
 
-    // 80 Hz 2nd-order Butterworth high-pass filter (removes desk thumps)
+    // 80 Hz 2nd-order Butterworth high-pass filter (removes desk thumps & low hum)
     private readonly float _hpB0, _hpB1, _hpB2, _hpA1, _hpA2;
     private float _hpX1, _hpX2, _hpY1, _hpY2;
 
-    // Staging & smooth soft-silence expander state
     private readonly float[] _inHop = new float[HopSize];
     private readonly float[] _rawHop = new float[HopSize];
     private int _hopFill;
     private float _softSilenceGain = 1.0f;
 
-    // Delayed input energy ring (aligned to TSE + RNNoise latency ~26 ms = 5 hops) for accurate suppressed-voice meter
-    private readonly float[] _delayedInputRmsRing = new float[8];
+    // Delayed input energy ring (aligned to 16ms TSE latency = 3 hops) for accurate suppressed-voice meter
+    private readonly float[] _delayedInputRmsRing = new float[4];
     private int _rmsRingPos;
     private float _smoothedSuppressedDb = -65f;
     private float _suppressedPeakDb = -65f;
@@ -57,7 +54,7 @@ public sealed class VoiceIsolationProcessor : IDisposable
     private volatile FilterSettings _settings = new();
     private volatile NeuralVoiceEnrollment _enrollment = new();
 
-    // Voice sample enrollment recorder (12-15 seconds of ONLY user's own voice)
+    // Voice sample enrollment recorder (12 seconds of user's own voice)
     private readonly object _enrollLock = new();
     private volatile bool _isRecordingEnrollment;
     private float[]? _enrollCaptureBuf;
@@ -145,7 +142,9 @@ public sealed class VoiceIsolationProcessor : IDisposable
 
         if (captured == null || written < SampleRate * 3)
         {
-            return (false, "Запись была слишком короткой (нужно хотя бы 4 секунды речи).", _enrollment.Clone());
+            return (false, SoloVoice.Services.Loc.Pick(
+                "Запись слишком короткая (нужно минимум 4 секунды речи).",
+                "Recording was too short (at least 4 seconds of speech required)."), _enrollment.Clone());
         }
 
         var (ok, msg, enrollment) = _tseEngine.CreateEnrollmentFrom48kAudio(captured.AsSpan(0, written));
@@ -238,80 +237,65 @@ public sealed class VoiceIsolationProcessor : IDisposable
         float rmsIn = MathF.Sqrt(sumSqIn / HopSize);
         float inputDb = 20f * MathF.Log10(rmsIn + 1e-7f);
 
-        // Push input RMS to latency-matching ring (~26ms = 5 hops) so we can compare aligned Input vs Isolated Output
         float alignedInRms = _delayedInputRmsRing[_rmsRingPos];
         _delayedInputRmsRing[_rmsRingPos] = rmsIn;
         _rmsRingPos = (_rmsRingPos + 1) & (_delayedInputRmsRing.Length - 1);
         float alignedInDb = 20f * MathF.Log10(alignedInRms + 1e-7f);
 
-        Span<float> stage1 = stackalloc float[HopSize];
-        Span<float> stage2 = stackalloc float[HopSize];
+        Span<float> stage = stackalloc float[HopSize];
 
         bool active = settings.FilterEnabled && !_isRecordingEnrollment;
         bool tseRunning = active && _tseEngine.IsModelLoaded && _tseEngine.IsEnrolled && settings.NeuralVoiceIsolation > 0.01f;
-        bool rnRunning = active && settings.AiRnNoiseEnabled && _rnNoise.IsNativeLoaded && settings.AiRnNoiseStrength > 0.01f;
 
-        // Stage 1: Neural Target Speaker Extraction (VoxLock TSE-BSRNN) — continuously isolates ONLY enrolled user's voice!
+        // Pure Single-Model Neural Target Speaker Extraction (VoxLock TSE-BSRNN)
         if (tseRunning)
         {
-            _tseEngine.Process48k(_inHop, stage1, settings.NeuralVoiceIsolation);
+            _tseEngine.Process48k(_inHop, stage, settings.NeuralVoiceIsolation);
         }
         else
         {
-            _inHop.AsSpan().CopyTo(stage1);
+            _inHop.AsSpan().CopyTo(stage);
         }
 
-        // Stage 2: RNNoise Neural Denoiser — removes stationary fan hum, hiss, and residual non-speech clicks
-        if (rnRunning)
-        {
-            _rnNoise.Process(stage1, stage2, settings.AiRnNoiseStrength);
-        }
-        else
-        {
-            stage1.CopyTo(stage2);
-        }
-
-        // Measure post-neural isolated voice RMS before AGC
         float sumSqNeural = 0f;
         for (int i = 0; i < HopSize; i++)
-            sumSqNeural += stage2[i] * stage2[i];
+            sumSqNeural += stage[i] * stage[i];
         float rmsNeural = MathF.Sqrt(sumSqNeural / HopSize);
         float neuralDb = 20f * MathF.Log10(rmsNeural + 1e-7f);
 
-        // Gentle whisper-smooth residual murmur cleanup (ONLY attenuates muffled <-44.5 dB TSE residue; NEVER touches real speech!)
+        // Gentle whisper-smooth residual murmur cleanup during idle pauses (<-45 dB)
         float targetSilenceGain = 1.0f;
-        if (active && settings.SilenceCleanup > 0.02f && neuralDb < -44.5f)
+        if (active && settings.SilenceCleanup > 0.02f && neuralDb < -45.0f)
         {
-            float below = Math.Clamp((-44.5f - neuralDb) / 11f, 0f, 1f);
+            float below = Math.Clamp((-45.0f - neuralDb) / 11f, 0f, 1f);
             targetSilenceGain = 1.0f - below * 0.96f * settings.SilenceCleanup;
         }
 
         float makeupLinear = MathF.Pow(10f, settings.OutputGainDb / 20f);
         for (int i = 0; i < HopSize; i++)
         {
-            // Very gentle envelope smoothing (never choppy!)
             float rate = targetSilenceGain > _softSilenceGain ? 0.015f : 0.0006f;
             _softSilenceGain += (targetSilenceGain - _softSilenceGain) * rate;
-            stage2[i] *= _softSilenceGain * makeupLinear;
+            stage[i] *= _softSilenceGain * makeupLinear;
         }
 
-        // Stage 3: Smooth Studio Broadcast Voice Leveler (AGC + Gentle Compressor + Presence EQ)
+        // Smooth Studio Broadcast Voice Leveler (AGC + Gentle Compressor + Presence EQ)
         bool userSpeakingNow = neuralDb > -45f && (!tseRunning || _tseEngine.LastTargetSpeechRatio > 0.25f);
         if (active)
         {
-            _voiceLeveler.ProcessHop(stage2, userSpeakingNow, settings.VoiceSmoothingAgc, settings.StudioTonePolish);
+            _voiceLeveler.ProcessHop(stage, userSpeakingNow, settings.VoiceSmoothingAgc, settings.StudioTonePolish);
         }
 
-        // Stage 4: Optional Fun Voice Changer
+        // Optional Voice Changer
         if (settings.VoiceChangerEnabled && !_isRecordingEnrollment)
         {
-            _voiceChanger.ProcessSampleBlock(stage2, settings);
+            _voiceChanger.ProcessSampleBlock(stage, settings);
         }
 
         float sumSqOut = 0f;
         for (int i = 0; i < HopSize; i++)
         {
-            float s = stage2[i];
+            float s = stage[i];
             if (MathF.Abs(s) > 0.65f)
                 s = 0.89f * MathF.Tanh(s / 0.89f);
 
@@ -344,7 +328,6 @@ public sealed class VoiceIsolationProcessor : IDisposable
         float rmsOut = MathF.Sqrt(sumSqOut / HopSize);
         float outputDb = 20f * MathF.Log10(rmsOut + 1e-7f);
 
-        // Compute suppressed foreign/background energy directly from what the neural network rejected!
         float rejectedPower = Math.Max(0f, alignedInRms * alignedInRms - rmsNeural * rmsNeural * 1.15f);
         float rejectedRms = MathF.Sqrt(rejectedPower);
         float instantRejectedDb = 20f * MathF.Log10(rejectedRms + 1e-7f);
@@ -384,15 +367,13 @@ public sealed class VoiceIsolationProcessor : IDisposable
             IsUserSpeaking = userSpeakingNow && outputDb > -48f,
             IsOtherVoiceSuppressed = otherVoiceSuppressed,
             IsNeuralTseActive = tseRunning,
-            IsRnNoiseActive = rnRunning,
             CpuUsagePercent = cpuLoadPercent,
-            LatencyMs = baseLatencyMs + (tseRunning ? 16f : 0f) + (rnRunning ? 10f : 0f)
+            LatencyMs = baseLatencyMs + (tseRunning ? 16f : 0f)
         };
     }
 
     public void Dispose()
     {
         _tseEngine.Dispose();
-        _rnNoise.Dispose();
     }
 }

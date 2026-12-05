@@ -34,10 +34,10 @@ public sealed class StudioVoiceLeveler
 
     public StudioVoiceLeveler()
     {
-        // +1.6 dB subtle warm body at 135 Hz
-        (_bodyB0, _bodyB1, _bodyB2, _bodyA1, _bodyA2) = ComputePeakingEq(135.0, 0.9, 1.6);
-        // +2.4 dB broadcast clarity presence at 3800 Hz (opens up dynamic capsules like Fifine AM8)
-        (_airB0, _airB1, _airB2, _airA1, _airA2) = ComputePeakingEq(3800.0, 0.85, 2.4);
+        // +1.0 dB natural warm chest body at 135 Hz
+        (_bodyB0, _bodyB1, _bodyB2, _bodyA1, _bodyA2) = ComputePeakingEq(135.0, 0.85, 1.0);
+        // +1.2 dB gentle upper-mid air at 4200 Hz (transparent clarity without plastic/nasal emphasis)
+        (_airB0, _airB1, _airB2, _airA1, _airA2) = ComputePeakingEq(4200.0, 0.80, 1.2);
     }
 
     private static (float b0, float b1, float b2, float a1, float a2) ComputePeakingEq(double freqHz, double q, double gainDb)
@@ -103,10 +103,10 @@ public sealed class StudioVoiceLeveler
 
         float agcLinear = MathF.Pow(10f, _agcGainDb / 20f);
 
-        // Optical compressor parameters scaled by smoothingStrength
-        float compRatio = 1.0f + 2.8f * smoothingStrength; // up to 3.8 : 1
-        const float compThreshDb = -18.5f;
-        float makeupDb = 2.2f * smoothingStrength;
+        // Gentle transparent optical compressor parameters (up to 2.4:1 — avoids over-squashed robotic dynamics)
+        float compRatio = 1.0f + 1.4f * smoothingStrength;
+        const float compThreshDb = -17.5f;
+        float makeupDb = 1.3f * smoothingStrength;
         float makeupLinear = MathF.Pow(10f, makeupDb / 20f);
 
         for (int i = 0; i < samples.Length; i++)

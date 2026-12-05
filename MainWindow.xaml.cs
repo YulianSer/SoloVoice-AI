@@ -59,6 +59,12 @@ public partial class MainWindow : Window
         _settings = saved.Settings;
         _enrollment = saved.Enrollment;
 
+        // Refresh active preset parameters to ensure latest natural TSE tuning is applied
+        if (_settings.ActivePreset != FilterPreset.Custom)
+        {
+            _settings.ApplyPreset(_settings.ActivePreset);
+        }
+
         Loc.SetLanguage(_settings.Language);
         _settings.Language = Loc.CurrentCode;
 
@@ -122,13 +128,8 @@ public partial class MainWindow : Window
 
         LblSliderTse.Text = Loc.Pick("Изоляция целевого голоса (AI TSE)", "Target Voice Isolation (AI TSE)");
         LblSliderTseDesc.Text = Loc.Pick(
-            "Отделяет ваш голос по частотным характеристикам от посторонней речи и звуков в помещении",
-            "Separates your vocal characteristics from background speech and room sounds");
-
-        AiRnNoiseCheck.Content = Loc.Pick("Подавление фонового шума (RNNoise)", "Background Noise Suppression (RNNoise)");
-        LblSliderRnDesc.Text = Loc.Pick(
-            "Устраняет монотонный шум вентиляторов ПК, кондиционера и нажатий клавиш",
-            "Removes stationary PC fan hum, air conditioning, and keyboard clicks");
+            "Нейросеть отделяет ваш голос по частотным характеристикам от посторонней речи и фоновых шумов",
+            "Separates your vocal characteristics from background speech and ambient room noise");
 
         LblSliderAgc.Text = Loc.Pick("Выравнивание громкости (Auto Gain)", "Volume Leveling (Auto Gain)");
         LblSliderAgcDesc.Text = Loc.Pick(
@@ -360,9 +361,6 @@ public partial class MainWindow : Window
         try
         {
             SliderNeuralIso.Value = Math.Round(_settings.NeuralVoiceIsolation * 100f);
-            AiRnNoiseCheck.IsChecked = _settings.AiRnNoiseEnabled;
-            SliderRnNoise.Value = Math.Round(_settings.AiRnNoiseStrength * 100f);
-            SliderRnNoise.IsEnabled = _settings.AiRnNoiseEnabled;
             SliderSmoothing.Value = Math.Round(_settings.VoiceSmoothingAgc * 100f);
             SliderSilence.Value = Math.Round(_settings.SilenceCleanup * 100f);
             SliderGain.Value = Math.Round(_settings.OutputGainDb, 1);
@@ -401,7 +399,6 @@ public partial class MainWindow : Window
     private void UpdateSliderLabels()
     {
         ValNeuralIsoText.Text = $"{SliderNeuralIso.Value:F0}%";
-        ValRnNoiseText.Text = _settings.AiRnNoiseEnabled ? $"{SliderRnNoise.Value:F0}%" : Loc.Pick("ВЫКЛ", "OFF");
         ValSmoothingText.Text = $"{SliderSmoothing.Value:F0}%";
         ValSilenceText.Text = $"{SliderSilence.Value:F0}%";
         double g = SliderGain.Value;
@@ -791,7 +788,6 @@ public partial class MainWindow : Window
 
         _settings.ActivePreset = FilterPreset.Custom;
         _settings.NeuralVoiceIsolation = (float)(SliderNeuralIso.Value / 100.0);
-        _settings.AiRnNoiseStrength = (float)(SliderRnNoise.Value / 100.0);
         _settings.VoiceSmoothingAgc = (float)(SliderSmoothing.Value / 100.0);
         _settings.SilenceCleanup = (float)(SliderSilence.Value / 100.0);
         _settings.OutputGainDb = (float)SliderGain.Value;
@@ -811,9 +807,7 @@ public partial class MainWindow : Window
     {
         if (_suppressUiEvents || !IsLoaded) return;
 
-        _settings.AiRnNoiseEnabled = AiRnNoiseCheck.IsChecked == true;
         _settings.StudioTonePolish = StudioToneCheck.IsChecked == true;
-        SliderRnNoise.IsEnabled = _settings.AiRnNoiseEnabled;
 
         UpdateSliderLabels();
         _audioEngine.Processor.UpdateSettings(_settings);

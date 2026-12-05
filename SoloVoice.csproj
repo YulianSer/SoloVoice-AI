@@ -27,9 +27,6 @@
     <Content Include="SoloVoice.ico" Link="SoloVoice.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="Native\rnnoise.dll" Link="rnnoise.dll">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
     <Content Include="Models\enroll.onnx" Link="Models\enroll.onnx">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

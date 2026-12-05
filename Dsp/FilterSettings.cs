@@ -2,33 +2,29 @@ namespace SoloVoice.Dsp;
 
 public enum FilterPreset
 {
-    MaxIsolation = 0,   // Макс. выделение моего голоса (сосед громкий)
-    Balanced = 1,       // Естественный баланс
-    SoftStudio = 2,     // Мягкий студийный (тихая комната)
+    MaxIsolation = 0,
+    Balanced = 1,
+    SoftStudio = 2,
     Custom = 3
 }
 
 public sealed class FilterSettings
 {
     public bool FilterEnabled { get; set; } = true;
-    public string Language { get; set; } = ""; // "ru" or "en" (auto-detected from OS if empty)
+    public string Language { get; set; } = "";
     public FilterPreset ActivePreset { get; set; } = FilterPreset.MaxIsolation;
 
     /// <summary>0..1: Strength of VoxLock TSE-BSRNN neural target-speaker voice extraction.</summary>
-    public float NeuralVoiceIsolation { get; set; } = 0.98f;
-
-    /// <summary>0..1: Strength of RNNoise neural non-speech noise suppression (fans, keyboard, hiss).</summary>
-    public bool AiRnNoiseEnabled { get; set; } = true;
-    public float AiRnNoiseStrength { get; set; } = 0.85f;
+    public float NeuralVoiceIsolation { get; set; } = 0.90f;
 
     /// <summary>0..1: Smooth broadcast AGC + gentle optical compression so quiet & loud phrases sound steady.</summary>
-    public float VoiceSmoothingAgc { get; set; } = 0.72f;
+    public float VoiceSmoothingAgc { get; set; } = 0.62f;
 
-    /// <summary>Studio presence clarity + subtle warmth + de-esser for dynamic mics (Fifine AM8).</summary>
+    /// <summary>Studio presence clarity + subtle warmth + de-esser.</summary>
     public bool StudioTonePolish { get; set; } = true;
 
     /// <summary>Gentle silence floor attenuation when nobody is talking (0..1, soft expander, NEVER chops speech).</summary>
-    public float SilenceCleanup { get; set; } = 0.50f;
+    public float SilenceCleanup { get; set; } = 0.45f;
 
     /// <summary>Makeup output gain in dB (-12 .. +15 dB).</summary>
     public float OutputGainDb { get; set; } = 1.5f;
@@ -40,7 +36,7 @@ public sealed class FilterSettings
     public bool AutoSwitchWindowsMic { get; set; } = true;
     public bool HasCompletedSetupGuide { get; set; } = false;
 
-    // --- Fun Voice Changer Settings ---
+    // --- Voice Changer Settings ---
     public bool VoiceChangerEnabled { get; set; } = false;
     public VoiceChangerPreset VoicePreset { get; set; } = VoiceChangerPreset.DeepToughGuy;
     public float VcPitchSemitones { get; set; } = -3.6f;
@@ -54,29 +50,23 @@ public sealed class FilterSettings
         switch (preset)
         {
             case FilterPreset.MaxIsolation:
-                NeuralVoiceIsolation = 1.00f;
-                AiRnNoiseEnabled = true;
-                AiRnNoiseStrength = 0.90f;
-                VoiceSmoothingAgc = 0.75f;
-                SilenceCleanup = 0.65f;
+                NeuralVoiceIsolation = 0.92f;
+                VoiceSmoothingAgc = 0.65f;
+                SilenceCleanup = 0.50f;
                 StudioTonePolish = true;
                 break;
 
             case FilterPreset.Balanced:
-                NeuralVoiceIsolation = 0.92f;
-                AiRnNoiseEnabled = true;
-                AiRnNoiseStrength = 0.78f;
-                VoiceSmoothingAgc = 0.68f;
-                SilenceCleanup = 0.40f;
+                NeuralVoiceIsolation = 0.80f;
+                VoiceSmoothingAgc = 0.55f;
+                SilenceCleanup = 0.35f;
                 StudioTonePolish = true;
                 break;
 
             case FilterPreset.SoftStudio:
-                NeuralVoiceIsolation = 0.80f;
-                AiRnNoiseEnabled = true;
-                AiRnNoiseStrength = 0.65f;
-                VoiceSmoothingAgc = 0.60f;
-                SilenceCleanup = 0.20f;
+                NeuralVoiceIsolation = 0.65f;
+                VoiceSmoothingAgc = 0.45f;
+                SilenceCleanup = 0.18f;
                 StudioTonePolish = true;
                 break;
         }

@@ -391,42 +391,30 @@
                             <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
                                 <StackPanel VerticalAlignment="Top">
                                     <!-- 1. Target Voice Isolation -->
-                                    <Border Background="#111833" BorderBrush="#4F46E5" BorderThickness="1.2" CornerRadius="11" Padding="13,10" Margin="0,0,0,12">
+                                    <Border Background="#111833" BorderBrush="#4F46E5" BorderThickness="1.2" CornerRadius="11" Padding="14,12" Margin="0,0,0,14">
                                         <StackPanel>
                                             <Grid>
                                                 <TextBlock x:Name="LblSliderTse" Text="Изоляция целевого голоса (AI TSE)" FontSize="12.5" FontWeight="Bold" Foreground="#C7D2FE"/>
-                                                <TextBlock x:Name="ValNeuralIsoText" Text="100%" FontSize="12.5" FontWeight="Bold" Foreground="#818CF8" HorizontalAlignment="Right"/>
+                                                <TextBlock x:Name="ValNeuralIsoText" Text="92%" FontSize="12.5" FontWeight="Bold" Foreground="#818CF8" HorizontalAlignment="Right"/>
                                             </Grid>
-                                            <TextBlock x:Name="LblSliderTseDesc" Text="Отделяет ваш голос по частотным характеристикам от посторонней речи на фоне"
-                                                       FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,2,0,5"/>
-                                            <Slider x:Name="SliderNeuralIso" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="100" Value="100" ValueChanged="AnySlider_ValueChanged"/>
+                                            <TextBlock x:Name="LblSliderTseDesc" Text="Отделяет ваш голос по частотным характеристикам от посторонней речи и фонового шума"
+                                                       FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,3,0,6"/>
+                                            <Slider x:Name="SliderNeuralIso" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="100" Value="92" ValueChanged="AnySlider_ValueChanged"/>
                                         </StackPanel>
                                     </Border>
 
-                                    <!-- 2. RNNoise Background Suppression -->
-                                    <StackPanel Margin="0,0,0,12">
-                                        <Grid>
-                                            <CheckBox x:Name="AiRnNoiseCheck" IsChecked="True" Foreground="#E2E8F0" FontSize="12.2" FontWeight="SemiBold"
-                                                      Checked="AnyToggle_Changed" Unchecked="AnyToggle_Changed"
-                                                      Content="Подавление фонового шума (RNNoise)"/>
-                                            <TextBlock x:Name="ValRnNoiseText" Text="90%" FontSize="12.2" FontWeight="Bold" Foreground="#34D399" HorizontalAlignment="Right"/>
-                                        </Grid>
-                                        <TextBlock x:Name="LblSliderRnDesc" Text="Устраняет шум вентиляторов ПК, кондиционера и нажатий клавиш" FontSize="11" Foreground="#64748B" Margin="0,2,0,3"/>
-                                        <Slider x:Name="SliderRnNoise" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="100" Value="90" ValueChanged="AnySlider_ValueChanged"/>
-                                    </StackPanel>
-
-                                    <!-- 3. Auto Gain Leveling -->
-                                    <StackPanel Margin="0,0,0,12">
+                                    <!-- 2. Auto Gain Leveling -->
+                                    <StackPanel Margin="0,0,0,14">
                                         <Grid>
                                             <TextBlock x:Name="LblSliderAgc" Text="Выравнивание громкости (Auto Gain)" FontSize="12.2" FontWeight="SemiBold" Foreground="#E2E8F0"/>
-                                            <TextBlock x:Name="ValSmoothingText" Text="75%" FontSize="12.2" FontWeight="Bold" Foreground="#38BDF8" HorizontalAlignment="Right"/>
+                                            <TextBlock x:Name="ValSmoothingText" Text="65%" FontSize="12.2" FontWeight="Bold" Foreground="#38BDF8" HorizontalAlignment="Right"/>
                                         </Grid>
-                                        <TextBlock x:Name="LblSliderAgcDesc" Text="Плавно выравнивает тихие и громкие участки речи до единого комфортного уровня" FontSize="11" Foreground="#64748B" Margin="0,2,0,3"/>
-                                        <Slider x:Name="SliderSmoothing" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="100" Value="75" ValueChanged="AnySlider_ValueChanged"/>
+                                        <TextBlock x:Name="LblSliderAgcDesc" Text="Плавно выравнивает тихие и громкие участки речи до единого комфортного уровня" FontSize="11" Foreground="#64748B" Margin="0,2,0,4"/>
+                                        <Slider x:Name="SliderSmoothing" Style="{StaticResource ModernSliderStyle}" Minimum="0" Maximum="100" Value="65" ValueChanged="AnySlider_ValueChanged"/>
                                     </StackPanel>
 
-                                    <!-- 4. Silence Cleanup & Gain -->
-                                    <Grid Margin="0,0,0,10">
+                                    <!-- 3. Silence Cleanup & Gain -->
+                                    <Grid Margin="0,0,0,12">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="16"/>
