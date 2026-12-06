@@ -39,6 +39,17 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        // Ensure full layout fits comfortably on smaller laptop screens while locking full non-clipping MinHeight/MinWidth on 1080p/1440p+
+        double workW = SystemParameters.WorkArea.Width;
+        double workH = SystemParameters.WorkArea.Height;
+        if (workW < 1210 || workH < 960)
+        {
+            MinWidth = Math.Min(1180, Math.Max(980, workW - 16));
+            MinHeight = Math.Min(940, Math.Max(720, workH - 16));
+            Width = Math.Min(1200, workW - 12);
+            Height = Math.Min(950, workH - 12);
+        }
+
         try { Icon = TrayIconBuilder.CreateWindowIcon(); } catch { }
 
         LoadSavedConfiguration();
@@ -60,10 +71,15 @@ public partial class MainWindow : Window
         _settings = saved.Settings;
         _enrollment = saved.Enrollment;
 
-        // Refresh active preset parameters to ensure latest natural TSE tuning is applied
         if (_settings.ActivePreset != FilterPreset.Custom)
         {
             _settings.ApplyPreset(_settings.ActivePreset);
+        }
+
+        // Ensure preset-based Voice Changer values stay aligned to factory defaults
+        if (_settings.VoicePreset != VoiceChangerPreset.None)
+        {
+            _settings.ApplyVoiceChangerPreset(_settings.VoicePreset);
         }
 
         Loc.SetLanguage(_settings.Language);
@@ -124,39 +140,45 @@ public partial class MainWindow : Window
 
         LblRightHeader.Text = Loc.Pick("Параметры обработки голоса", "Voice Processing Settings");
         LblPresetMaxTitle.Text = Loc.Pick("Максимум", "Maximum");
-        LblPresetMaxSub.Text = Loc.Pick("Шумное окружение", "Noisy environment");
+        LblPresetMaxSub.Text = Loc.Pick("Двойной ИИ (TSE + RNNoise)", "Dual AI (TSE + RNNoise)");
         PresetMaxRadio.ToolTip = Loc.Pick(
-            "Максимальное отделение вашего голоса от громких разговоров рядом, телевизора и бытового шума.",
-            "Maximum separation of your voice from nearby conversations, TV audio, and loud room noise.");
+            "Включает обе нейросети одновременно (TSE + RNNoise): идеально глушит любые шумы вокруг, но голос может звучать чуть более механически.",
+            "Enables both neural networks (TSE + RNNoise): crushes severe noise and chatter completely, though voice timbre may sound slightly synthetic.");
 
         LblPresetBalTitle.Text = Loc.Pick("Сбалансированный", "Balanced");
-        LblPresetBalSub.Text = Loc.Pick("Повседневное общение", "Everyday calls");
+        LblPresetBalSub.Text = Loc.Pick("Живой голос (1 ИИ)", "Natural Voice (1 AI)");
         PresetBalancedRadio.ToolTip = Loc.Pick(
-            "Универсальный баланс между подавлением фоновых звуков и естественностью тембра для Discord, игр и звонков.",
-            "Balanced suppression of background noise and natural vocal warmth for Discord, gaming, and calls.");
+            "Работает только основная ИИ-модель целевого голоса без второго шумодава — естественный живой голос и чистое отсечение фона.",
+            "Uses only the primary Target-Speaker AI without the secondary denoiser — natural human voice with clean background isolation.");
 
         LblPresetSoftTitle.Text = Loc.Pick("Мягкий", "Gentle");
-        LblPresetSoftSub.Text = Loc.Pick("Тихое помещение", "Quiet room");
+        LblPresetSoftSub.Text = Loc.Pick("Тихая комната (1 ИИ)", "Quiet Room (1 AI)");
         PresetSoftRadio.ToolTip = Loc.Pick(
-            "Деликатная очистка лёгкого гула ПК и комнаты с сохранением максимума живых обертонов.",
-            "Gentle cleanup of light PC fan and room hum while preserving maximum natural room air.");
+            "Мягкая работа одной нейросети для тихого помещения с сохранением максимума живых обертонов.",
+            "Gentle single-AI isolation for quiet rooms while preserving maximum natural room warmth.");
+
+        LblMicTypeHeader.Text = Loc.Pick("Тип вашего микрофона (калибровка частот):", "Your Microphone Type (Acoustic Calibration):");
+        LblMicHeadset.Text = Loc.Pick("🎧 Гарнитура", "🎧 Headset");
+        LblMicCondenser.Text = Loc.Pick("🎙 Конденсаторный", "🎙 Condenser");
+        LblMicDynamic.Text = Loc.Pick("🎤 Динамический", "🎤 Dynamic");
+        LblMicLaptop.Text = Loc.Pick("💻 Ноутбук / Вебка", "💻 Laptop / Webcam");
 
         LblSliderTse.Text = Loc.Pick("Изоляция целевого голоса (AI TSE)", "Target Voice Isolation (AI TSE)");
         LblSliderTseDesc.Text = Loc.Pick(
-            "Отделяет именно ваш голос (по записанному образцу) от чужих разговоров и фонового шума. Чем выше %, тем сильнее глушатся посторонние голоса и громкий фон; на меньших значениях остаётся больше естественной акустики комнаты.",
-            "Separates your enrolled voice from other people talking and room noise. Higher % suppresses background chatter and loud noise more strongly; lower % keeps more natural room acoustics.");
+            "Отделяет именно ваш голос (по записанному образцу) от чужих разговоров и шума. Чем выше %, тем сильнее глушатся посторонние голоса; на меньших значениях остаётся больше естественной акустики.",
+            "Separates your enrolled voice from other people talking and room noise. Higher % suppresses background chatter more strongly; lower % keeps more natural room acoustics.");
 
         LblSliderAgc.Text = Loc.Pick("Выравнивание громкости (Auto Gain)", "Volume Leveling (Auto Gain)");
         LblSliderAgcDesc.Text = Loc.Pick(
-            "Автоматически удерживает речь на ровной комфортной громкости: плавно подтягивает тихие фразы (если вы отодвинулись от микрофона) и мягко сдерживает резкие вскрики без перегруза. В паузах усиление замораживается и не вытягивает шум.",
-            "Automatically keeps your speech at a steady comfortable volume: gently boosts quiet speech (when leaning back) and tames sudden loud shouts without clipping. Freezes gain during silence so background noise is never boosted.");
+            "Автоматически держит речь на одной комфортной громкости: плавно усиливает тихие фразы (если вы отодвинулись от микрофона) и сдерживает резкие вскрики без перегруза, не поднимая шум в паузах.",
+            "Automatically keeps your speech at a steady comfortable volume: gently boosts quiet phrases and tames sudden loud shouts without clipping, while freezing gain during silence.");
 
         StudioToneCheck.Content = Loc.Pick(
             "Выравнивание голоса и тембра (Студийный EQ и де-эссер)",
             "Voice & Tone Leveling (Studio EQ & Soft De-Esser)");
         LblStudioToneDesc.Text = Loc.Pick(
-            "Выравнивает звучание и частотный баланс самого голоса: добавляет естественную плотность и чёткость дикции, сглаживает перепады между слогами и мягко убирает резкие свистящие звуки («с», «ц», «ш»).",
-            "Balances the tonal quality and dynamics of your voice: adds natural chest warmth and speech clarity, evens out syllable transitions, and gently tames harsh sibilants ('s', 'sh', 'ch').");
+            "Выравнивает частотный баланс самого голоса под выбранный тип микрофона: добавляет плотность и чёткость речи, сглаживает слоги по динамике и смягчает свистящие звуки («с», «ц», «ш»).",
+            "Balances vocal frequencies for your selected microphone type: adds chest warmth and clarity, evens out syllable dynamics, and softens harsh sibilants ('s', 'sh', 'ch').");
 
         LblSliderSilence.Text = Loc.Pick("Приглушение пауз", "Idle Silence Cleanup");
         LblSliderSilenceDesc.Text = Loc.Pick(
@@ -165,7 +187,7 @@ public partial class MainWindow : Window
 
         LblSliderGain.Text = Loc.Pick("Усиление (Gain)", "Output Gain");
         LblSliderGainDesc.Text = Loc.Pick(
-            "Ручная подстройка итоговой громкости микрофона (в дБ), уходящей в Discord, игры и звонки после всей обработки.",
+            "Ручная регулировка итоговой громкости микрофона (в дБ), уходящей в Discord, игры и звонки после всей обработки.",
             "Manual adjustment of final microphone output volume (in dB) sent to Discord, games, and calls after processing.");
 
         CloseToTrayCheck.Content = Loc.Pick(
@@ -175,46 +197,49 @@ public partial class MainWindow : Window
             "При закрытии на крестик программа продолжает работать в трее у часов. Виртуальный микрофон включается в Windows автоматически при запуске и возвращается на обычный при выходе.",
             "Closing the window keeps SoloVoice AI running in the system tray. Virtual microphone is set automatically while running and restored to your physical mic on exit.");
 
-        // Voice Changer Tab
-        LblVcPresetsHeader.Text = Loc.Pick("Выберите эффект модуляции:", "Select a voice effect:");
+        // Voice Changer Tab (12 Tuned Default Presets)
+        LblVcPresetsHeader.Text = Loc.Pick(
+            "Выберите готовый голосовой эффект (все эффекты уже настроены по умолчанию и работают в один клик):",
+            "Select a ready-to-use voice effect (all presets are pre-tuned by default for instant one-click use):");
+        ResetVcBtn.Content = Loc.Pick("↺ Обычный голос", "↺ Normal Voice");
+
         VcTitle1.Text = Loc.Pick("🧔 Низкий баритон", "🧔 Deep Baritone");
-        VcSub1.Text = Loc.Pick("Плотное низкое звучание", "Warm lower vocal register");
-        VcTitle2.Text = Loc.Pick("👹 Тёмный бас", "👹 Dark Sub-Bass");
-        VcSub2.Text = Loc.Pick("Сверхнизкий тон с суб-октавой", "Ultra-deep pitch with sub-octave");
-        VcTitle3.Text = Loc.Pick("🐿 Гелий", "🐿 Helium");
-        VcSub3.Text = Loc.Pick("Высокий тон (+7 полутонов)", "Shifted high register (+7 st)");
-        VcTitle4.Text = Loc.Pick("🤖 Робот", "🤖 Robot");
-        VcSub4.Text = Loc.Pick("Синтетическая модуляция", "Synthetic ring modulation");
-        VcTitle5.Text = Loc.Pick("📻 Рация", "📻 Walkie-Talkie");
-        VcSub5.Text = Loc.Pick("Полоса радиосвязи с перегрузом", "Narrowband radio transceiver");
-        VcTitle6.Text = Loc.Pick("📢 Мегафон", "📢 Megaphone");
-        VcSub6.Text = Loc.Pick("Громкоговоритель с откликом", "PA horn speaker with slapback");
-        VcTitle7.Text = Loc.Pick("🗿 Большой зал", "🗿 Cavern Echo");
-        VcSub7.Text = Loc.Pick("Низкий тембр и объёмное эхо", "Deep voice with spatial reverb");
-        VcTitle8.Text = Loc.Pick("👽 Космос", "👽 Sci-Fi Modulator");
-        VcSub8.Text = Loc.Pick("Частотное вибрато и задержка", "Pitch vibrato and space delay");
+        VcSub1.Text = Loc.Pick("Глубокий бархатный мужской тембр", "Warm deep masculine register");
 
-        LblVcCustomHeader.Text = Loc.Pick("Ручная настройка эффекта", "Custom Effect Controls");
-        LblVcCustomSub.Text = Loc.Pick("Тонкая регулировка параметров выбранного пресета:", "Fine-tune the active voice effect parameters:");
-        LblVcPitch.Text = Loc.Pick("Высота тона (Pitch)", "Pitch Shift");
-        LblVcPitchDesc.Text = Loc.Pick(
-            "Сдвигает тон голоса вниз в глубокий бас (влево) или вверх в высокий голос (вправо) в полутонах.",
-            "Shifts your voice pitch down into a deep bass register (left) or higher (right) in semitones.");
-        LblVcBass.Text = Loc.Pick("Низкие частоты (Bass)", "Low-End Resonance");
-        LblVcBassDesc.Text = Loc.Pick(
-            "Усиливает грудные басовые частоты и суб-октаву для плотного, массивного звучания.",
-            "Boosts warm chest frequencies and sub-octave bass resonance for a heavier vocal tone.");
-        LblVcDrive.Text = Loc.Pick("Насыщенность / Модуляция", "Drive & Modulation");
-        LblVcDriveDesc.Text = Loc.Pick(
-            "Регулирует силу спецэффекта пресета: перегруз рации, синтетический тембр робота или вибрато.",
-            "Controls effect character intensity: walkie-talkie grit, synthetic robot ring-mod, or vibrato.");
-        LblVcEcho.Text = Loc.Pick("Пространство и эхо", "Echo & Space");
-        LblVcEchoDesc.Text = Loc.Pick(
-            "Добавляет объёмную реверберацию и акустическое эхо большого зала или пещеры.",
-            "Adds spatial reverb and acoustic echo depth like a large hall or cavern.");
-        ResetVcBtn.Content = Loc.Pick("↺ Отключить модуляцию", "↺ Disable Voice Changer");
+        VcTitle2.Text = Loc.Pick("🎙 Радиоведущий", "🎙 Radio Broadcaster");
+        VcSub2.Text = Loc.Pick("Плотный дикторский голос FM-студии", "Rich FM broadcast studio voice");
 
-        // Enrollment Modal (Clean, natural human conversational prompt!)
+        VcTitle3.Text = Loc.Pick("👹 Повелитель тьмы", "👹 Dark Overlord");
+        VcSub3.Text = Loc.Pick("Демонический бас с суб-октавой", "Ultra-deep pitch with sub-octave");
+
+        VcTitle4.Text = Loc.Pick("🐿 Бурундук (Гелий)", "🐿 Chipmunk (Helium)");
+        VcSub4.Text = Loc.Pick("Весёлый мультяшный высокий голос", "Playful high-pitched helium voice");
+
+        VcTitle5.Text = Loc.Pick("🌸 Высокий голос", "🌸 High Voice");
+        VcSub5.Text = Loc.Pick("Мягкое повышение тона без писка", "Smoothly raised bright vocal tone");
+
+        VcTitle6.Text = Loc.Pick("🤖 Киборг-робот", "🤖 Cyborg Robot");
+        VcSub6.Text = Loc.Pick("Синтетический металлический голос", "Synthetic metallic ring modulation");
+
+        VcTitle7.Text = Loc.Pick("📻 Рация спецназа", "📻 Tactical Radio");
+        VcSub7.Text = Loc.Pick("Тактическая радиосвязь с помехами", "Walkie-talkie band with radio static");
+
+        VcTitle8.Text = Loc.Pick("☎️ Старый телефон", "☎️ Vintage Phone");
+        VcSub8.Text = Loc.Pick("Звук ретро-трубки из 90-х", "Classic 90s landline telephone line");
+
+        VcTitle9.Text = Loc.Pick("📢 Мегафон", "📢 Megaphone");
+        VcSub9.Text = Loc.Pick("Уличный громкоговоритель с эхом", "PA horn speaker with outdoor echo");
+
+        VcTitle10.Text = Loc.Pick("🗿 Великан в пещере", "🗿 Cave Giant");
+        VcSub10.Text = Loc.Pick("Массивный бас и эхо подземелья", "Booming giant voice in a cavern");
+
+        VcTitle11.Text = Loc.Pick("👽 Пришелец", "👽 Alien UFO");
+        VcSub11.Text = Loc.Pick("Космическое частотное вибрато НЛО", "Sci-fi pitch vibrato and delay");
+
+        VcTitle12.Text = Loc.Pick("👻 Призрак", "👻 Haunting Ghost");
+        VcSub12.Text = Loc.Pick("Потусторонний голос с холодным эхом", "Eerie spectral voice with long echo");
+
+        // Enrollment Modal
         EnrollModalTitle.Text = Loc.Pick("🎙 Создание голосового профиля (12 сек)", "🎙 Create Voice Profile (12 seconds)");
         EnrollModalInstruction.Text = Loc.Pick(
             "Говорите в микрофон своим обычным голосом в тихой обстановке. Вы можете свободно рассказать о своих делах своими словами или прочитать текст ниже:",
@@ -248,7 +273,7 @@ public partial class MainWindow : Window
         SyncMonitorButtonsVisual();
         UpdateSliderLabels();
         UpdatePresetExplanation();
-        UpdateVcSliderLabels();
+        UpdateMicTypeExplanation();
         UpdateMasterPowerVisuals();
         UpdateVoiceChangerVisuals();
     }
@@ -444,23 +469,28 @@ public partial class MainWindow : Window
             PresetBalancedRadio.IsChecked = _settings.ActivePreset == FilterPreset.Balanced;
             PresetSoftRadio.IsChecked = _settings.ActivePreset == FilterPreset.SoftStudio;
 
-            SliderVcPitch.Value = Math.Round(_settings.VcPitchSemitones, 1);
-            SliderVcBass.Value = Math.Round(_settings.VcBassBoost * 100f);
-            SliderVcDrive.Value = Math.Round(_settings.VcRobotDrive * 100f);
-            SliderVcEcho.Value = Math.Round(_settings.VcEchoSpace * 100f);
+            MicHeadsetRadio.IsChecked = _settings.MicType == MicrophoneType.Headset;
+            MicCondenserRadio.IsChecked = _settings.MicType == MicrophoneType.Condenser;
+            MicDynamicRadio.IsChecked = _settings.MicType == MicrophoneType.Dynamic;
+            MicLaptopRadio.IsChecked = _settings.MicType == MicrophoneType.LaptopWebcam;
 
-            VcPresetToughRadio.IsChecked = _settings.VoicePreset == VoiceChangerPreset.DeepToughGuy;
-            VcPresetDemonRadio.IsChecked = _settings.VoicePreset == VoiceChangerPreset.DemonBoss;
-            VcPresetChipmunkRadio.IsChecked = _settings.VoicePreset == VoiceChangerPreset.Chipmunk;
-            VcPresetRobotRadio.IsChecked = _settings.VoicePreset == VoiceChangerPreset.CyborgRobot;
-            VcPresetRadioSwat.IsChecked = _settings.VoicePreset == VoiceChangerPreset.SwatRadio;
-            VcPresetMegaphoneRadio.IsChecked = _settings.VoicePreset == VoiceChangerPreset.Megaphone;
-            VcPresetGiantRadio.IsChecked = _settings.VoicePreset == VoiceChangerPreset.CaveGiant;
-            VcPresetAlienRadio.IsChecked = _settings.VoicePreset == VoiceChangerPreset.AlienUfo;
+            bool vcOn = _settings.VoiceChangerEnabled;
+            VcPresetToughRadio.IsChecked = vcOn && _settings.VoicePreset == VoiceChangerPreset.DeepToughGuy;
+            VcPresetRadioHost.IsChecked = vcOn && _settings.VoicePreset == VoiceChangerPreset.RadioHost;
+            VcPresetDemonRadio.IsChecked = vcOn && _settings.VoicePreset == VoiceChangerPreset.DemonBoss;
+            VcPresetChipmunkRadio.IsChecked = vcOn && _settings.VoicePreset == VoiceChangerPreset.Chipmunk;
+            VcPresetAnimeRadio.IsChecked = vcOn && _settings.VoicePreset == VoiceChangerPreset.HighAnime;
+            VcPresetRobotRadio.IsChecked = vcOn && _settings.VoicePreset == VoiceChangerPreset.CyborgRobot;
+            VcPresetRadioSwat.IsChecked = vcOn && _settings.VoicePreset == VoiceChangerPreset.SwatRadio;
+            VcPresetPhoneRadio.IsChecked = vcOn && _settings.VoicePreset == VoiceChangerPreset.VintagePhone;
+            VcPresetMegaphoneRadio.IsChecked = vcOn && _settings.VoicePreset == VoiceChangerPreset.Megaphone;
+            VcPresetGiantRadio.IsChecked = vcOn && _settings.VoicePreset == VoiceChangerPreset.CaveGiant;
+            VcPresetAlienRadio.IsChecked = vcOn && _settings.VoicePreset == VoiceChangerPreset.AlienUfo;
+            VcPresetGhostRadio.IsChecked = vcOn && _settings.VoicePreset == VoiceChangerPreset.GhostHorror;
 
             UpdateSliderLabels();
             UpdatePresetExplanation();
-            UpdateVcSliderLabels();
+            UpdateMicTypeExplanation();
             UpdateMasterPowerVisuals();
             UpdateVoiceChangerVisuals();
         }
@@ -475,17 +505,40 @@ public partial class MainWindow : Window
         LblPresetExplain.Text = _settings.ActivePreset switch
         {
             FilterPreset.MaxIsolation => Loc.Pick(
-                "Режим «Максимум»: усиленное отсечение громких чужих разговоров, телевизора и сильного шума в комнате.",
-                "Maximum Mode: strongest isolation against nearby conversations, TV audio, and loud room noise."),
+                "Режим «Максимум» (Двойной ИИ: TSE + RNNoise): максимально жёстко глушит любые шумы и чужую речь вокруг (голос может звучать немного зажато/роботизированно).",
+                "Maximum Mode (Dual AI: TSE + RNNoise): crushes severe background noise and chatter completely (voice may sound slightly synthetic)."),
             FilterPreset.Balanced => Loc.Pick(
-                "Режим «Сбалансированный»: оптимальное сочетание чистого подавления фона и живого голоса для игр и звонков.",
-                "Balanced Mode: optimal blend of clean background suppression and natural voice warmth for calls and gaming."),
+                "Режим «Сбалансированный» (1 ИИ): второй шумодав отключён — чистая изоляция вашего голоса с сохранением живого естественного тембра.",
+                "Balanced Mode (Single AI): secondary denoiser disabled — clean voice isolation with natural, organic vocal warmth."),
             FilterPreset.SoftStudio => Loc.Pick(
-                "Режим «Мягкий»: деликатная очистка лёгкого гула ПК для тихой комнаты с максимумом естественного тембра.",
-                "Gentle Mode: light ambient hum cleanup for quiet rooms while preserving maximum natural acoustics."),
+                "Режим «Мягкий» (1 ИИ): деликатная очистка лёгкого фонового гула для тихой комнаты без искажения голоса.",
+                "Gentle Mode (Single AI): light ambient hum cleanup for quiet rooms with zero synthetic coloration."),
+            _ => _settings.AiRnNoiseEnabled
+                ? Loc.Pick(
+                    "Ручной режим (на базе «Максимум» с двойным ИИ): активны ваши индивидуальные настройки ниже.",
+                    "Custom Mode (Dual AI active): using your manually adjusted parameters below.")
+                : Loc.Pick(
+                    "Ручной режим (1 ИИ, естественный тембр): активны ваши индивидуальные настройки ниже.",
+                    "Custom Mode (Single AI, natural timbre): using your manually adjusted parameters below.")
+        };
+    }
+
+    private void UpdateMicTypeExplanation()
+    {
+        LblMicTypeExplain.Text = _settings.MicType switch
+        {
+            MicrophoneType.Headset => Loc.Pick(
+                "🎧 Гарнитура / Петличка: отсекает задувания от дыхания у рта (105 Гц), возвращает голосу тёплый низ и сглаживает резкую пластиковую середину.",
+                "🎧 Headset / Lavalier: filters close-mic breath plosives (105 Hz), restores warm chest body, and smooths harsh midrange peaks."),
+            MicrophoneType.Dynamic => Loc.Pick(
+                "🎤 Динамический (Fifine AM8, Shure и др.): прибирает глухой бубнеж вблизи капсюля и раскрывает верхние частоты для чёткой дикции.",
+                "🎤 Dynamic (Fifine AM8, Shure, etc.): controls close-talk proximity mud and opens up upper clarity for crisp articulation."),
+            MicrophoneType.LaptopWebcam => Loc.Pick(
+                "💻 Ноутбук / Вебка: срезает низкий гул корпуса (120 Гц), убирает «эффект бочки» на расстоянии и усиливает разборчивость тихой речи.",
+                "💻 Laptop / Webcam: cuts chassis fan hum (120 Hz), removes hollow room boxiness, and boosts distant speech clarity."),
             _ => Loc.Pick(
-                "Ручной режим: активны ваши индивидуальные настройки параметров обработки ниже.",
-                "Custom Mode: using your manually adjusted processing settings below.")
+                "🎙 Конденсаторный (USB / студийный): убирает низкий гул стола и гулкость комнаты, а де-эссер мягко сдерживает яркие свистящие «с» и «ц».",
+                "🎙 Condenser (USB / Studio): cleans low desk rumble and room boxiness while gently taming bright condenser sibilance ('s', 'sh').")
         };
     }
 
@@ -496,16 +549,6 @@ public partial class MainWindow : Window
         ValSilenceText.Text = $"{SliderSilence.Value:F0}%";
         double g = SliderGain.Value;
         ValGainText.Text = g >= 0 ? $"+{g:F1} dB" : $"{g:F1} dB";
-    }
-
-    private void UpdateVcSliderLabels()
-    {
-        double p = SliderVcPitch.Value;
-        string unit = Loc.Pick("пт", "st");
-        ValVcPitchText.Text = p > 0 ? $"+{p:F1} {unit}" : $"{p:F1} {unit}";
-        ValVcBassText.Text = $"{SliderVcBass.Value:F0}%";
-        ValVcDriveText.Text = $"{SliderVcDrive.Value:F0}%";
-        ValVcEchoText.Text = $"{SliderVcEcho.Value:F0}%";
     }
 
     private void RefreshEnrollmentSummary()
@@ -575,6 +618,23 @@ public partial class MainWindow : Window
         }
     }
 
+    private string GetActiveVoicePresetDisplayName() => _settings.VoicePreset switch
+    {
+        VoiceChangerPreset.DeepToughGuy => Loc.Pick("Низкий баритон", "Deep Baritone"),
+        VoiceChangerPreset.RadioHost => Loc.Pick("Радиоведущий", "Radio Broadcaster"),
+        VoiceChangerPreset.DemonBoss => Loc.Pick("Повелитель тьмы", "Dark Overlord"),
+        VoiceChangerPreset.Chipmunk => Loc.Pick("Бурундук (Гелий)", "Chipmunk (Helium)"),
+        VoiceChangerPreset.HighAnime => Loc.Pick("Высокий голос", "High Voice"),
+        VoiceChangerPreset.CyborgRobot => Loc.Pick("Киборг-робот", "Cyborg Robot"),
+        VoiceChangerPreset.SwatRadio => Loc.Pick("Рация спецназа", "Tactical Radio"),
+        VoiceChangerPreset.VintagePhone => Loc.Pick("Старый телефон", "Vintage Phone"),
+        VoiceChangerPreset.Megaphone => Loc.Pick("Мегафон", "Megaphone"),
+        VoiceChangerPreset.CaveGiant => Loc.Pick("Великан в пещере", "Cave Giant"),
+        VoiceChangerPreset.AlienUfo => Loc.Pick("Пришелец", "Alien UFO"),
+        VoiceChangerPreset.GhostHorror => Loc.Pick("Призрак", "Haunting Ghost"),
+        _ => ""
+    };
+
     private void UpdateVoiceChangerVisuals()
     {
         VcMasterToggleBtn.ApplyTemplate();
@@ -596,18 +656,19 @@ public partial class MainWindow : Window
                 bd.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(42, 24, 78));
                 bd.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(139, 92, 246));
             }
-            if (title != null) title.Text = Loc.Pick("МОДУЛЯТОР ГОЛОСА: ВКЛЮЧЁН", "VOICE CHANGER: ENABLED");
-            if (sub != null) sub.Text = Loc.Pick("Эффект применяется в реальном времени", "Real-time voice effect active");
+            string activeName = GetActiveVoicePresetDisplayName();
+            if (title != null) title.Text = Loc.Pick($"МОДУЛЯТОР ГОЛОСА: ВКЛЮЧЁН ({activeName})", $"VOICE CHANGER: ON ({activeName})");
+            if (sub != null) sub.Text = Loc.Pick("Эффект работает со сбалансированными настройками по умолчанию (нажмите, чтобы выключить)", "Preset active with tuned default settings (click here to turn off)");
         }
         else
         {
             if (bd != null)
             {
-                bd.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(29, 36, 54));
+                bd.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(24, 31, 46));
                 bd.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(71, 85, 105));
             }
             if (title != null) title.Text = Loc.Pick("МОДУЛЯТОР ГОЛОСА: ВЫКЛЮЧЕН", "VOICE CHANGER: DISABLED");
-            if (sub != null) sub.Text = Loc.Pick("Нажмите или выберите эффект ниже", "Click here or select a preset below");
+            if (sub != null) sub.Text = Loc.Pick("Выберите любой готовый образ ниже — настройки уже подобраны по умолчанию", "Click any preset below — all effects are pre-tuned out of the box");
         }
     }
 
@@ -645,7 +706,7 @@ public partial class MainWindow : Window
         OutputDbText.Text = tel.OutputDb <= -64f ? "-∞" : $"{tel.OutputDb:F0} dB";
 
         string engineLabel = tel.IsNeuralTseActive
-            ? "AI TSE: ON"
+            ? (tel.IsRnNoiseActive ? "AI TSE + RNNoise" : "AI TSE: ON")
             : (_enrollment.IsEnrolled ? Loc.Pick("ИИ: Пауза", "AI: Paused") : Loc.Pick("Профиль не создан", "No Voice Profile"));
         string sign = tel.AgcGainDb >= 0 ? "+" : "";
         AiAgcBadgeText.Text = $"{engineLabel}  •  AGC: {sign}{tel.AgcGainDb:F1} dB";
@@ -828,7 +889,7 @@ public partial class MainWindow : Window
         System.Windows.Application.Current.Shutdown();
     }
 
-    // --- Controls & Sliders ---
+    // --- Controls, Presets, Mic Types & Sliders ---
 
     private void MasterToggleButton_Click(object sender, RoutedEventArgs e) => ToggleMasterFilter();
 
@@ -874,6 +935,19 @@ public partial class MainWindow : Window
         SaveConfiguration();
     }
 
+    private void MicTypeRadio_Click(object sender, RoutedEventArgs e)
+    {
+        if (_suppressUiEvents || sender is not System.Windows.Controls.RadioButton rb || rb.Tag is not string tagStr)
+            return;
+        if (Enum.TryParse<MicrophoneType>(tagStr, out var micType))
+        {
+            _settings.MicType = micType;
+            _audioEngine.Processor.UpdateSettings(_settings);
+            UpdateMicTypeExplanation();
+            SaveConfiguration();
+        }
+    }
+
     private void AnySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_suppressUiEvents || !IsLoaded) return;
@@ -883,6 +957,14 @@ public partial class MainWindow : Window
         _settings.VoiceSmoothingAgc = (float)(SliderSmoothing.Value / 100.0);
         _settings.SilenceCleanup = (float)(SliderSilence.Value / 100.0);
         _settings.OutputGainDb = (float)SliderGain.Value;
+
+        // If user lowers Target Voice Isolation below 96%, turn off Maximum mode's secondary RNNoise AI automatically
+        if (_settings.NeuralVoiceIsolation < 0.96f)
+        {
+            _settings.AiRnNoiseEnabled = false;
+            _settings.AiRnNoiseStrength = 0f;
+            _settings.UseHardMaxMask = false;
+        }
 
         _suppressUiEvents = true;
         PresetMaxRadio.IsChecked = false;
@@ -903,7 +985,6 @@ public partial class MainWindow : Window
         _settings.StudioTonePolish = StudioToneCheck.IsChecked == true;
 
         UpdateSliderLabels();
-        UpdatePresetExplanation();
         _audioEngine.Processor.UpdateSettings(_settings);
         SaveConfiguration();
     }
@@ -915,21 +996,7 @@ public partial class MainWindow : Window
         SaveConfiguration();
     }
 
-    // --- Neural Voice Enrollment ---
-
-    private void StartVoiceEnrollmentBtn_Click(object sender, RoutedEventArgs e)
-    {
-        EnrollProgressBar.Value = 0;
-        EnrollPercentLabel.Text = "0%";
-        EnrollmentModal.Visibility = Visibility.Visible;
-        _audioEngine.Processor.StartVoiceEnrollmentRecording(12f);
-    }
-
-    private void CancelEnrollmentBtn_Click(object sender, RoutedEventArgs e)
-    {
-        _audioEngine.Processor.CancelEnrollmentRecording();
-        EnrollmentModal.Visibility = Visibility.Collapsed;
-    }
+    // --- Neural Voice Enrollment & Dark Dialogs ---
 
     private void ShowDarkDialog(string title, string body, string primaryText, Action? onPrimary = null, string? secondaryText = null)
     {
@@ -963,6 +1030,20 @@ public partial class MainWindow : Window
     {
         DarkDialogModal.Visibility = Visibility.Collapsed;
         _darkDialogPrimaryAction = null;
+    }
+
+    private void StartVoiceEnrollmentBtn_Click(object sender, RoutedEventArgs e)
+    {
+        EnrollProgressBar.Value = 0;
+        EnrollPercentLabel.Text = "0%";
+        EnrollmentModal.Visibility = Visibility.Visible;
+        _audioEngine.Processor.StartVoiceEnrollmentRecording(12f);
+    }
+
+    private void CancelEnrollmentBtn_Click(object sender, RoutedEventArgs e)
+    {
+        _audioEngine.Processor.CancelEnrollmentRecording();
+        EnrollmentModal.Visibility = Visibility.Collapsed;
     }
 
     private void CompleteVoiceEnrollment()
@@ -1005,7 +1086,7 @@ public partial class MainWindow : Window
             secondaryText: Loc.Pick("Отмена", "Cancel"));
     }
 
-    // --- Self-Monitoring & A/B Test ---
+    // --- Self-Monitoring & 10-Second A/B Test ---
 
     private void MonitorToggleBtn_Click(object sender, RoutedEventArgs e)
     {
@@ -1069,7 +1150,7 @@ public partial class MainWindow : Window
         _audioEngine.PlayClipToMonitor(clean);
     }
 
-    // --- Tabs & Voice Changer ---
+    // --- Tabs & Preset-Only Voice Changer ---
 
     private void MainTabRadio_Checked(object sender, RoutedEventArgs e)
     {
@@ -1086,6 +1167,9 @@ public partial class MainWindow : Window
         _settings.VoiceChangerEnabled = !_settings.VoiceChangerEnabled;
         if (_settings.VoiceChangerEnabled && _settings.VoicePreset == VoiceChangerPreset.None)
             _settings.ApplyVoiceChangerPreset(VoiceChangerPreset.DeepToughGuy);
+        else if (_settings.VoiceChangerEnabled)
+            _settings.ApplyVoiceChangerPreset(_settings.VoicePreset);
+
         _audioEngine.Processor.UpdateSettings(_settings);
         SyncUiFromSettings();
         SaveConfiguration();
@@ -1103,20 +1187,6 @@ public partial class MainWindow : Window
             SyncUiFromSettings();
             SaveConfiguration();
         }
-    }
-
-    private void AnyVcSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_suppressUiEvents || !IsLoaded) return;
-        _settings.VoiceChangerEnabled = true;
-        _settings.VcPitchSemitones = (float)SliderVcPitch.Value;
-        _settings.VcBassBoost = (float)(SliderVcBass.Value / 100.0);
-        _settings.VcRobotDrive = (float)(SliderVcDrive.Value / 100.0);
-        _settings.VcEchoSpace = (float)(SliderVcEcho.Value / 100.0);
-        UpdateVcSliderLabels();
-        UpdateVoiceChangerVisuals();
-        _audioEngine.Processor.UpdateSettings(_settings);
-        SaveConfiguration();
     }
 
     private void ResetVoiceChangerBtn_Click(object sender, RoutedEventArgs e)

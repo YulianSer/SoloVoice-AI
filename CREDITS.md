@@ -10,11 +10,15 @@
    - Architecture Foundation: [WeSep (`wenet-e2e/wesep`)](https://github.com/wenet-e2e/wesep) & SpeechBrain ECAPA-TDNN
    - License: **Apache License 2.0**
 
-2. **Microsoft ONNX Runtime** (`Microsoft.ML.OnnxRuntime`)
+2. **Xiph.Org RNNoise** (`Native/rnnoise.dll` — *used optionally as the secondary neural filter in Maximum Isolation mode*)
+   - Repository: [xiph/rnnoise](https://github.com/xiph/rnnoise) (Jean-Marc Valin / Xiph.Org Foundation)
+   - License: **BSD 3-Clause License**
+
+3. **Microsoft ONNX Runtime** (`Microsoft.ML.OnnxRuntime`)
    - Repository: [microsoft/onnxruntime](https://github.com/microsoft/onnxruntime)
    - License: **MIT License**
 
-3. **VB-Audio Virtual Cable** *(Not bundled; downloaded on demand from the official vendor website on first run)*
+4. **VB-Audio Virtual Cable** *(Not bundled; downloaded on demand from the official vendor website on first run)*
    - Official Website: [https://vb-audio.com/Cable/](https://vb-audio.com/Cable/) (Vincent Burel / VB-Audio Software)
 
 ---
@@ -29,9 +33,13 @@
    - Архитектура: [WeSep (`wenet-e2e/wesep`)](https://github.com/wenet-e2e/wesep) и ECAPA-TDNN
    - Лицензия: **Apache License 2.0**
 
-2. **Microsoft ONNX Runtime** (`Microsoft.ML.OnnxRuntime`)
+2. **Xiph.Org RNNoise** (`Native/rnnoise.dll` — *подключается как вторая нейросеть только в режиме «Максимум»*)
+   - Репозиторий: [xiph/rnnoise](https://github.com/xiph/rnnoise) (Jean-Marc Valin / Xiph.Org Foundation)
+   - Лицензия: **BSD 3-Clause License**
+
+3. **Microsoft ONNX Runtime** (`Microsoft.ML.OnnxRuntime`)
    - Репозиторий: [microsoft/onnxruntime](https://github.com/microsoft/onnxruntime)
    - Лицензия: **MIT License**
 
-3. **VB-Audio Virtual Cable** *(не входит в архив исходников; скачивается напрямую с официального сайта разработчика при первом запуске)*
+4. **VB-Audio Virtual Cable** *(не входит в архив исходников; скачивается напрямую с официального сайта разработчика при первом запуске)*
    - Официальный сайт: [https://vb-audio.com/Cable/](https://vb-audio.com/Cable/)

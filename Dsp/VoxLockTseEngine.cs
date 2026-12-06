@@ -363,7 +363,7 @@ public sealed class VoxLockTseEngine : IDisposable
     /// <summary>
     /// Processes 48 kHz mono samples through the streaming TSE-BSRNN neural network and writes isolated 48 kHz samples.
     /// </summary>
-    public void Process48k(ReadOnlySpan<float> input48k, Span<float> output48k, float isolationStrength)
+    public void Process48k(ReadOnlySpan<float> input48k, Span<float> output48k, float isolationStrength, bool hardMaxMode = false)
     {
         if (!IsModelLoaded || !_hasEnrollment || isolationStrength <= 0.01f)
         {
@@ -402,7 +402,7 @@ public sealed class VoxLockTseEngine : IDisposable
                 _in16kStage[_in16kFill++] = sum;
                 if (_in16kFill == Step16k)
                 {
-                    ProcessFull16kStepAndUpsample(wet, dry);
+                    ProcessFull16kStepAndUpsample(wet, dry, hardMaxMode);
                     _in16kFill = 0;
                 }
             }
@@ -426,7 +426,7 @@ public sealed class VoxLockTseEngine : IDisposable
         }
     }
 
-    private void ProcessFull16kStepAndUpsample(float wet, float dry)
+    private void ProcessFull16kStepAndUpsample(float wet, float dry, bool hardMaxMode)
     {
         Span<float> out16k = stackalloc float[Step16k];
         float inSq = 1e-9f;
@@ -445,7 +445,6 @@ public sealed class VoxLockTseEngine : IDisposable
         for (int i = 0; i < Step16k; i++)
             outSq += out16k[i] * out16k[i];
 
-        // Compute input power on the exact time-aligned 512-sample slice (_stftHistory16k[0..511], delayed by Hop16k = 16ms)
         float alignedInSq = 1e-9f;
         for (int i = 0; i < Step16k; i++)
             alignedInSq += _stftHistory16k[i] * _stftHistory16k[i];
@@ -453,21 +452,29 @@ public sealed class VoxLockTseEngine : IDisposable
         float energyRatio = Math.Clamp(MathF.Sqrt(outSq / alignedInSq), 0f, 1.2f);
         _smoothedPresenceRatio = 0.55f * _smoothedPresenceRatio + 0.45f * Math.Min(1f, energyRatio);
 
-        // Adaptive Organic Timbre Preservation:
-        // When background speech/noise dominates (presence low), keep full isolation strength (up to 99%).
-        // When target speaker is clearly talking (presence > 0.55), gently blend ~12-15% phase-locked natural vocal harmonics
-        // so even at "100% Maximum" mode the voice sounds warm and human instead of synthetic!
-        float naturalVoiceRelief = Math.Clamp((_smoothedPresenceRatio - 0.48f) / 0.42f, 0f, 1f) * 0.14f;
-        float effectiveWet = Math.Clamp(wet - naturalVoiceRelief * wet, 0f, 0.99f);
-        float effectiveDry = 1.0f - effectiveWet;
+        float effectiveWet, effectiveDry, airGain, airScale;
+        if (hardMaxMode)
+        {
+            // Exact v1.0.0 Maximum Isolation mask (zero dry mix when wet=1.0, not harsher than v1.0.0)
+            effectiveWet = wet;
+            effectiveDry = dry;
+            airGain = _smoothedPresenceRatio * _smoothedPresenceRatio;
+            airScale = 0.85f;
+        }
+        else
+        {
+            // Natural Organic Mode for Balanced & Gentle presets (no secondary RNNoise, warm vocal timbre)
+            float naturalVoiceRelief = Math.Clamp((_smoothedPresenceRatio - 0.48f) / 0.42f, 0f, 1f) * 0.14f;
+            effectiveWet = Math.Clamp(wet - naturalVoiceRelief * wet, 0f, 0.99f);
+            effectiveDry = 1.0f - effectiveWet;
+            airGain = Math.Clamp(_smoothedPresenceRatio * 1.05f, 0f, 1f);
+            airScale = 0.62f;
+        }
 
-        float airGain = Math.Clamp(_smoothedPresenceRatio * 1.05f, 0f, 1f);
-        // Exact STFT center latency (Hop48k = 768 samples = 16ms) + 31-tap FIR half-length (15 samples) = 783 samples!
         const int airDelaySamples = Hop48k + 15;
 
         for (int i = 0; i < Step16k; i++)
         {
-            // Phase-exact dry signal is _stftHistory16k[i] (delayed by Hop16k=256), eliminating any comb-filter hollowness!
             float alignedDry16k = _stftHistory16k[i];
             float blended16k = out16k[i] * effectiveWet + alignedDry16k * effectiveDry;
 
@@ -492,7 +499,7 @@ public sealed class VoxLockTseEngine : IDisposable
                 int delayedAirIdx = (_airDelayWrite - airDelaySamples - sampleOffsetInStep) & (_airDelayRing.Length - 1);
                 float restoredAir = _airDelayRing[delayedAirIdx] * (airGain * effectiveWet + effectiveDry);
 
-                float finalSample = lowBand48k + restoredAir * 0.62f;
+                float finalSample = lowBand48k + restoredAir * airScale;
 
                 if (_outCount < _out48kRing.Length - 1)
                 {

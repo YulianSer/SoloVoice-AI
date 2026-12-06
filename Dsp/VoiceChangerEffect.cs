@@ -3,50 +3,47 @@ namespace SoloVoice.Dsp;
 public enum VoiceChangerPreset
 {
     None = 0,
-    DeepToughGuy = 1,   // Грубый взрослый мужик / Брутальный бас
-    DemonBoss = 2,      // Демон / Повелитель тьмы
-    Chipmunk = 3,       // Бурундук / Гелий
-    CyborgRobot = 4,    // Киборг / Робот
-    SwatRadio = 5,      // Рация / Спецназ
-    Megaphone = 6,      // Мегафон / Рупор
-    CaveGiant = 7,      // Великан в пещере
-    AlienUfo = 8,       // Пришелец / НЛО
-    Custom = 9
+    DeepToughGuy = 1,   // Низкий баритон
+    RadioHost = 2,      // Радиоведущий / Студийный FM
+    DemonBoss = 3,      // Повелитель тьмы
+    Chipmunk = 4,       // Бурундук / Гелий
+    HighAnime = 5,      // Высокий мягкий голос
+    CyborgRobot = 6,    // Киборг-робот
+    SwatRadio = 7,      // Рация спецназа
+    VintagePhone = 8,   // Старый телефон
+    Megaphone = 9,      // Мегафон / Рупор
+    CaveGiant = 10,     // Великан в пещере
+    AlienUfo = 11,      // Пришелец / НЛО
+    GhostHorror = 12    // Призрак / Хоррор
 }
 
 /// <summary>
-/// Real-time zero-allocation Dual-Grain Hann Pitch Shifter + Sub-Bass Resonator + Radio/Megaphone Biquads
+/// Real-time zero-allocation Dual-Grain Hann Pitch Shifter + Sub-Bass Resonator + Radio/Phone/Megaphone Biquads
 /// + Ring Modulator + Soft Overdrive + Spatial Delay/Echo at 48 kHz.
-/// Runs AFTER Voice Isolation so speaker verification always sees the user's true voice!
+/// All 12 presets are factory-tuned for instant one-click use.
 /// </summary>
 public sealed class VoiceChangerEffect
 {
     private const int SampleRate = 48000;
     private const int PitchBufSize = 4096;
     private const int PitchBufMask = PitchBufSize - 1;
-    private const float GrainSamples = 1440f; // 30 ms dual-Hann crossfade window (ideal for vocal pitch shifting)
+    private const float GrainSamples = 1440f; // 30 ms dual-Hann crossfade window
 
     private readonly float[] _pitchRing = new float[PitchBufSize];
     private int _pitchWrite;
     private double _phasor;
-
-    // Secondary sub-octave shifter for Demon / Giant depth
     private double _subPhasor;
 
-    // Low-shelf / chest resonance biquad (~135 Hz)
     private float _lsX1, _lsX2, _lsY1, _lsY2;
-    // Bandpass / radio filter state
+    private float _airX1, _airX2, _airY1, _airY2;
     private float _bpLowState, _bpHighState;
 
-    // Ring modulator & LFO vibrato phase
     private double _modPhase;
     private double _lfoPhase;
 
-    // Echo / Cave delay buffer (up to 350 ms = 16800 samples)
     private readonly float[] _echoBuf = new float[19200];
     private int _echoWrite;
 
-    // Simple PRNG for subtle walkie-talkie static hiss when speaking
     private uint _rngState = 0x12345678u;
 
     public void Reset()
@@ -54,39 +51,30 @@ public sealed class VoiceChangerEffect
         Array.Clear(_pitchRing, 0, _pitchRing.Length);
         Array.Clear(_echoBuf, 0, _echoBuf.Length);
         _lsX1 = _lsX2 = _lsY1 = _lsY2 = 0f;
+        _airX1 = _airX2 = _airY1 = _airY2 = 0f;
         _bpLowState = _bpHighState = 0f;
     }
 
     public void ProcessSampleBlock(Span<float> samples, FilterSettings settings)
     {
-        if (!settings.VoiceChangerEnabled)
+        if (!settings.VoiceChangerEnabled || settings.VoicePreset == VoiceChangerPreset.None)
             return;
 
         var preset = settings.VoicePreset;
         float semitones = settings.VcPitchSemitones;
-        float bassAmount = settings.VcBassBoost;      // 0..1
-        float driveRobot = settings.VcRobotDrive;     // 0..1
-        float echoAmount = settings.VcEchoSpace;      // 0..1
+        float bassAmount = settings.VcBassBoost;
+        float driveRobot = settings.VcRobotDrive;
+        float echoAmount = settings.VcEchoSpace;
 
-        if (preset == VoiceChangerPreset.None &&
-            MathF.Abs(semitones) < 0.05f &&
-            bassAmount < 0.02f &&
-            driveRobot < 0.02f &&
-            echoAmount < 0.02f)
-        {
-            return;
-        }
-
-        // Precompute peaking chest-bass biquad at 135 Hz (for DeepToughGuy / Giant / Custom bass)
+        // Peaking chest-bass biquad at 130 Hz
         float b0 = 1f, b1 = 0f, b2 = 0f, a1 = 0f, a2 = 0f;
         if (bassAmount > 0.01f)
         {
-            double gainDb = bassAmount * 10.5; // up to +10.5 dB warm chest resonance
+            double gainDb = bassAmount * 10.5;
             double A = Math.Pow(10.0, gainDb / 40.0);
-            double w0 = 2.0 * Math.PI * 135.0 / SampleRate;
+            double w0 = 2.0 * Math.PI * 130.0 / SampleRate;
             double cosW = Math.Cos(w0);
             double alpha = Math.Sin(w0) / (2.0 * 0.85);
-
             double a0 = 1.0 + alpha / A;
             b0 = (float)((1.0 + alpha * A) / a0);
             b1 = (float)((-2.0 * cosW) / a0);
@@ -95,16 +83,36 @@ public sealed class VoiceChangerEffect
             a2 = (float)(-(1.0 - alpha / A) / a0);
         }
 
+        // Presence air shelf at 4500 Hz for RadioHost & HighAnime
+        bool addCrispPresence = preset == VoiceChangerPreset.RadioHost || preset == VoiceChangerPreset.HighAnime;
+        float ab0 = 1f, ab1 = 0f, ab2 = 0f, aa1 = 0f, aa2 = 0f;
+        if (addCrispPresence)
+        {
+            double gainDb = preset == VoiceChangerPreset.RadioHost ? 4.2 : 3.0;
+            double A = Math.Pow(10.0, gainDb / 40.0);
+            double w0 = 2.0 * Math.PI * 4500.0 / SampleRate;
+            double cosW = Math.Cos(w0);
+            double alpha = Math.Sin(w0) / (2.0 * 0.80);
+            double a0 = 1.0 + alpha / A;
+            ab0 = (float)((1.0 + alpha * A) / a0);
+            ab1 = (float)((-2.0 * cosW) / a0);
+            ab2 = (float)((1.0 - alpha * A) / a0);
+            aa1 = (float)((2.0 * cosW) / a0);
+            aa2 = (float)(-(1.0 - alpha / A) / a0);
+        }
+
         double pitchRatio = Math.Pow(2.0, semitones / 12.0);
         double phasorStep = (1.0 - pitchRatio) / GrainSamples;
-        double subStep = (1.0 - 0.5) / GrainSamples; // -1 octave sub-layer
+        double subStep = (1.0 - 0.5) / GrainSamples;
 
         bool isRadio = preset == VoiceChangerPreset.SwatRadio;
+        bool isPhone = preset == VoiceChangerPreset.VintagePhone;
         bool isMegaphone = preset == VoiceChangerPreset.Megaphone;
         bool isRobot = preset == VoiceChangerPreset.CyborgRobot;
         bool isAlien = preset == VoiceChangerPreset.AlienUfo;
+        bool isGhost = preset == VoiceChangerPreset.GhostHorror;
         bool isDemon = preset == VoiceChangerPreset.DemonBoss;
-        bool isToughGuy = preset == VoiceChangerPreset.DeepToughGuy;
+        bool isToughOrRadioHost = preset == VoiceChangerPreset.DeepToughGuy || preset == VoiceChangerPreset.RadioHost;
 
         int echoDelaySamples = preset switch
         {
@@ -113,26 +121,26 @@ public sealed class VoiceChangerEffect
             VoiceChangerPreset.DemonBoss => 6800,    // ~141 ms dark underworld echo
             VoiceChangerPreset.CaveGiant => 8400,    // ~175 ms cavern echo
             VoiceChangerPreset.AlienUfo => 4800,     // ~100 ms sci-fi delay
-            _ => 5600                                // ~116 ms spatial echo
+            VoiceChangerPreset.GhostHorror => 10200, // ~212 ms haunting spectral echo
+            _ => 5600
         };
 
         for (int i = 0; i < samples.Length; i++)
         {
             float dry = samples[i];
-
-            // Write to pitch circular buffer
             _pitchRing[_pitchWrite] = dry;
 
             float s;
-            if (Math.Abs(semitones) > 0.05f || isAlien)
+            if (Math.Abs(semitones) > 0.05f || isAlien || isGhost)
             {
                 double curStep = phasorStep;
-                if (isAlien)
+                if (isAlien || isGhost)
                 {
-                    // Sci-Fi vibrato LFO (6.5 Hz pitch wobble)
-                    _lfoPhase += 6.5 / SampleRate;
+                    double rateHz = isAlien ? 6.5 : 3.2;
+                    double depthSt = isAlien ? 2.2 : 0.65;
+                    _lfoPhase += rateHz / SampleRate;
                     if (_lfoPhase >= 1.0) _lfoPhase -= 1.0;
-                    double lfoRatio = Math.Pow(2.0, (semitones + 2.2 * Math.Sin(2.0 * Math.PI * _lfoPhase)) / 12.0);
+                    double lfoRatio = Math.Pow(2.0, (semitones + depthSt * Math.Sin(2.0 * Math.PI * _lfoPhase)) / 12.0);
                     curStep = (1.0 - lfoRatio) / GrainSamples;
                 }
 
@@ -151,8 +159,7 @@ public sealed class VoiceChangerEffect
 
                 s = sampleA * winA + sampleB * winB;
 
-                // For "Грубый взрослый мужик": blend 18% crisp high-passed dry consonants so speech stays 100% natural & articulate!
-                if (isToughGuy)
+                if (isToughOrRadioHost)
                 {
                     s = s * 0.88f + dry * 0.14f;
                 }
@@ -162,7 +169,6 @@ public sealed class VoiceChangerEffect
                 s = dry;
             }
 
-            // Sub-octave monster layer for Demon
             if (isDemon)
             {
                 _subPhasor += subStep;
@@ -179,18 +185,22 @@ public sealed class VoiceChangerEffect
 
             _pitchWrite = (_pitchWrite + 1) & PitchBufMask;
 
-            // Chest Bass Resonance EQ
             if (bassAmount > 0.01f)
             {
                 float eq = b0 * s + b1 * _lsX1 + b2 * _lsX2 + a1 * _lsY1 + a2 * _lsY2;
-                _lsX2 = _lsX1;
-                _lsX1 = s;
-                _lsY2 = _lsY1;
-                _lsY1 = eq;
+                _lsX2 = _lsX1; _lsX1 = s;
+                _lsY2 = _lsY1; _lsY1 = eq;
                 s = eq;
             }
 
-            // Robot / Alien Ring Modulation or Tough/Radio/Megaphone Drive
+            if (addCrispPresence)
+            {
+                float eqA = ab0 * s + ab1 * _airX1 + ab2 * _airX2 + aa1 * _airY1 + aa2 * _airY2;
+                _airX2 = _airX1; _airX1 = s;
+                _airY2 = _airY1; _airY1 = eqA;
+                s = eqA;
+            }
+
             if (isRobot || isAlien)
             {
                 double modFreq = isRobot ? 58.0 : 115.0;
@@ -200,17 +210,17 @@ public sealed class VoiceChangerEffect
                 float depth = Math.Clamp(0.45f + 0.55f * driveRobot, 0f, 1f);
                 s = s * (1.0f - depth) + (s * carrier * 1.35f) * depth;
             }
-            else if (isRadio || isMegaphone)
+            else if (isRadio || isMegaphone || isPhone)
             {
-                // Narrowband radio / horn filter (400 Hz .. 2800 Hz) + crunchy communication overdrive
-                _bpLowState += 0.28f * (s - _bpLowState);   // Low-pass ~2.7 kHz
-                _bpHighState += 0.055f * (_bpLowState - _bpHighState); // High-pass ~420 Hz
+                float lpCoeff = isPhone ? 0.21f : 0.28f; // Phone ~2.1 kHz, Radio ~2.7 kHz
+                float hpCoeff = isPhone ? 0.072f : 0.055f; // Phone ~550 Hz, Radio ~420 Hz
+                _bpLowState += lpCoeff * (s - _bpLowState);
+                _bpHighState += hpCoeff * (_bpLowState - _bpHighState);
                 float band = _bpLowState - _bpHighState;
 
-                float driveGain = 2.2f + 4.5f * driveRobot;
-                s = MathF.Tanh(band * driveGain) * 0.78f;
+                float driveGain = isPhone ? 2.4f : (2.2f + 4.5f * driveRobot);
+                s = MathF.Tanh(band * driveGain) * (isPhone ? 0.85f : 0.78f);
 
-                // Subtle authentic walkie-talkie static when voice is active
                 if (isRadio && MathF.Abs(dry) > 0.008f)
                 {
                     _rngState = _rngState * 1664525u + 1013904223u;
@@ -220,23 +230,22 @@ public sealed class VoiceChangerEffect
             }
             else if (driveRobot > 0.03f)
             {
-                // Warm vocal saturation / grit (adds masculine rasp on DeepToughGuy or growl on Demon)
                 float drive = 1.0f + driveRobot * 2.8f;
                 s = MathF.Tanh(s * drive) / MathF.Tanh(drive);
             }
 
-            // Spatial Echo / Metallic Comb
             if (echoAmount > 0.02f)
             {
                 int readIdx = _echoWrite - echoDelaySamples;
                 if (readIdx < 0) readIdx += _echoBuf.Length;
                 float delayed = _echoBuf[readIdx];
-                float feedback = isRobot ? 0.52f : (0.28f + 0.25f * echoAmount);
+                float feedback = isRobot ? 0.52f : (isGhost ? 0.58f : (0.28f + 0.25f * echoAmount));
                 _echoBuf[_echoWrite] = Math.Clamp(s + delayed * feedback, -1.5f, 1.5f);
                 _echoWrite++;
                 if (_echoWrite >= _echoBuf.Length) _echoWrite = 0;
 
-                s = s + delayed * (0.48f * echoAmount);
+                float mix = isGhost ? 0.60f : (0.48f * echoAmount);
+                s = s * (isGhost ? 0.82f : 1.0f) + delayed * mix;
             }
 
             samples[i] = s;
