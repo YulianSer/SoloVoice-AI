@@ -16,14 +16,14 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("SoloVoice AI Setup")]
 [assembly: AssemblyProduct("SoloVoice AI")]
 [assembly: AssemblyDescription("SoloVoice AI Installer & Updater")]
-[assembly: AssemblyVersion("1.0.2.0")]
-[assembly: AssemblyFileVersion("1.0.2.0")]
+[assembly: AssemblyVersion("1.0.3.0")]
+[assembly: AssemblyFileVersion("1.0.3.0")]
 
 namespace SoloVoiceSetup
 {
     internal static class Program
     {
-        public const string AppVersion = "1.0.2";
+        public const string AppVersion = "1.0.3";
 
         [DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();

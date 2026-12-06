@@ -52,7 +52,7 @@
                         </Border>
                         <TextBlock Text="SoloVoice AI" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="#FFFFFF"/>
                         <Border Background="#151E30" BorderBrush="#26344F" BorderThickness="1" CornerRadius="6" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="HeaderVersionText" Text="v1.0.2" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                            <TextBlock x:Name="HeaderVersionText" Text="v1.0.3" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
                         </Border>
                         <Border Background="#182235" CornerRadius="6" Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center">
                             <TextBlock x:Name="HeaderSubtitleText" Text="Real-Time AI Voice Isolation" FontSize="11" Foreground="#FFFFFF" Opacity="0.92"/>

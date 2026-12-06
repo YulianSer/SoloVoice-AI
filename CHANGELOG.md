@@ -1,3 +1,17 @@
+## What's New in v1.0.3 (EN)
+
+### Fixed
+* **Fullscreen / Maximized Drag-Down Restore & Aero Snap:** Enabled native Windows titlebar handling (`WindowChrome CaptionHeight`) on the custom header bar so maximized windows smoothly restore and follow the mouse cursor when dragged down, added a dedicated Maximize/Restore (`□` / `❐`) button, and removed fullscreen border overhang.
+
+---
+
+## Что нового в v1.0.3 (RU)
+
+### Исправлено
+* **Сдёргивание окна вниз из полноэкранного режима и Aero Snap:** Верхняя шапка окна переведена на нативный заголовок Windows — теперь развёрнутое на весь экран окно мгновенно сворачивается в оконный режим и едет за курсором при перетягивании мышкой вниз, добавлена кнопка разворачивания `□` / `❐` и убран вылет рамки за края монитора.
+
+---
+
 ## What's New in v1.0.2 (EN)
 
 ### Added
