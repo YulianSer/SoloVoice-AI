@@ -52,7 +52,7 @@
                         </Border>
                         <TextBlock Text="SoloVoice AI" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="#FFFFFF"/>
                         <Border Background="#151E30" BorderBrush="#26344F" BorderThickness="1" CornerRadius="6" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="HeaderVersionText" Text="v1.0.3" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                            <TextBlock x:Name="HeaderVersionText" Text="v1.0.4" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
                         </Border>
                         <Border Background="#182235" CornerRadius="6" Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center">
                             <TextBlock x:Name="HeaderSubtitleText" Text="Real-Time AI Voice Isolation" FontSize="11" Foreground="#FFFFFF" Opacity="0.92"/>
@@ -73,19 +73,19 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Language, Tray & Window Controls -->
+                    <!-- Settings, Tray & Window Controls -->
                     <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="LangSwitchBtn" Style="{StaticResource TitleBarButtonStyle}" Width="46" Margin="0,0,6,0"
-                                Click="LangSwitchBtn_Click" ToolTip="Switch language / Сменить язык">
-                            <TextBlock x:Name="LangSwitchText" Text="RU" FontSize="11.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                        <Button x:Name="SettingsBtn" Style="{StaticResource TitleBarButtonStyle}" Width="Auto" Margin="0,0,6,0"
+                                Click="OpenSettingsBtn_Click">
+                            <TextBlock x:Name="SettingsBtnText" Text="⚙ Настройки" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" Margin="10,0"/>
                         </Button>
-                        <Button x:Name="TrayBtn" Style="{StaticResource TitleBarButtonStyle}" Width="74" Margin="0,0,4,0"
+                        <Button x:Name="TrayBtn" Style="{StaticResource TitleBarButtonStyle}" Width="Auto" Margin="0,0,4,0"
                                 Click="HideToTrayButton_Click">
-                            <TextBlock x:Name="TrayBtnText" Text="▾ В трей" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                            <TextBlock x:Name="TrayBtnText" Text="▾ В трей" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" Margin="10,0"/>
                         </Button>
-                        <Button x:Name="ExitBtn" Style="{StaticResource TitleBarButtonStyle}" Width="74" Margin="0,0,6,0"
+                        <Button x:Name="ExitBtn" Style="{StaticResource TitleBarButtonStyle}" Width="Auto" Margin="0,0,6,0"
                                 Click="FullExitButton_Click">
-                            <TextBlock x:Name="ExitBtnText" Text="⏻ Выход" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                            <TextBlock x:Name="ExitBtnText" Text="⏻ Выход" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" Margin="10,0"/>
                         </Button>
                         <Button Style="{StaticResource TitleBarButtonStyle}" Content="—" Click="MinimizeButton_Click"/>
                         <Button x:Name="MaxRestoreBtn" Style="{StaticResource TitleBarButtonStyle}" Content="□" Click="MaxRestoreButton_Click"/>
@@ -793,6 +793,68 @@
                             <Button x:Name="PostponeAutoUpdateBtn" Style="{StaticResource ModernButtonStyle}" MinWidth="115" Padding="14,8"
                                     Content="Позже" Click="PostponeAutoUpdateBtn_Click"/>
                         </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- MODAL 5: APPLICATION SETTINGS & LANGUAGE SELECTOR -->
+            <Grid x:Name="SettingsModal" Grid.Row="0" Grid.RowSpan="2" Background="#D906090F" Visibility="Collapsed">
+                <Border shell:WindowChrome.IsHitTestVisibleInChrome="True" Width="530" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Background="#121722" BorderBrush="#3B4A6B" BorderThickness="1.5" CornerRadius="16" Padding="24,20">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,14">
+                            <TextBlock x:Name="SettingsModalTitle" Text="⚙ Настройки приложения"
+                                       FontSize="17.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                            <Button Style="{StaticResource TitleBarButtonStyle}" HorizontalAlignment="Right" Content="✕" Click="CloseSettingsModalBtn_Click"/>
+                        </Grid>
+
+                        <!-- Language Selection Card -->
+                        <Border Background="#0D121D" BorderBrush="#4F46E5" BorderThickness="1.2" CornerRadius="12" Padding="15,12" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock x:Name="LblSettingsLangHeader" Text="🌐 Язык интерфейса / Language"
+                                           FontSize="13.2" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="LblSettingsLangDesc" Text="Выберите язык приложения (применяется мгновенно без перезапуска):"
+                                           FontSize="11.3" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap" Margin="0,0,0,9"/>
+                                <ComboBox x:Name="SettingsLangCombo" Style="{StaticResource DarkComboBoxStyle}"
+                                          SelectionChanged="SettingsLangCombo_SelectionChanged"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- System Behavior Card -->
+                        <Border Background="#0D121D" BorderBrush="#24314A" BorderThickness="1" CornerRadius="12" Padding="15,12" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock x:Name="LblSettingsSysHeader" Text="Системные параметры"
+                                           FontSize="13" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,8"/>
+                                <CheckBox x:Name="SettingsCloseToTrayCheck" IsChecked="True" Foreground="#FFFFFF" FontSize="11.8" Margin="0,0,0,8"
+                                          Checked="SettingsCloseToTrayCheck_Changed" Unchecked="SettingsCloseToTrayCheck_Changed"
+                                          Content="Сворачивать в область уведомлений при закрытии окна (✕)"/>
+                                <CheckBox x:Name="SettingsAutoSwitchMicCheck" IsChecked="True" Foreground="#FFFFFF" FontSize="11.8"
+                                          Checked="SettingsAutoSwitchMicCheck_Changed" Unchecked="SettingsAutoSwitchMicCheck_Changed"
+                                          Content="Автоматически переключать микрофон Windows на виртуальный при запуске"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Updates Check Card -->
+                        <Border Background="#0D121D" BorderBrush="#24314A" BorderThickness="1" CornerRadius="12" Padding="15,11" Margin="0,0,0,16">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                                    <TextBlock x:Name="LblSettingsUpdateHeader" Text="Обновления приложения"
+                                               FontSize="12.5" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,2"/>
+                                    <TextBlock x:Name="SettingsUpdateStatusText" Text="Текущая версия: v1.0.4"
+                                               FontSize="11.2" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <Button x:Name="CheckUpdatesNowBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}"
+                                        Padding="12,7" FontSize="11.8" VerticalAlignment="Center"
+                                        Content="Проверить обновления" Click="CheckUpdatesNowBtn_Click"/>
+                            </Grid>
+                        </Border>
+
+                        <Button x:Name="CloseSettingsBtn" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Right" MinWidth="140" Padding="16,8"
+                                Content="Готово" Click="CloseSettingsModalBtn_Click"/>
                     </StackPanel>
                 </Border>
             </Grid>

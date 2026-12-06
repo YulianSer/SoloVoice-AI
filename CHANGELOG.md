@@ -1,3 +1,21 @@
+## What's New in v1.0.4 (EN)
+
+### Added
+* **8-Language Support (App, Installer & Uninstaller):** Full localization in **English**, **Ukrainian (`Українська`)**, **Czech (`Čeština`)**, **Russian (`Русский`)**, **Polish (`Polski`)**, **German (`Deutsch`)**, **Spanish (`Español`)**, and **French (`Français`)**, including native 12-second voice enrollment sample passages for each language.
+* **Setup Language Selection:** The installer now lets you select your preferred installation and application language right on startup, automatically launching SoloVoice AI in that language.
+* **New In-App Settings Window (`⚙ Settings`):** Added a dedicated Settings modal in the header bar for instant live language switching (no restart required), tray/Windows mic preferences, and manual GitHub update checks.
+
+---
+
+## Что нового в v1.0.4 (RU)
+
+### Добавлено
+* **Поддержка 8 языков (приложение, установщик и деинсталлятор):** Полный перевод на **украинский (`Українська`)**, **чешский (`Čeština`)**, **русский (`Русский`)**, **английский (`English`)**, **польский (`Polski`)**, **немецкий (`Deutsch`)**, **испанский (`Español`)** и **французский (`Français`)**, включая локализованные примеры текста для 12-секундной записи голоса.
+* **Выбор языка при установке:** При запуске установщика выбирается язык установки и самого приложения — после завершения установки программа сразу открывается на выбранном языке.
+* **Окно настроек в приложении (`⚙ Настройки`):** В верхнюю панель добавлена кнопка «Настройки» с мгновенной сменой языка интерфейса без перезапуска, системными параметрами и ручной проверкой обновлений на GitHub.
+
+---
+
 ## What's New in v1.0.3 (EN)
 
 ### Fixed

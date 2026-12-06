@@ -158,9 +158,15 @@ public sealed class VoiceIsolationProcessor : IDisposable
 
         if (captured == null || written < SampleRate * 3)
         {
-            return (false, SoloVoice.Services.Loc.Pick(
+            return (false, SoloVoice.Services.Loc.T(
                 "Запись слишком короткая (нужно минимум 4 секунды речи).",
-                "Recording was too short (at least 4 seconds of speech required)."), _enrollment.Clone());
+                "Recording was too short (at least 4 seconds of speech required).",
+                "Запис занадто короткий (потрібно щонайменше 4 секунди мовлення).",
+                "Nahrávka je příliš krátká (jsou vyžadovány alespoň 4 sekundy řeči).",
+                "Nagranie jest zbyt krótkie (wymagane są co najmniej 4 sekundy mowy).",
+                "Aufnahme zu kurz (mindestens 4 Sekunden Sprache erforderlich).",
+                "La grabación es demasiado corta (se requieren al menos 4 segundos de voz).",
+                "L'enregistrement est trop court (au moins 4 secondes de parole requises)."), _enrollment.Clone());
         }
 
         var (ok, msg, enrollment) = _tseEngine.CreateEnrollmentFrom48kAudio(captured.AsSpan(0, written));

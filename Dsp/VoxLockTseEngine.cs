@@ -232,9 +232,15 @@ public sealed class VoxLockTseEngine : IDisposable
         float rmsDb = 20f * MathF.Log10(MathF.Sqrt((float)(sumSq / pcm16k.Length)) + 1e-7f);
         if (rmsDb < -50f || peak < 0.01f)
         {
-            return (false, SoloVoice.Services.Loc.Pick(
+            return (false, SoloVoice.Services.Loc.T(
                 "Голос на записи слишком тихий. Пожалуйста, говорите чуть ближе к микрофону.",
-                "The recorded voice level is too low. Please speak slightly closer to your microphone."), empty);
+                "The recorded voice level is too low. Please speak slightly closer to your microphone.",
+                "Голос на записі занадто тихий. Будь ласка, говоріть трохи ближче до мікрофона.",
+                "Nahraný hlas je příliš tichý. Mluvte prosím o něco blíže k mikrofonu.",
+                "Nagrany głos jest zbyt cichy. Mów nieco bliżej mikrofonu.",
+                "Die Aufnahme ist zu leise. Bitte sprechen Sie etwas näher am Mikrofon.",
+                "El volumen grabado es demasiado bajo. Hable un poco más cerca del micrófono.",
+                "Le volume enregistré est trop faible. Parlez un peu plus près du microphone."), empty);
         }
 
         // Extract top 3-second active speech windows (up to 4 phrases if dynamic concat supported, else best 3-sec window)
@@ -284,9 +290,15 @@ public sealed class VoxLockTseEngine : IDisposable
         };
 
         ApplyEnrollment(enrollment);
-        return (true, SoloVoice.Services.Loc.Pick(
+        return (true, SoloVoice.Services.Loc.T(
             "Голосовой профиль успешно создан. Теперь система выделяет именно ваш голос.",
-            "Voice profile created successfully. SoloVoice AI is now isolating your voice."), enrollment);
+            "Voice profile created successfully. SoloVoice AI is now isolating your voice.",
+            "Голосовий профіль успішно створено. Тепер система виділяє саме ваш голос.",
+            "Hlasový profil byl úspěšně vytvořen. Systém nyní izoluje pouze váš hlas.",
+            "Profil głosowy został utworzony. System izoluje teraz Twój głos.",
+            "Stimmprofil erfolgreich erstellt. SoloVoice AI isoliert jetzt Ihre Stimme.",
+            "Perfil de voz creado con éxito. SoloVoice AI ahora aísla su voz.",
+            "Profil vocal créé avec succès. SoloVoice AI isole désormais votre voix."), enrollment);
     }
 
     public void ApplyEnrollment(NeuralVoiceEnrollment? enrollment)

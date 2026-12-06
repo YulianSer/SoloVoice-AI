@@ -9,21 +9,94 @@ using System.Linq;
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("SoloVoice AI Setup")]
 [assembly: AssemblyProduct("SoloVoice AI")]
-[assembly: AssemblyDescription("SoloVoice AI Installer & Updater")]
-[assembly: AssemblyVersion("1.0.3.0")]
-[assembly: AssemblyFileVersion("1.0.3.0")]
+[assembly: AssemblyDescription("SoloVoice AI Multilingual Installer & Updater")]
+[assembly: AssemblyVersion("1.0.4.0")]
+[assembly: AssemblyFileVersion("1.0.4.0")]
 
 namespace SoloVoiceSetup
 {
+    internal sealed class SetupLangOption
+    {
+        public string Code;
+        public string Title;
+
+        public SetupLangOption(string code, string title)
+        {
+            Code = code;
+            Title = title;
+        }
+
+        public override string ToString()
+        {
+            return Title;
+        }
+    }
+
+    internal static class SetupLoc
+    {
+        public static readonly SetupLangOption[] Languages = new SetupLangOption[]
+        {
+            new SetupLangOption("en", "English"),
+            new SetupLangOption("uk", "Українська (Ukrainian)"),
+            new SetupLangOption("cs", "Čeština (Czech)"),
+            new SetupLangOption("ru", "Русский (Russian)"),
+            new SetupLangOption("pl", "Polski (Polish)"),
+            new SetupLangOption("de", "Deutsch (German)"),
+            new SetupLangOption("es", "Español (Spanish)"),
+            new SetupLangOption("fr", "Français (French)")
+        };
+
+        public static string NormalizeCode(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+                raw = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+
+            raw = raw.Trim().ToLowerInvariant();
+            if (raw.Length > 2) raw = raw.Substring(0, 2);
+
+            if (raw == "uk" || raw == "ua") return "uk";
+            if (raw == "cs" || raw == "cz" || raw == "sk") return "cs";
+            if (raw == "ru" || raw == "be" || raw == "kk") return "ru";
+            if (raw == "pl") return "pl";
+            if (raw == "de") return "de";
+            if (raw == "es") return "es";
+            if (raw == "fr") return "fr";
+            return "en";
+        }
+
+        public static int IndexOfCode(string code)
+        {
+            string norm = NormalizeCode(code);
+            for (int i = 0; i < Languages.Length; i++)
+            {
+                if (Languages[i].Code == norm) return i;
+            }
+            return 0;
+        }
+
+        public static string T(string code, string ru, string en, string uk, string cs, string pl, string de, string es, string fr)
+        {
+            if (code == "ru") return ru;
+            if (code == "uk") return uk;
+            if (code == "cs") return cs;
+            if (code == "pl") return pl;
+            if (code == "de") return de;
+            if (code == "es") return es;
+            if (code == "fr") return fr;
+            return en;
+        }
+    }
+
     internal static class Program
     {
-        public const string AppVersion = "1.0.3";
+        public const string AppVersion = "1.0.4";
 
         [DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();
@@ -57,15 +130,10 @@ namespace SoloVoiceSetup
                     if (File.Exists(cfgFile))
                     {
                         string json = File.ReadAllText(cfgFile);
-                        if (json.IndexOf("\"Language\":\"en\"", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                            json.IndexOf("\"Language\": \"en\"", StringComparison.OrdinalIgnoreCase) >= 0)
+                        Match m = Regex.Match(json, "\"Language\"\\s*:\\s*\"([a-zA-Z]{2})\"");
+                        if (m.Success)
                         {
-                            savedLang = "en";
-                        }
-                        else if (json.IndexOf("\"Language\":\"ru\"", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                 json.IndexOf("\"Language\": \"ru\"", StringComparison.OrdinalIgnoreCase) >= 0)
-                        {
-                            savedLang = "ru";
+                            savedLang = SetupLoc.NormalizeCode(m.Groups[1].Value);
                         }
                     }
                 }
@@ -117,8 +185,8 @@ namespace SoloVoiceSetup
                         return 2;
                     }
                     Console.WriteLine(string.Format(
-                        "[Setup Verify] OK! Payload={0:F2} MB | DotNet9Installed={1} ({2}) | UpdateMode={3} ({4})",
-                        s.Length / 1048576.0, hasNet9, ver ?? "none", hasExisting, exDir ?? "fresh"));
+                        "[Setup Verify] OK! Version={0} | Payload={1:F2} MB | DotNet9Installed={2} ({3}) | UpdateMode={4} ({5}) | Languages={6}",
+                        AppVersion, s.Length / 1048576.0, hasNet9, ver ?? "none", hasExisting, exDir ?? "fresh", SetupLoc.Languages.Length));
                 }
                 return 0;
             }
@@ -137,23 +205,13 @@ namespace SoloVoiceSetup
             string existingDir, existingVer, savedLang;
             bool isUpdate = DetectExistingInstallation(out existingDir, out existingVer, out savedLang);
 
-            if (isUpdate)
-            {
-                string ui = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant();
-                bool isEn = savedLang != null
-                    ? string.Equals(savedLang, "en", StringComparison.OrdinalIgnoreCase)
-                    : (ui != "ru" && ui != "be" && ui != "uk" && ui != "kk");
-
-                Application.Run(new SetupForm(isEn, true, existingDir, existingVer));
-                return 0;
-            }
-
-            using (var langDlg = new LanguageSelectorDialog())
+            // Always show the startup language selector so the user can choose installation & app language across all 8 languages
+            using (var langDlg = new LanguageSelectorDialog(savedLang))
             {
                 if (langDlg.ShowDialog() != DialogResult.OK)
                     return 0;
 
-                Application.Run(new SetupForm(langDlg.SelectedIsEnglish, false, null, null));
+                Application.Run(new SetupForm(langDlg.SelectedLangCode, isUpdate, existingDir, existingVer));
             }
 
             return 0;
@@ -386,16 +444,17 @@ namespace SoloVoiceSetup
 
     internal sealed class LanguageSelectorDialog : Form
     {
-        public bool SelectedIsEnglish { get; private set; }
+        public string SelectedLangCode { get; private set; }
         private readonly ComboBox _combo;
+        private readonly Label _lblTitle;
+        private readonly Label _lblHint;
+        private readonly Button _btnOk;
+        private readonly Button _btnCancel;
 
-        public LanguageSelectorDialog()
+        public LanguageSelectorDialog(string preferredLangCode)
         {
-            string ui = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant();
-            bool defaultEn = (ui != "ru" && ui != "be" && ui != "uk" && ui != "kk");
-
             Text = "SoloVoice AI Setup";
-            ClientSize = new Size(380, 195);
+            ClientSize = new Size(420, 215);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -411,81 +470,122 @@ namespace SoloVoiceSetup
             Paint += (s, e) =>
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                LogoPainter.DrawLogo(e.Graphics, 24, 22, 42);
+                LogoPainter.DrawLogo(e.Graphics, 24, 22, 44);
             };
 
-            var lblTitle = new Label
+            _lblTitle = new Label
             {
-                Text = "Select Setup Language\nВыберите язык установки",
-                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 11f, FontStyle.Bold),
                 ForeColor = Color.White,
-                AutoSize = true,
-                Location = new Point(78, 21),
+                Location = new Point(80, 20),
+                Size = new Size(320, 24),
+                BackColor = Color.Transparent
+            };
+
+            _lblHint = new Label
+            {
+                Font = new Font("Segoe UI", 9f, FontStyle.Regular),
+                ForeColor = Color.FromArgb(226, 232, 240),
+                Location = new Point(80, 44),
+                Size = new Size(320, 34),
                 BackColor = Color.Transparent
             };
 
             _combo = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(24, 84),
-                Size = new Size(332, 30),
+                Location = new Point(24, 94),
+                Size = new Size(372, 32),
                 BackColor = Color.FromArgb(19, 26, 40),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
                 Font = new Font("Segoe UI", 10.5f)
             };
-            _combo.Items.Add("English");
-            _combo.Items.Add("Русский");
-            _combo.SelectedIndex = defaultEn ? 0 : 1;
+            foreach (var item in SetupLoc.Languages)
+            {
+                _combo.Items.Add(item);
+            }
+            _combo.SelectedIndex = SetupLoc.IndexOfCode(preferredLangCode);
 
-            var btnOk = new Button
+            _btnOk = new Button
             {
                 Text = "OK",
-                Location = new Point(146, 138),
-                Size = new Size(104, 34),
+                Location = new Point(176, 154),
+                Size = new Size(112, 36),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(99, 102, 241),
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 10f, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
-            btnOk.FlatAppearance.BorderColor = Color.FromArgb(129, 140, 248);
-            btnOk.Click += (s, e) =>
+            _btnOk.FlatAppearance.BorderColor = Color.FromArgb(129, 140, 248);
+            _btnOk.Click += (s, e) =>
             {
-                SelectedIsEnglish = (_combo.SelectedIndex == 0);
+                var opt = _combo.SelectedItem as SetupLangOption;
+                SelectedLangCode = opt != null ? opt.Code : "en";
                 DialogResult = DialogResult.OK;
                 Close();
             };
 
-            var btnCancel = new Button
+            _btnCancel = new Button
             {
-                Text = defaultEn ? "Cancel" : "Отмена",
-                Location = new Point(258, 138),
-                Size = new Size(98, 34),
+                Location = new Point(296, 154),
+                Size = new Size(100, 36),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(30, 41, 59),
                 ForeColor = Color.White,
                 Cursor = Cursors.Hand
             };
-            btnCancel.FlatAppearance.BorderColor = Color.FromArgb(51, 65, 85);
-            btnCancel.Click += (s, e) =>
+            _btnCancel.FlatAppearance.BorderColor = Color.FromArgb(51, 65, 85);
+            _btnCancel.Click += (s, e) =>
             {
                 DialogResult = DialogResult.Cancel;
                 Close();
             };
 
-            _combo.SelectedIndexChanged += (s, e) =>
-            {
-                btnCancel.Text = (_combo.SelectedIndex == 0) ? "Cancel" : "Отмена";
-            };
+            _combo.SelectedIndexChanged += (s, e) => RefreshDialogLabels();
+            RefreshDialogLabels();
 
-            AcceptButton = btnOk;
-            CancelButton = btnCancel;
+            AcceptButton = _btnOk;
+            CancelButton = _btnCancel;
 
-            Controls.Add(lblTitle);
+            Controls.Add(_lblTitle);
+            Controls.Add(_lblHint);
             Controls.Add(_combo);
-            Controls.Add(btnOk);
-            Controls.Add(btnCancel);
+            Controls.Add(_btnOk);
+            Controls.Add(_btnCancel);
+        }
+
+        private void RefreshDialogLabels()
+        {
+            var opt = _combo.SelectedItem as SetupLangOption;
+            string c = opt != null ? opt.Code : "en";
+
+            _lblTitle.Text = SetupLoc.T(c,
+                "Выберите язык",
+                "Select Language",
+                "Оберіть мову",
+                "Vyberte jazyk",
+                "Wybierz język",
+                "Sprache wählen",
+                "Seleccionar idioma",
+                "Choisir la langue");
+
+            _lblHint.Text = SetupLoc.T(c,
+                "Этот язык будет использоваться в установщике и в самом приложении SoloVoice AI:",
+                "This language will be used for Setup and inside the SoloVoice AI application:",
+                "Ця мова використовуватиметься в установнику та в самій програмі SoloVoice AI:",
+                "Tento jazyk bude použit v instalátoru i přímo v aplikaci SoloVoice AI:",
+                "Ten język będzie używany w instalatorze oraz w aplikacji SoloVoice AI:",
+                "Diese Sprache wird im Setup und in der Anwendung SoloVoice AI verwendet:",
+                "Este idioma se usará en el instalador y dentro de SoloVoice AI:",
+                "Cette langue sera utilisée pour l'installation et dans l'application SoloVoice AI :");
+
+            _btnOk.Text = SetupLoc.T(c,
+                "Продолжить", "Continue", "Продовжити", "Pokračovat", "Dalej", "Weiter", "Continuar", "Continuer");
+
+            _btnCancel.Text = SetupLoc.T(c,
+                "Отмена", "Cancel", "Скасувати", "Zrušit", "Anuluj", "Abbrechen", "Cancelar", "Annuler");
         }
     }
 
@@ -565,7 +665,7 @@ namespace SoloVoiceSetup
         private readonly Color TextPrimary = Color.White;
         private readonly Color TextSecondary = Color.FromArgb(235, 240, 248);
 
-        private bool _isEn;
+        private string _langCode;
         private readonly bool _isUpdateMode;
         private readonly string _existingInstallDir;
         private readonly string _existingVersion;
@@ -573,7 +673,7 @@ namespace SoloVoiceSetup
 
         private Label _lblTitle;
         private Label _lblSub;
-        private Button _btnLangToggle;
+        private ComboBox _cmbLang;
         private Label _lblPathHeader;
         private TextBox _txtPath;
         private Button _btnBrowse;
@@ -591,9 +691,9 @@ namespace SoloVoiceSetup
         private bool _installFinished;
         private string _installedExePath;
 
-        public SetupForm(bool isEnglish, bool isUpdateMode, string existingInstallDir, string existingVersion)
+        public SetupForm(string langCode, bool isUpdateMode, string existingInstallDir, string existingVersion)
         {
-            _isEn = isEnglish;
+            _langCode = SetupLoc.NormalizeCode(langCode);
             _isUpdateMode = isUpdateMode;
             _existingInstallDir = existingInstallDir;
             _existingVersion = existingVersion;
@@ -611,7 +711,7 @@ namespace SoloVoiceSetup
                 formHeight = _dotNetAlreadyInstalled ? 426 : 504;
             }
 
-            ClientSize = new Size(600, formHeight);
+            ClientSize = new Size(620, formHeight);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -627,9 +727,9 @@ namespace SoloVoiceSetup
             ApplyLanguageText();
         }
 
-        private string T(string ru, string en)
+        private string T(string ru, string en, string uk, string cs, string pl, string de, string es, string fr)
         {
-            return _isEn ? en : ru;
+            return SetupLoc.T(_langCode, ru, en, uk, cs, pl, de, es, fr);
         }
 
         private void BuildUi()
@@ -643,55 +743,63 @@ namespace SoloVoiceSetup
             headerPanel.Paint += (s, e) =>
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                LogoPainter.DrawLogo(e.Graphics, 24, 16, 50);
+                LogoPainter.DrawLogo(e.Graphics, 22, 16, 50);
                 using (var pen = new Pen(BorderSubtle, 1f))
                     e.Graphics.DrawLine(pen, 0, headerPanel.Height - 1, headerPanel.Width, headerPanel.Height - 1);
             };
 
             _lblTitle = new Label
             {
-                Font = new Font("Segoe UI", 15f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 14.2f, FontStyle.Bold),
                 ForeColor = TextPrimary,
-                AutoSize = true,
-                Location = new Point(88, 17),
+                Location = new Point(84, 15),
+                Size = new Size(372, 28),
                 BackColor = Color.Transparent
             };
 
             _lblSub = new Label
             {
-                Font = new Font("Segoe UI", 9.2f, FontStyle.Regular),
+                Font = new Font("Segoe UI", 8.8f, FontStyle.Regular),
                 ForeColor = TextSecondary,
-                AutoSize = true,
-                Location = new Point(90, 48),
+                Location = new Point(86, 45),
+                Size = new Size(375, 34),
                 BackColor = Color.Transparent
             };
 
-            _btnLangToggle = new Button
+            _cmbLang = new ComboBox
             {
-                Location = new Point(526, 24),
-                Size = new Size(50, 28),
-                FlatStyle = FlatStyle.Flat,
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Location = new Point(464, 26),
+                Size = new Size(134, 28),
                 BackColor = Color.FromArgb(24, 33, 52),
                 ForeColor = Color.White,
-                Font = new Font("Segoe UI", 8.8f, FontStyle.Bold),
-                Cursor = Cursors.Hand
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9f)
             };
-            _btnLangToggle.FlatAppearance.BorderColor = BorderSubtle;
-            _btnLangToggle.Click += (s, e) =>
+            foreach (var opt in SetupLoc.Languages)
             {
-                _isEn = !_isEn;
-                ApplyLanguageText();
+                _cmbLang.Items.Add(opt);
+            }
+            _cmbLang.SelectedIndex = SetupLoc.IndexOfCode(_langCode);
+            _cmbLang.SelectedIndexChanged += (s, e) =>
+            {
+                var sel = _cmbLang.SelectedItem as SetupLangOption;
+                if (sel != null)
+                {
+                    _langCode = sel.Code;
+                    ApplyLanguageText();
+                }
             };
 
             headerPanel.Controls.Add(_lblTitle);
             headerPanel.Controls.Add(_lblSub);
-            headerPanel.Controls.Add(_btnLangToggle);
+            headerPanel.Controls.Add(_cmbLang);
             Controls.Add(headerPanel);
 
             int curY = 102;
 
             // Card 1: Installation / Update Folder
-            var pathCard = CreateCard(24, curY, 552, 96);
+            var pathCard = CreateCard(24, curY, 572, 96);
             _lblPathHeader = new Label
             {
                 Font = new Font("Segoe UI", 10f, FontStyle.Bold),
@@ -711,7 +819,7 @@ namespace SoloVoiceSetup
             {
                 Text = defaultDir,
                 Location = new Point(16, 40),
-                Size = new Size(_isUpdateMode ? 520 : 416, 28),
+                Size = new Size(_isUpdateMode ? 540 : 428, 28),
                 ReadOnly = _isUpdateMode,
                 BackColor = BgInput,
                 ForeColor = TextPrimary,
@@ -721,8 +829,8 @@ namespace SoloVoiceSetup
 
             _btnBrowse = new Button
             {
-                Location = new Point(440, 38),
-                Size = new Size(96, 30),
+                Location = new Point(452, 38),
+                Size = new Size(104, 30),
                 Visible = !_isUpdateMode,
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(30, 41, 59),
@@ -748,16 +856,16 @@ namespace SoloVoiceSetup
 
             curY += 110;
 
-            // Card 2: Shown ONLY if .NET 9.0 Desktop Runtime is NOT installed on this PC
+            // Card 2: Shown ONLY if .NET 9.0 Desktop Runtime is NOT installed
             if (!_dotNetAlreadyInstalled)
             {
-                var netCard = CreateCard(24, curY, 552, 66);
+                var netCard = CreateCard(24, curY, 572, 66);
                 _chkDotNet = new CheckBox
                 {
                     Checked = true,
                     AutoSize = true,
                     Location = new Point(18, 22),
-                    Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                    Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                     ForeColor = Color.White,
                     Cursor = Cursors.Hand
                 };
@@ -766,10 +874,10 @@ namespace SoloVoiceSetup
                 curY += 78;
             }
 
-            // Card 3: Shortcuts (shown only during first-time installation; in Update Mode existing shortcuts are preserved automatically)
+            // Card 3: Shortcuts (Fresh Install only)
             if (!_isUpdateMode)
             {
-                var optCard = CreateCard(24, curY, 552, 86);
+                var optCard = CreateCard(24, curY, 572, 86);
                 _chkDesktopShortcut = new CheckBox
                 {
                     Checked = true,
@@ -800,13 +908,13 @@ namespace SoloVoiceSetup
                 Font = new Font("Segoe UI", 9f),
                 ForeColor = TextSecondary,
                 Location = new Point(26, curY),
-                Size = new Size(550, 20)
+                Size = new Size(570, 20)
             };
 
             _progressBar = new ProgressBar
             {
                 Location = new Point(24, curY + 22),
-                Size = new Size(552, 11),
+                Size = new Size(572, 11),
                 Minimum = 0,
                 Maximum = 100,
                 Value = 0,
@@ -819,14 +927,14 @@ namespace SoloVoiceSetup
                 AutoSize = true,
                 Location = new Point(24, curY + 50),
                 ForeColor = Color.White,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
 
             _btnInstall = new Button
             {
-                Location = new Point(338, curY + 44),
-                Size = new Size(138, 36),
+                Location = new Point(348, curY + 44),
+                Size = new Size(142, 36),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = AccentIndigo,
                 ForeColor = Color.White,
@@ -838,8 +946,8 @@ namespace SoloVoiceSetup
 
             _btnCancel = new Button
             {
-                Location = new Point(484, curY + 44),
-                Size = new Size(92, 36),
+                Location = new Point(498, curY + 44),
+                Size = new Size(98, 36),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(30, 41, 59),
                 ForeColor = TextPrimary,
@@ -857,66 +965,112 @@ namespace SoloVoiceSetup
 
         private void ApplyLanguageText()
         {
-            _btnLangToggle.Text = _isEn ? "EN" : "RU";
-
             if (_isUpdateMode)
             {
-                Text = T("Обновление SoloVoice AI", "Update SoloVoice AI");
-                _lblTitle.Text = T("Обновление SoloVoice AI (v" + Program.AppVersion + ")", "Update SoloVoice AI (v" + Program.AppVersion + ")");
+                Text = T("Обновление SoloVoice AI", "Update SoloVoice AI", "Оновлення SoloVoice AI", "Aktualizace SoloVoice AI",
+                         "Aktualizacja SoloVoice AI", "SoloVoice AI aktualisieren", "Actualizar SoloVoice AI", "Mettre à jour SoloVoice AI");
+                _lblTitle.Text = Text + " (v" + Program.AppVersion + ")";
                 _lblSub.Text = T(
                     "Найдена установленная версия — обновим без сброса голосового профиля и настроек",
-                    "Existing installation found — updating without resetting your voice profile or settings");
+                    "Existing installation found — updating without resetting your voice profile or settings",
+                    "Знайдено встановлену версію — оновимо без скидання голосового профілю та налаштувань",
+                    "Nalezena nainstalovaná verze — aktualizujeme bez smazání hlasového profilu a nastavení",
+                    "Wykryto zainstalowaną wersję — aktualizacja zachowa profil głosowy i ustawienia",
+                    "Installation gefunden — Update ohne Verlust Ihres Stimmprofils und Ihrer Einstellungen",
+                    "Instalación detectada — se actualizará conservando su perfil de voz y ajustes",
+                    "Installation détectée — mise à jour en conservant votre profil vocal et vos réglages");
 
-                _lblPathHeader.Text = T("Установленная папка программы:", "Installed application folder:");
+                _lblPathHeader.Text = T(
+                    "Установленная папка программы:", "Installed application folder:", "Встановлена папка програми:", "Nainstalovaná složka aplikace:",
+                    "Zainstalowany folder programu:", "Installierter Programmordner:", "Carpeta de la aplicación instalada:", "Dossier de l'application installée :");
                 _lblSpace.Text = T(
                     "Режим обновления: будут обновлены только файлы приложения.",
-                    "In-place update mode: only application binaries will be updated.");
+                    "In-place update mode: only application binaries will be updated.",
+                    "Режим оновлення: будуть оновлені лише файли програми.",
+                    "Režim aktualizace: budou aktualizovány pouze soubory aplikace.",
+                    "Tryb aktualizacji: zostaną zaktualizowane tylko pliki programu.",
+                    "Update-Modus: Es werden nur die Programmdateien aktualisiert.",
+                    "Modo de actualización: solo se actualizarán los archivos del programa.",
+                    "Mode mise à jour : seuls les fichiers de l'application seront mis à jour.");
 
-                _chkLaunchAfter.Text = T("Запустить обновлённый SoloVoice AI", "Launch updated SoloVoice AI");
+                _chkLaunchAfter.Text = T(
+                    "Запустить обновлённый SoloVoice AI", "Launch updated SoloVoice AI", "Запустити оновлений SoloVoice AI", "Spustit aktualizovaný SoloVoice AI",
+                    "Uruchom zaktualizowany SoloVoice AI", "SoloVoice AI nach Update starten", "Iniciar SoloVoice AI actualizado", "Lancer SoloVoice AI mis à jour");
             }
             else
             {
-                Text = T("Установка SoloVoice AI", "SoloVoice AI Setup");
-                _lblTitle.Text = T("Установка SoloVoice AI (v" + Program.AppVersion + ")", "SoloVoice AI Setup (v" + Program.AppVersion + ")");
-                _lblSub.Text = T("Изоляция голоса и шумоподавление в реальном времени", "Real-time AI voice isolation and noise suppression");
+                Text = T("Установка SoloVoice AI", "SoloVoice AI Setup", "Встановлення SoloVoice AI", "Instalace SoloVoice AI",
+                         "Instalacja SoloVoice AI", "SoloVoice AI Setup", "Instalación de SoloVoice AI", "Installation de SoloVoice AI");
+                _lblTitle.Text = Text + " (v" + Program.AppVersion + ")";
+                _lblSub.Text = T(
+                    "Изоляция голоса и шумоподавление в реальном времени",
+                    "Real-time AI voice isolation and noise suppression",
+                    "ШІ-ізоляція голосу та шумозаглушення в реальному часі",
+                    "AI izolace hlasu a potlačení šumu v reálném čase",
+                    "Izolacja głosu AI i redukcja szumów w czasie rzeczywistym",
+                    "Echtzeit-KI-Stimmisolierung und Rauschunterdrückung",
+                    "Aislamiento de voz y supresión de ruido con IA en tiempo real",
+                    "Isolation vocale IA et réduction du bruit en temps réel");
 
-                _lblPathHeader.Text = T("Папка установки:", "Installation folder:");
-                _btnBrowse.Text = T("Обзор...", "Browse...");
-                _lblSpace.Text = T("Требуется свободного места на диске: ~45 МБ", "Required disk space: ~45 MB");
+                _lblPathHeader.Text = T(
+                    "Папка установки:", "Installation folder:", "Папка встановлення:", "Složka instalace:",
+                    "Folder instalacji:", "Installationsordner:", "Carpeta de instalación:", "Dossier d'installation :");
+                _btnBrowse.Text = T(
+                    "Обзор...", "Browse...", "Огляд...", "Procházet...",
+                    "Przeglądaj...", "Durchsuchen...", "Examinar...", "Parcourir...");
+                _lblSpace.Text = T(
+                    "Требуется свободного места на диске: ~45 МБ", "Required disk space: ~45 MB", "Потрібно вільного місця на диску: ~45 МБ", "Potřebné volné místo na disku: ~45 MB",
+                    "Wymagane wolne miejsce na dysku: ~45 MB", "Erforderlicher Speicherplatz: ~45 MB", "Espacio requerido en disco: ~45 MB", "Espace disque requis : ~45 Mo");
 
                 if (_chkDesktopShortcut != null)
-                    _chkDesktopShortcut.Text = T("Создать ярлык на рабочем столе", "Create a desktop shortcut");
+                    _chkDesktopShortcut.Text = T(
+                        "Создать ярлык на рабочем столе", "Create a desktop shortcut", "Створити ярлик на робочому столі", "Vytvořit zástupce na ploše",
+                        "Utwórz skrót na pulpicie", "Desktop-Verknüpfung erstellen", "Crear acceso directo en el escritorio", "Créer un raccourci sur le Bureau");
                 if (_chkStartMenuShortcut != null)
-                    _chkStartMenuShortcut.Text = T("Создать ярлык в меню «Пуск»", "Create a Start Menu shortcut");
+                    _chkStartMenuShortcut.Text = T(
+                        "Создать ярлык в меню «Пуск»", "Create a Start Menu shortcut", "Створити ярлик у меню «Пуск»", "Vytvořit zástupce v nabídce Start",
+                        "Utwórz skrót w menu Start", "Startmenü-Verknüpfung erstellen", "Crear acceso directo en el menú Inicio", "Créer un raccourci dans le menu Démarrer");
 
-                _chkLaunchAfter.Text = T("Запустить SoloVoice AI после установки", "Launch SoloVoice AI after installation");
+                _chkLaunchAfter.Text = T(
+                    "Запустить SoloVoice AI после установки", "Launch SoloVoice AI after installation", "Запустити SoloVoice AI після встановлення", "Spustit SoloVoice AI po instalaci",
+                    "Uruchom SoloVoice AI po instalacji", "SoloVoice AI nach der Installation starten", "Iniciar SoloVoice AI al finalizar", "Lancer SoloVoice AI après l'installation");
             }
 
             if (_chkDotNet != null)
             {
                 _chkDotNet.Text = T(
                     "Установить Microsoft .NET 9.0 Desktop Runtime (необходимо для работы)",
-                    "Install Microsoft .NET 9.0 Desktop Runtime (required)");
+                    "Install Microsoft .NET 9.0 Desktop Runtime (required)",
+                    "Встановити Microsoft .NET 9.0 Desktop Runtime (необхідно для роботи)",
+                    "Nainstalovat Microsoft .NET 9.0 Desktop Runtime (vyžadováno)",
+                    "Zainstaluj Microsoft .NET 9.0 Desktop Runtime (wymagane)",
+                    "Microsoft .NET 9.0 Desktop Runtime installieren (erforderlich)",
+                    "Instalar Microsoft .NET 9.0 Desktop Runtime (obligatorio)",
+                    "Installer Microsoft .NET 9.0 Desktop Runtime (requis)");
             }
 
             if (_installFinished)
             {
-                _btnInstall.Text = T("Готово ✔", "Finish ✔");
+                _btnInstall.Text = T("Готово ✔", "Finish ✔", "Готово ✔", "Dokončit ✔", "Zakończ ✔", "Fertig ✔", "Finalizar ✔", "Terminer ✔");
                 _lblProgress.Text = _isUpdateMode
-                    ? T("Обновление успешно установлено!", "Update installed successfully!")
-                    : T("Установка успешно завершена.", "Installation completed successfully.");
+                    ? T("Обновление успешно установлено!", "Update installed successfully!", "Оновлення успішно встановлено!", "Aktualizace byla úspěšně nainstalována!",
+                        "Aktualizacja zainstalowana pomyślnie!", "Update erfolgreich installiert!", "¡Actualización instalada correctamente!", "Mise à jour installée avec succès !")
+                    : T("Установка успешно завершена.", "Installation completed successfully.", "Встановлення успішно завершено.", "Instalace byla úspěšně dokončena.",
+                        "Instalacja zakończona pomyślnie.", "Installation erfolgreich abgeschlossen.", "Instalación completada correctamente.", "Installation terminée avec succès.");
             }
             else
             {
                 _btnInstall.Text = _isUpdateMode
-                    ? T("Обновить", "Update")
-                    : T("Установить", "Install");
-                _btnCancel.Text = T("Отмена", "Cancel");
+                    ? T("Обновить", "Update", "Оновити", "Aktualizovat", "Aktualizuj", "Aktualisieren", "Actualizar", "Mettre à jour")
+                    : T("Установить", "Install", "Встановити", "Instalovat", "Zainstaluj", "Installieren", "Instalar", "Installer");
+                _btnCancel.Text = T("Отмена", "Cancel", "Скасувати", "Zrušit", "Anuluj", "Abbrechen", "Cancelar", "Annuler");
                 if (_progressBar.Value == 0)
                 {
                     _lblProgress.Text = _isUpdateMode
-                        ? T("Нажмите «Обновить», чтобы обновить файлы программы.", "Click 'Update' to update SoloVoice AI in-place.")
-                        : T("Нажмите «Установить», чтобы продолжить.", "Click 'Install' to continue.");
+                        ? T("Нажмите «Обновить», чтобы продолжить.", "Click 'Update' to continue.", "Натисніть «Оновити», щоб продовжити.", "Klikněte na „Aktualizovat“ pro pokračování.",
+                            "Kliknij „Aktualizuj”, aby kontynuować.", "Klicken Sie auf „Aktualisieren“, um fortzufahren.", "Pulse «Actualizar» para continuar.", "Cliquez sur « Mettre à jour » pour continuer.")
+                        : T("Нажмите «Установить», чтобы продолжить.", "Click 'Install' to continue.", "Натисніть «Встановити», щоб продовжити.", "Klikněte na „Instalovat“ pro pokračování.",
+                            "Kliknij „Zainstaluj”, aby kontynuować.", "Klicken Sie auf „Installieren“, um fortzufahren.", "Pulse «Instalar» para continuar.", "Cliquez sur « Installer » pour continuer.");
                 }
             }
         }
@@ -941,7 +1095,11 @@ namespace SoloVoiceSetup
         {
             using (var dlg = new FolderBrowserDialog())
             {
-                dlg.Description = T("Выберите папку для установки SoloVoice AI:", "Select destination folder for SoloVoice AI:");
+                dlg.Description = T(
+                    "Выберите папку для установки SoloVoice AI:", "Select destination folder for SoloVoice AI:",
+                    "Оберіть папку для встановлення SoloVoice AI:", "Vyberte cílovou složku pro SoloVoice AI:",
+                    "Wybierz folder instalacji SoloVoice AI:", "Zielordner für SoloVoice AI auswählen:",
+                    "Seleccione la carpeta de instalación de SoloVoice AI:", "Choisissez le dossier d'installation de SoloVoice AI :");
                 dlg.ShowNewFolderButton = true;
                 if (Directory.Exists(_txtPath.Text))
                     dlg.SelectedPath = _txtPath.Text;
@@ -983,7 +1141,11 @@ namespace SoloVoiceSetup
             string targetDir = (_txtPath.Text ?? "").Trim();
             if (string.IsNullOrWhiteSpace(targetDir))
             {
-                MessageBox.Show(this, T("Укажите корректный путь для установки.", "Please enter a valid installation folder."),
+                MessageBox.Show(this,
+                    T("Укажите корректный путь для установки.", "Please enter a valid installation folder.",
+                      "Вкажіть коректний шлях для встановлення.", "Zadejte platnou složku pro instalaci.",
+                      "Podaj prawidłowy folder instalacji.", "Bitte geben Sie einen gültigen Ordner an.",
+                      "Indique una carpeta de instalación válida.", "Veuillez indiquer un dossier valide."),
                     Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -998,8 +1160,14 @@ namespace SoloVoiceSetup
             {
                 SetStatus(
                     _isUpdateMode
-                        ? T("Закрытие запущенной копии SoloVoice AI...", "Closing running SoloVoice AI instance...")
-                        : T("Подготовка к установке...", "Preparing installation..."),
+                        ? T("Закрытие запущенной копии SoloVoice AI...", "Closing running SoloVoice AI instance...",
+                            "Закриття запущеної копії SoloVoice AI...", "Ukončování běžící aplikace SoloVoice AI...",
+                            "Zamykanie uruchomionego programu SoloVoice AI...", "Laufende Instanz wird beendet...",
+                            "Cerrando SoloVoice AI en ejecución...", "Fermeture de SoloVoice AI en cours...")
+                        : T("Подготовка к установке...", "Preparing installation...",
+                            "Підготовка до встановлення...", "Příprava instalace...",
+                            "Przygotowywanie instalacji...", "Installation wird vorbereitet...",
+                            "Preparando la instalación...", "Préparation de l'installation..."),
                     5);
 
                 await Task.Run(() =>
@@ -1023,11 +1191,20 @@ namespace SoloVoiceSetup
                 if (needDotNet)
                 {
                     string tempRuntimeExe = Path.Combine(Path.GetTempPath(), "windowsdesktop-runtime-9.0-win-x64.exe");
-                    SetStatus(T("Загрузка Microsoft .NET 9.0 Desktop Runtime...", "Downloading Microsoft .NET 9.0 Desktop Runtime..."), 10);
+                    SetStatus(T(
+                        "Загрузка Microsoft .NET 9.0 Desktop Runtime...", "Downloading Microsoft .NET 9.0 Desktop Runtime...",
+                        "Завантаження Microsoft .NET 9.0 Desktop Runtime...", "Stahování Microsoft .NET 9.0 Desktop Runtime...",
+                        "Pobieranie Microsoft .NET 9.0 Desktop Runtime...", "Microsoft .NET 9.0 Desktop Runtime wird geladen...",
+                        "Descargando Microsoft .NET 9.0 Desktop Runtime...", "Téléchargement de Microsoft .NET 9.0 Desktop Runtime..."), 10);
 
                     await DownloadFileWithProgressAsync(DotNet9InstallerUrl, tempRuntimeExe, 10, 50);
 
-                    SetStatus(T("Установка .NET 9.0 Desktop Runtime...", "Installing .NET 9.0 Desktop Runtime..."), 52);
+                    SetStatus(T(
+                        "Установка .NET 9.0 Desktop Runtime...", "Installing .NET 9.0 Desktop Runtime...",
+                        "Встановлення .NET 9.0 Desktop Runtime...", "Instalace .NET 9.0 Desktop Runtime...",
+                        "Instalowanie .NET 9.0 Desktop Runtime...", ".NET 9.0 Desktop Runtime wird installiert...",
+                        "Instalando .NET 9.0 Desktop Runtime...", "Installation de .NET 9.0 Desktop Runtime..."), 52);
+
                     int exitCode = await Task.Run(() =>
                     {
                         var psi = new ProcessStartInfo
@@ -1049,34 +1226,31 @@ namespace SoloVoiceSetup
 
                     if (exitCode != 0 && exitCode != 1638 && exitCode != 3010)
                     {
-                        throw new Exception(T(
-                            "Не удалось завершить установку .NET 9.0 Desktop Runtime (код " + exitCode + ").",
-                            ".NET 9.0 Desktop Runtime installation did not complete (exit code " + exitCode + ")."));
+                        throw new Exception(".NET 9.0 Desktop Runtime installation failed (code " + exitCode + ").");
                     }
                 }
 
                 SetStatus(
                     _isUpdateMode
-                        ? T("Обновление файлов программы...", "Updating application files...")
-                        : T("Копирование файлов приложения...", "Extracting application files..."),
+                        ? T("Обновление файлов программы...", "Updating application files...", "Оновлення файлів програми...", "Aktualizace souborů aplikace...",
+                            "Aktualizowanie plików programu...", "Programmdateien werden aktualisiert...", "Actualizando archivos...", "Mise à jour des fichiers...")
+                        : T("Копирование файлов приложения...", "Extracting application files...", "Копіювання файлів програми...", "Kopírování souborů aplikace...",
+                            "Rozpakowywanie plików programu...", "Programmdateien werden kopiert...", "Extrayendo archivos...", "Extraction des fichiers..."),
                     60);
                 await Task.Run(() => ExtractEmbeddedPayload(targetDir));
 
-                if (!_isUpdateMode)
-                {
-                    SaveSelectedLanguagePreference(_isEn ? "en" : "ru");
-                }
+                // Save chosen language into SoloVoice configuration (preserving existing voice profile & settings if present!)
+                SaveSelectedLanguagePreference(_langCode);
 
                 _installedExePath = Path.Combine(targetDir, "SoloVoice.exe");
                 string iconPath = Path.Combine(targetDir, "SoloVoice.ico");
-                string desc = T("SoloVoice AI — Изоляция голоса в реальном времени", "SoloVoice AI — Real-Time Voice Isolation");
+                string desc = "SoloVoice AI";
 
                 string desktopLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "SoloVoice AI.lnk");
                 string startMenuLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "SoloVoice AI.lnk");
 
                 if (_isUpdateMode)
                 {
-                    // Refresh existing shortcuts in-place without recreating deleted ones
                     if (File.Exists(desktopLnk))
                         CreateShortcut(desktopLnk, _installedExePath, targetDir, iconPath, desc);
                     if (File.Exists(startMenuLnk))
@@ -1084,7 +1258,6 @@ namespace SoloVoiceSetup
                 }
                 else
                 {
-                    SetStatus(T("Создание ярлыков...", "Creating shortcuts..."), 92);
                     if (createDesktop)
                         CreateShortcut(desktopLnk, _installedExePath, targetDir, iconPath, desc);
                     if (createStartMenu)
@@ -1095,18 +1268,20 @@ namespace SoloVoiceSetup
 
                 SetStatus(
                     _isUpdateMode
-                        ? T("Обновление успешно установлено!", "Update installed successfully!")
-                        : T("Установка успешно завершена.", "Installation completed successfully."),
+                        ? T("Обновление успешно установлено!", "Update installed successfully!", "Оновлення успішно встановлено!", "Aktualizace byla úspěšně nainstalována!",
+                            "Aktualizacja zainstalowana pomyślnie!", "Update erfolgreich installiert!", "¡Actualización instalada correctamente!", "Mise à jour installée avec succès !")
+                        : T("Установка успешно завершена.", "Installation completed successfully.", "Встановлення успішно завершено.", "Instalace byla úspěšně dokončena.",
+                            "Instalacja zakończona pomyślnie.", "Installation erfolgreich abgeschlossen.", "Instalación completada correctamente.", "Installation terminée avec succès."),
                     100);
                 _lblProgress.ForeColor = AccentEmerald;
                 _lblProgress.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
 
                 _installFinished = true;
-                _btnInstall.Text = T("Готово ✔", "Finish ✔");
+                _btnInstall.Text = T("Готово ✔", "Finish ✔", "Готово ✔", "Dokončit ✔", "Zakończ ✔", "Fertig ✔", "Finalizar ✔", "Terminer ✔");
                 _btnInstall.BackColor = AccentEmerald;
                 _btnInstall.Enabled = true;
                 _btnCancel.Visible = false;
-                _btnInstall.Location = new Point(438, _btnInstall.Location.Y);
+                _btnInstall.Location = new Point(454, _btnInstall.Location.Y);
                 _chkLaunchAfter.Enabled = true;
             }
             catch (Exception ex)
@@ -1133,6 +1308,15 @@ namespace SoloVoiceSetup
                 {
                     File.WriteAllText(cfgPath, "{\"Settings\":{\"Language\":\"" + langCode + "\"}}");
                 }
+                else
+                {
+                    string existing = File.ReadAllText(cfgPath);
+                    if (Regex.IsMatch(existing, "\"Language\"\\s*:\\s*\"[^\"]*\""))
+                    {
+                        string updated = Regex.Replace(existing, "\"Language\"\\s*:\\s*\"[^\"]*\"", "\"Language\":\"" + langCode + "\"");
+                        File.WriteAllText(cfgPath, updated);
+                    }
+                }
             }
             catch { }
         }
@@ -1141,7 +1325,7 @@ namespace SoloVoiceSetup
         {
             _txtPath.Enabled = enabled;
             if (_btnBrowse != null) _btnBrowse.Enabled = enabled;
-            _btnLangToggle.Enabled = enabled;
+            _cmbLang.Enabled = enabled;
             if (_chkDotNet != null) _chkDotNet.Enabled = enabled;
             if (_chkDesktopShortcut != null) _chkDesktopShortcut.Enabled = enabled;
             if (_chkStartMenuShortcut != null) _chkStartMenuShortcut.Enabled = enabled;
@@ -1171,10 +1355,7 @@ namespace SoloVoiceSetup
                 int mapped = startProg + (endProg - startProg) * e.ProgressPercentage / 100;
                 double mbRecv = e.BytesReceived / 1048576.0;
                 double mbTotal = e.TotalBytesToReceive > 0 ? e.TotalBytesToReceive / 1048576.0 : 58.0;
-                string fmt = _isEn
-                    ? "Downloading .NET 9.0 Desktop Runtime: {0}% ({1:F1} / {2:F1} MB)..."
-                    : "Загрузка .NET 9.0 Desktop Runtime: {0}% ({1:F1} / {2:F1} МБ)...";
-                SetStatus(string.Format(fmt, e.ProgressPercentage, mbRecv, mbTotal), mapped);
+                SetStatus(string.Format(".NET 9.0 Runtime: {0}% ({1:F1} / {2:F1} MB)", e.ProgressPercentage, mbRecv, mbTotal), mapped);
             };
 
             wc.DownloadFileCompleted += (s, e) =>
@@ -1194,9 +1375,11 @@ namespace SoloVoiceSetup
 
         private void ExtractEmbeddedPayload(string targetDir)
         {
+            string prefix = T("Копирование: ", "Extracting: ", "Копіювання: ", "Kopírování: ",
+                              "Kopiowanie: ", "Kopiere: ", "Copiando: ", "Copie : ");
             Program.ExtractPayloadToDirectory(targetDir, (name, p) =>
             {
-                SetStatus((_isEn ? "Updating: " : "Обновление: ") + name, p);
+                SetStatus(prefix + name, p);
             });
         }
 
@@ -1239,7 +1422,7 @@ namespace SoloVoiceSetup
                     key.SetValue("UninstallString", "\"" + uninstallExe + "\"");
                     key.SetValue("NoModify", 1, RegistryValueKind.DWord);
                     key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
-                    key.SetValue("EstimatedSize", 44800, RegistryValueKind.DWord);
+                    key.SetValue("EstimatedSize", 45000, RegistryValueKind.DWord);
                 }
             }
             catch { }

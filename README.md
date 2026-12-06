@@ -29,6 +29,7 @@ Built for daily calls, streaming, and gaming, it runs locally on CPU at **~2% us
   * Checks GitHub Releases on launch, downloads new versions automatically with live progress, silently updates binaries in-place, and restarts without losing your voice profile or settings (with a *Later* option).
   * Automatically checks for **.NET Desktop Runtime 9.0 (x64)** and downloads/configures the **VB-Cable** virtual audio driver on first launch.
   * Running `SoloVoice_AI_Setup.exe` manually over an existing installation also triggers **Update Mode** without wiping your data.
+* **8-Language Support & In-App Settings (`⚙ Settings`):** Full localization in **English, Ukrainian, Czech, Russian, Polish, German, Spanish, and French** across the installer, app, and uninstaller—choose your language during setup or switch anytime instantly inside **⚙ Settings**.
 * **Smart Windows Mic Auto-Switching & Tray Controls:** Automatically sets `CABLE Output` as your default Windows recording device on launch and restores your physical mic on exit. Runs quietly in the system tray with a dark UI.
 
 ### Requirements
@@ -86,6 +87,7 @@ Once **VB-Cable** is installed, three virtual devices appear in Windows Sound se
   * При запуске программа сама проверяет выход новых релизов на GitHub, скачивает свежий `SoloVoice_AI_Setup.exe` с индикатором загрузки, тихо обновляет файлы на месте и перезапускается с сохранением вашего голосового профиля и настроек (есть кнопка «Позже»).
   * Установщик сам проверяет наличие **.NET Desktop Runtime 9.0 (x64)**, а при первом запуске программа автоматически скачивает и настраивает драйвер **VB-Cable**.
   * Ручной запуск `SoloVoice_AI_Setup.exe` поверх установленной программы также включает **режим обновления** без потери данных.
+* **Поддержка 8 языков и окно настроек (`⚙ Настройки`):** Полный перевод установщика, приложения и деинсталлятора на **украинский, чешский, русский, английский, польский, немецкий, испанский и французский** языки — с выбором языка при установке и мгновенной сменой в любой момент через кнопку **«⚙ Настройки»**.
 * **Умное автопереключение микрофона в Windows и управление из трея:** При запуске автоматически делает `CABLE Output` микрофоном по умолчанию, а при выходе возвращает ваш физический микрофон обратно.
 
 ### Требования
