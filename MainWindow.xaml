@@ -7,6 +7,7 @@
         MinWidth="1180" MinHeight="940"
         WindowStartupLocation="CenterScreen"
         Loaded="Window_Loaded"
+        StateChanged="Window_StateChanged"
         Background="#0A0D14"
         Foreground="#FFFFFF"
         FontFamily="Segoe UI Variable Display, Segoe UI"
@@ -14,23 +15,22 @@
         SnapsToDevicePixels="True">
 
     <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="0"
+        <shell:WindowChrome CaptionHeight="44"
                             ResizeBorderThickness="6"
                             GlassFrameThickness="0"
                             CornerRadius="14"
                             UseAeroCaptionButtons="False"/>
     </shell:WindowChrome.WindowChrome>
 
-    <Border BorderBrush="#243047" BorderThickness="1.2" Background="#0A0D14">
+    <Border x:Name="RootWindowBorder" BorderBrush="#243047" BorderThickness="1.2" Background="#0A0D14">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="50"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <!-- Header Bar -->
-            <Border Grid.Row="0" Background="#0E131D" BorderBrush="#1C2536" BorderThickness="0,0,0,1"
-                    MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+            <!-- Header Bar (Native WindowChrome Caption for Aero Snap & Drag-Down Restore from Maximized) -->
+            <Border Grid.Row="0" Background="#0E131D" BorderBrush="#1C2536" BorderThickness="0,0,0,1">
                 <Grid Margin="18,0,12,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -57,7 +57,8 @@
                         <Border Background="#182235" CornerRadius="6" Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center">
                             <TextBlock x:Name="HeaderSubtitleText" Text="Real-Time AI Voice Isolation" FontSize="11" Foreground="#FFFFFF" Opacity="0.92"/>
                         </Border>
-                        <Button x:Name="HeaderUpdateBtn" Style="{StaticResource PrimaryButtonStyle}" Background="#059669" BorderBrush="#10B981"
+                        <Button x:Name="HeaderUpdateBtn" shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                                Style="{StaticResource PrimaryButtonStyle}" Background="#059669" BorderBrush="#10B981"
                                 Padding="10,4" FontSize="11.5" Margin="10,0,0,0" Visibility="Collapsed"
                                 Content="⬇ Обновить" Click="HeaderUpdateBtn_Click"/>
                     </StackPanel>
@@ -87,6 +88,7 @@
                             <TextBlock x:Name="ExitBtnText" Text="⏻ Выход" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
                         </Button>
                         <Button Style="{StaticResource TitleBarButtonStyle}" Content="—" Click="MinimizeButton_Click"/>
+                        <Button x:Name="MaxRestoreBtn" Style="{StaticResource TitleBarButtonStyle}" Content="□" Click="MaxRestoreButton_Click"/>
                         <Button Style="{StaticResource TitleBarButtonStyle}" Content="✕" Click="CloseButton_Click"/>
                     </StackPanel>
                 </Grid>
@@ -689,7 +691,7 @@
 
             <!-- MODAL 2: VIRTUAL AUDIO CABLE SETUP GUIDE -->
             <Grid x:Name="CableModal" Grid.Row="0" Grid.RowSpan="2" Background="#D906090F" Visibility="Collapsed">
-                <Border Width="660" MaxHeight="660" VerticalAlignment="Center" HorizontalAlignment="Center"
+                <Border shell:WindowChrome.IsHitTestVisibleInChrome="True" Width="660" MaxHeight="660" VerticalAlignment="Center" HorizontalAlignment="Center"
                         Background="#121722" BorderBrush="#37486B" BorderThickness="1.5" CornerRadius="16" Padding="24,20">
                     <Grid>
                         <Grid.RowDefinitions>

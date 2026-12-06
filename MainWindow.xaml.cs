@@ -800,15 +800,25 @@ public partial class MainWindow : Window
 
     // --- Window & System Tray Lifecycle ---
 
-    private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    private void Window_StateChanged(object sender, EventArgs e)
     {
-        if (e.ClickCount == 2)
-            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-        else if (e.LeftButton == MouseButtonState.Pressed)
-            DragMove();
+        bool isMax = WindowState == WindowState.Maximized;
+        RootWindowBorder.Margin = isMax ? new Thickness(7) : new Thickness(0);
+        RootWindowBorder.BorderThickness = isMax ? new Thickness(0) : new Thickness(1.2);
+        MaxRestoreBtn.Content = isMax ? "❐" : "□";
+
+        var chrome = System.Windows.Shell.WindowChrome.GetWindowChrome(this);
+        if (chrome != null)
+        {
+            chrome.ResizeBorderThickness = isMax ? new Thickness(0) : new Thickness(6);
+            chrome.CaptionHeight = isMax ? 57 : 44;
+            chrome.CornerRadius = isMax ? new CornerRadius(0) : new CornerRadius(14);
+        }
     }
 
     private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void MaxRestoreButton_Click(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     private void HideToTrayButton_Click(object sender, RoutedEventArgs e) => HideToSystemTray();
     private void FullExitButton_Click(object sender, RoutedEventArgs e) => ExitApplication();
 
