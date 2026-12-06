@@ -1,47 +1,117 @@
 # SoloVoice AI
 
-**Real-Time Neural Target-Speaker Voice Isolation & Studio Voice Processing for Windows**  
-*Нейросетевое выделение целевого голоса и шумоподавление в реальном времени для Windows*
+[English](#english) | [Русский](#русский)
 
 ---
 
-## English
+<a name="english"></a>
+## SoloVoice AI (EN)
 
-**SoloVoice AI** is a lightweight native Windows desktop application that isolates **your specific voice** from background conversations, loud room voices, and ambient noise in real time (~2% CPU usage).
+**SoloVoice AI** is a lightweight, real-time target speaker extraction and microphone processing tool for Windows, built for dormitories, shared rooms, and noisy environments. Unlike standard noise suppressors that only filter out static background noise, SoloVoice AI locks onto **your specific voice** from a 12-second sample and mutes other people talking nearby, along with ambient room noise.
+
+Built for daily calls, streaming, and gaming, it runs locally on CPU at **~2% usage** with **~40–50 ms latency** and zero manual audio routing.
 
 ### Key Features
-- **Target-Speaker Extraction (`VoxLock TSE-BSRNN` + `ECAPA-TDNN` via ONNX Runtime):** Record a single 12-second sample of your voice once. **Balanced** and **Gentle** modes run pure single-AI isolation for organic vocal warmth, while **Maximum** mode activates a dual-AI stage (`TSE-BSRNN` + `RNNoise`) for extreme noise crushing.
-- **4 Microphone Calibration Profiles:** Tailored acoustic EQ, high-pass filtering, and soft de-essing for **Headset**, **Condenser**, **Dynamic**, and **Laptop / Webcam** microphones.
-- **Broadcast Auto-Gain & 10-Second A/B Mic Test:** Smoothly balances quiet and loud speech without boosting silence, with a built-in 10-second Original vs. Processed recorder.
-- **Built-in One-Click Voice Changer:** 12 pre-tuned real-time voice effects (*Deep Baritone, Radio Broadcaster, Dark Overlord, Chipmunk, High Voice, Cyborg Robot, Tactical Radio, Vintage Phone, Megaphone, Cave Giant, Alien UFO, Haunting Ghost*).
-- **Automatic GitHub Updates & Smart In-Place Setup:** Automatically checks GitHub Releases on launch, downloads new versions in the background, and updates in-place with zero data loss (`SoloVoice_AI_Setup.exe` also supports manual GUI Update Mode). Automatically installs **VB-Audio Virtual Cable** on first launch and switches/restores Windows microphone input cleanly.
-- **Bilingual Dark UI (`EN` / `RU`):** Full English and Russian support across installer, app, and system tray.
+
+* **12-Second Voice Enrollment:** Record a quick 12-second sample speaking normally to calibrate the model to your voice profile. No scripted text required—just say anything.
+* **3 AI Isolation Modes (Smart Single & Dual-AI Pipeline):**
+  * **Soft (Gentle):** Runs purely on the primary `VoxLock TSE-BSRNN` model without `RNNoise`, preserving natural vocal warmth with lower latency.
+  * **Balanced:** Uses the primary `TSE-BSRNN` model for clean vocal timbre and strong background speech rejection without over-processing.
+  * **Maximum:** Combines **two neural networks (`VoxLock TSE-BSRNN` + `RNNoise`)** for aggressive isolation that cuts out heavy noise and loud background conversations completely.
+* **4 Acoustic Microphone Calibration Profiles:**
+  * **Headset / Lavalier:** Cuts close-mic breath plosives (105 Hz), restores warm chest body, and smooths harsh midrange peaks.
+  * **Condenser:** Cleans low desk rumble and room boxiness while gently taming bright sibilance (`s`, `sh`).
+  * **Dynamic:** Controls close-talk proximity mud and opens up upper frequencies for crisp articulation.
+  * **Laptop / Webcam:** Cuts chassis fan hum (120 Hz), removes hollow room resonance, and boosts distant speech clarity.
+* **Built-In Studio DSP & 10-Second A/B Mic Test:** Includes Auto Gain volume leveling, Voice & Tone EQ / De-Esser, clear in-app explanations for every setting, and a **10-second Original vs. Processed test recorder** with live countdown so you can hear exact changes before joining a call.
+* **One-Click Voice Changer (12 Presets):** Instant pre-tuned voice effects (including *Radio Broadcaster*, *High Voice*, *Vintage Phone*, *Haunting Ghost*, and more) with no complicated sliders.
+* **Automatic Online Updates & Smart Installer:**
+  * Checks GitHub Releases on launch, downloads new versions automatically with live progress, silently updates binaries in-place, and restarts without losing your voice profile or settings (with a *Later* option).
+  * Automatically checks for **.NET Desktop Runtime 9.0 (x64)** and downloads/configures the **VB-Cable** virtual audio driver on first launch.
+  * Running `SoloVoice_AI_Setup.exe` manually over an existing installation also triggers **Update Mode** without wiping your data.
+* **Smart Windows Mic Auto-Switching & Tray Controls:** Automatically sets `CABLE Output` as your default Windows recording device on launch and restores your physical mic on exit. Runs quietly in the system tray with a dark UI.
 
 ### Requirements
-- Windows 10 / 11 (64-bit)
-- [.NET 9.0 Desktop Runtime (x64)](https://dotnet.microsoft.com/en-us/download/dotnet/9.0) *(automatically detected and installed by `SoloVoice_AI_Setup.exe` if missing)*
 
-### Building from Source
-```powershell
-dotnet build SoloVoice.csproj -c Release
-# Or build the standalone single-file installer/updater:
-powershell -ExecutionPolicy Bypass -File .\Installer\build_installer.ps1
-```
+* **OS:** Windows 10 / 11 (x64)
+* **Runtime:** .NET Desktop Runtime 9.0 (x64) (installed automatically by the setup)
+
+### Installation & Quick Start
+
+1. Download and run `SoloVoice_AI_Setup.exe` from the **Releases** page.
+2. Launch **SoloVoice AI**—on first run, the app will automatically download and set up the **VB-Cable** driver from the official VB-Audio website.
+3. Select your physical microphone and choose your **Microphone Type** profile (*Headset*, *Condenser*, *Dynamic*, or *Laptop/Webcam*).
+4. Record a **12-second sample** of your voice and pick an isolation mode (*Soft*, *Balanced*, or *Maximum*).
+5. Use the built-in **10-second mic test** to preview your processed voice, then minimize to the system tray.
+
+### Windows Sound Settings (Important)
+
+Once **VB-Cable** is installed, three virtual devices appear in Windows Sound settings (`CABLE In 16ch` and `CABLE Input` under **Output**, and `CABLE Output` under **Input**):
+
+* **Do NOT switch your Windows Output to VB-Cable:** Keep your Windows playback/output device set to your actual headphones or speakers.
+* **Do NOT disable or remove the virtual devices:** SoloVoice AI relies on `CABLE Input`, `CABLE In 16ch`, and `CABLE Output` internally to route and filter your voice.
+* **Everything is automatic:** You do not need to change anything manually in Windows Sound settings—SoloVoice AI switches your default mic on launch and restores it on exit.
+
+### License & Third-Party Components
+
+* **SoloVoice AI** is released under the **MIT License**.
+* **ONNX Runtime** — licensed under the **MIT License** (used for quantized `int8` target speaker extraction inference).
+* **RNNoise** — licensed under the **BSD 3-Clause License** (used in Maximum isolation mode).
+* **VB-Cable** — freeware virtual audio driver by [VB-Audio Software](https://vb-audio.com/Cable/) (downloaded directly from the official website).
 
 ---
 
-## Русский
+<a name="русский"></a>
+## SoloVoice AI (RU)
 
-**SoloVoice AI** — лёгкое нативное приложение для Windows, которое в реальном времени выделяет **именно ваш голос**, отсекая постороннюю речь в помещении и фоновые шумы (~2% нагрузки ЦП).
+**SoloVoice AI** — это лёгкое приложение для выделения целевого голоса и обработки микрофона в реальном времени для Windows, созданное для общежитий, общих комнат и шумных помещений. В отличие от обычных шумодавов, которые убирают только монотонный фоновый шум, SoloVoice AI привязывается к **вашему голосу** по 12-секундному образцу и отсекает разговоры других людей рядом.
+
+Приложение рассчитано на повседневные звонки, стримы и игры: оно работает локально на CPU с нагрузкой **~2%**, задержкой **~40–50 мс** и без ручной настройки звука.
 
 ### Основные возможности
-- **Целевое выделение голоса (`VoxLock TSE-BSRNN` + опциональный `RNNoise` в режиме «Максимум»):** Достаточно один раз записать 12-секундный образец своего голоса. Режимы **«Сбалансированный»** и **«Мягкий»** используют только основную нейросеть без искажения тембра, а режим **«Максимум»** дополнительно подключает второй ИИ (`RNNoise`) для максимального подавления тяжёлого шума.
-- **4 профиля калибровки под тип микрофона:** Акустическая настройка частот и де-эссера под **Гарнитуру**, **Конденсаторный**, **Динамический** микрофон и **Ноутбук / Веб-камеру**.
-- **Выравнивание громкости (`Auto Gain`) и 10-секундный тест:** Плавное выравнивание тихой и громкой речи и встроенная запись теста на 10 секунд («Оригинал» / «С обработкой»).
-- **Встроенный модулятор голоса в 1 клик:** 12 сбалансированных готовых эффектов без лишней возни с ручными ползунками.
-- **Автообновление с GitHub и умный установщик:** При запуске программа сама проверяет выход новых релизов на GitHub, автоматически скачивает свежую версию и тихо обновляется за пару секунд с сохранением профиля и настроек (а при ручном запуске `SoloVoice_AI_Setup.exe` работает режим графического обновления поверх текущей версии).
-- **Два языка (`RU` / `EN`) и полная тёмная тема.**
 
-### Системные требования
-- Windows 10 / 11 (64-bit)
-- [.NET 9.0 Desktop Runtime (x64)](https://dotnet.microsoft.com/en-us/download/dotnet/9.0) *(установщик `SoloVoice_AI_Setup.exe` сам проверит его наличие и установит при необходимости)*
+* **Калибровка голоса за 12 секунд:** Запишите короткий 12-секундный образец обычной речи, чтобы модель запомнила ваш профиль голоса. Специальный текст читать не нужно — просто скажите что угодно.
+* **3 режима ИИ-изоляции (одиночная и двойная нейросеть):**
+  * **Soft (Мягкий):** Работает только на основной нейросети `VoxLock TSE-BSRNN` без `RNNoise` — сохраняет живой тембр голоса и снижает задержку.
+  * **Balanced (Сбалансированный):** Использует основную модель `TSE-BSRNN` для чистого звучания и уверенного отсечения посторонней речи.
+  * **Maximum (Максимальный):** Объединяет **две нейросети (`VoxLock TSE-BSRNN` + `RNNoise`)** для максимально жёсткого подавления сильного шума и громких разговоров вокруг.
+* **4 профиля калибровки под тип микрофона:**
+  * **Гарнитура / Петличка:** Отсекает взрывные задувания от дыхания у рта (105 Гц), возвращает грудной низ и сглаживает резкую середину.
+  * **Конденсаторный:** Убирает низкий гул стола и комнатное эхо, а мягкий де-эссер сдерживает свистящие звуки («с», «ц», «ш»).
+  * **Динамический:** Прибирает бубнеж вблизи капсюля (эффект близости) и раскрывает верхние частоты для чёткой дикции.
+  * **Ноутбук / Веб-камера:** Срезает гул кулеров (120 Гц), убирает эффект «бочки» на расстоянии и усиливает тихую речь.
+* **Студийная обработка и 10-секундный тест микрофона:** Выравнивание громкости (Auto Gain), эквализация тембра, понятные описания каждой настройки в интерфейсе и встроенная **10-секундная запись «Оригинал / С обработкой»** с обратным отсчётом.
+* **Модулятор голоса в 1 клик (12 пресетов):** Готовые сбалансированные эффекты (*Радиоведущий*, *Высокий голос*, *Старый телефон*, *Призрак* и др.) без громоздких ползунков.
+* **Автоматические онлайн-обновления и умный установщик:**
+  * При запуске программа сама проверяет выход новых релизов на GitHub, скачивает свежий `SoloVoice_AI_Setup.exe` с индикатором загрузки, тихо обновляет файлы на месте и перезапускается с сохранением вашего голосового профиля и настроек (есть кнопка «Позже»).
+  * Установщик сам проверяет наличие **.NET Desktop Runtime 9.0 (x64)**, а при первом запуске программа автоматически скачивает и настраивает драйвер **VB-Cable**.
+  * Ручной запуск `SoloVoice_AI_Setup.exe` поверх установленной программы также включает **режим обновления** без потери данных.
+* **Умное автопереключение микрофона в Windows и управление из трея:** При запуске автоматически делает `CABLE Output` микрофоном по умолчанию, а при выходе возвращает ваш физический микрофон обратно.
+
+### Требования
+
+* **ОС:** Windows 10 / 11 (x64)
+* **Компоненты:** .NET Desktop Runtime 9.0 (x64) (устанавливается автоматически через установщик)
+
+### Установка и быстрый старт
+
+1. Скачайте и запустите `SoloVoice_AI_Setup.exe` со страницы **Releases**.
+2. Откройте **SoloVoice AI** — при первом запуске программа автоматически скачает с официального сайта VB-Audio и настроит виртуальный аудиодрайвер **VB-Cable**.
+3. Выберите свой физический микрофон и его тип (*Гарнитура/Петличка*, *Конденсаторный*, *Динамический* или *Ноутбук/Веб-камера*).
+4. Запишите **12-секундный образец** вашего голоса и выберите режим изоляции (*Soft*, *Balanced* или *Maximum*).
+5. Проверьте звучание через встроенный **10-секундный тест микрофона** и сверните приложение в трей.
+
+### Параметры звука Windows (Важно)
+
+После установки **VB-Cable** в параметрах звука Windows появятся три виртуальных устройства (`CABLE In 16ch` и `CABLE Input` в разделе **Вывод**, а также `CABLE Output` в разделе **Ввод**):
+
+* **Не переключайте вывод звука на виртуальные кабели:** В разделе «Вывод» должны оставаться выбраны ваши обычные наушники или колонки.
+* **Не отключайте и не удаляйте виртуальные устройства:** Нельзя удалять, отключать или запрещать доступ к `CABLE Input`, `CABLE In 16ch` и `CABLE Output` в настройках Windows — программа использует их для внутренней маршрутизации.
+* **Всё настраивается автоматически:** Вручную менять что-либо в параметрах звука Windows не нужно — приложение само переключает микрофон при запуске и возвращает обратно при выходе.
+
+### Лицензия и сторонние компоненты
+
+* **SoloVoice AI** распространяется под лицензией **MIT License**.
+* **ONNX Runtime** — лицензия **MIT License** (используется для работы квантованной `int8`-модели выделения голоса).
+* **RNNoise** — лицензия **BSD 3-Clause License** (используется в режиме максимального подавления).
+* **VB-Cable** — бесплатный виртуальный аудиодрайвер от [VB-Audio Software](https://vb-audio.com/Cable/) (загружается напрямую с официального сайта разработчика).
