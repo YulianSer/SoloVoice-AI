@@ -52,7 +52,7 @@
                         </Border>
                         <TextBlock Text="SoloVoice AI" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="#FFFFFF"/>
                         <Border Background="#151E30" BorderBrush="#26344F" BorderThickness="1" CornerRadius="6" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="HeaderVersionText" Text="v1.0.4" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                            <TextBlock x:Name="HeaderVersionText" Text="v1.0.5" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
                         </Border>
                         <Border Background="#182235" CornerRadius="6" Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center">
                             <TextBlock x:Name="HeaderSubtitleText" Text="Real-Time AI Voice Isolation" FontSize="11" Foreground="#FFFFFF" Opacity="0.92"/>
@@ -771,27 +771,32 @@
                 </Border>
             </Grid>
 
-            <!-- MODAL 4: AUTOMATIC GITHUB UPDATE DOWNLOADER -->
+            <!-- MODAL 4: GITHUB UPDATE PROMPT & AUTOMATIC DOWNLOADER -->
             <Grid x:Name="AutoUpdateModal" Grid.Row="0" Grid.RowSpan="2" Background="#D906090F" Visibility="Collapsed">
-                <Border Width="510" VerticalAlignment="Center" HorizontalAlignment="Center"
+                <Border shell:WindowChrome.IsHitTestVisibleInChrome="True" Width="520" VerticalAlignment="Center" HorizontalAlignment="Center"
                         Background="#121722" BorderBrush="#10B981" BorderThickness="1.5" CornerRadius="16" Padding="24,22">
                     <StackPanel>
-                        <TextBlock x:Name="AutoUpdateTitle" Text="⬇ Автоматическое обновление SoloVoice AI"
+                        <TextBlock x:Name="AutoUpdateTitle" Text="⬇ Доступно обновление SoloVoice AI"
                                    FontSize="16.5" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,8"/>
                         <TextBlock x:Name="AutoUpdateDesc"
-                                   Text="На GitHub вышла новая версия — скачивание запущено автоматически. После загрузки программа сама обновится за пару секунд и перезапустится с сохранением вашего голосового профиля и всех настроек."
+                                   Text="На GitHub вышла новая версия программы."
                                    FontSize="12.2" Foreground="#FFFFFF" Opacity="0.93" TextWrapping="Wrap" LineHeight="19" Margin="0,0,0,16"/>
 
-                        <Grid Margin="0,0,0,6">
-                            <TextBlock x:Name="AutoUpdateStatusText" Text="Скачивание обновления..." FontSize="12" Foreground="#FFFFFF"/>
-                            <TextBlock x:Name="AutoUpdatePercentText" Text="0%" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Right"/>
-                        </Grid>
-                        <ProgressBar x:Name="AutoUpdateProgressBar" Height="10" Minimum="0" Maximum="100" Value="0"
-                                     Background="#1E293B" Foreground="#10B981" BorderThickness="0" Margin="0,0,0,18"/>
+                        <StackPanel x:Name="AutoUpdateProgressPanel" Margin="0,0,0,18">
+                            <Grid Margin="0,0,0,6">
+                                <TextBlock x:Name="AutoUpdateStatusText" Text="Скачивание обновления..." FontSize="12" Foreground="#FFFFFF"/>
+                                <TextBlock x:Name="AutoUpdatePercentText" Text="0%" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <ProgressBar x:Name="AutoUpdateProgressBar" Height="10" Minimum="0" Maximum="100" Value="0"
+                                         Background="#1E293B" Foreground="#10B981" BorderThickness="0"/>
+                        </StackPanel>
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button x:Name="PostponeAutoUpdateBtn" Style="{StaticResource ModernButtonStyle}" MinWidth="115" Padding="14,8"
-                                    Content="Позже" Click="PostponeAutoUpdateBtn_Click"/>
+                            <Button x:Name="PostponeAutoUpdateBtn" Style="{StaticResource ModernButtonStyle}" MinWidth="135" Padding="14,8"
+                                    Content="Обновить позже" Click="PostponeAutoUpdateBtn_Click"/>
+                            <Button x:Name="UpdateNowBtn" Style="{StaticResource PrimaryButtonStyle}" Background="#059669" BorderBrush="#10B981"
+                                    MinWidth="145" Padding="14,8" Margin="10,0,0,0" Visibility="Collapsed"
+                                    Content="Обновить сейчас" Click="UpdateNowBtn_Click"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -834,23 +839,32 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Updates Check Card -->
-                        <Border Background="#0D121D" BorderBrush="#24314A" BorderThickness="1" CornerRadius="12" Padding="15,11" Margin="0,0,0,16">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
-                                    <TextBlock x:Name="LblSettingsUpdateHeader" Text="Обновления приложения"
-                                               FontSize="12.5" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,2"/>
-                                    <TextBlock x:Name="SettingsUpdateStatusText" Text="Текущая версия: v1.0.4"
-                                               FontSize="11.2" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap"/>
-                                </StackPanel>
-                                <Button x:Name="CheckUpdatesNowBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}"
-                                        Padding="12,7" FontSize="11.8" VerticalAlignment="Center"
-                                        Content="Проверить обновления" Click="CheckUpdatesNowBtn_Click"/>
-                            </Grid>
+                        <!-- Updates & Auto-Update Toggle Card -->
+                        <Border Background="#0D121D" BorderBrush="#24314A" BorderThickness="1" CornerRadius="12" Padding="15,12" Margin="0,0,0,16">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                                        <TextBlock x:Name="LblSettingsUpdateHeader" Text="Обновления программы"
+                                                   FontSize="13" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,2"/>
+                                        <TextBlock x:Name="SettingsUpdateStatusText" Text="Текущая версия: v1.0.5"
+                                                   FontSize="11.2" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <Button x:Name="CheckUpdatesNowBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}"
+                                            Padding="12,7" FontSize="11.8" VerticalAlignment="Center"
+                                            Content="Проверить обновления" Click="CheckUpdatesNowBtn_Click"/>
+                                </Grid>
+
+                                <CheckBox x:Name="SettingsAutoUpdateCheck" IsChecked="True" Foreground="#FFFFFF" FontSize="11.8" FontWeight="SemiBold"
+                                          Checked="SettingsAutoUpdateCheck_Changed" Unchecked="SettingsAutoUpdateCheck_Changed"
+                                          Content="Автоматическое обновление при запуске приложения"/>
+                                <TextBlock x:Name="LblSettingsAutoUpdateDesc"
+                                           Text="Если включено — новая версия с GitHub скачивается и ставится автоматически. Если выключено — программа спросит «Обновить сейчас» или «Обновить позже»."
+                                           FontSize="10.8" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" Margin="27,3,0,0"/>
+                            </StackPanel>
                         </Border>
 
                         <Button x:Name="CloseSettingsBtn" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Right" MinWidth="140" Padding="16,8"

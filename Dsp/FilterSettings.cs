@@ -48,6 +48,7 @@ public sealed class FilterSettings
     public string? LastRealMicDeviceId { get; set; }
     public bool MinimizeToTrayOnClose { get; set; } = true;
     public bool AutoSwitchWindowsMic { get; set; } = true;
+    public bool AutoUpdateEnabled { get; set; } = true;
     public bool HasCompletedSetupGuide { get; set; } = false;
 
     // --- Voice Changer Settings (Preset-driven defaults) ---

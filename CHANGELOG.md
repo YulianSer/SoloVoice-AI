@@ -1,3 +1,21 @@
+## What's New in v1.0.5 (EN)
+
+### Added
+* **Auto-Update Toggle in Settings (`⚙ Settings`):** Added an on/off checkbox for automatic startup updates alongside the manual **Check for Updates** button:
+  * **When Enabled (Default):** Automatically downloads and installs new GitHub releases on launch.
+  * **When Disabled:** Prompts **Update Now** or **Update Later** on launch without downloading automatically until confirmed.
+
+---
+
+## Что нового в v1.0.5 (RU)
+
+### Добавлено
+* **Переключатель автообновления в настройках (`⚙ Настройки`):** Рядом с кнопкой **«Проверить обновления»** добавлена галочка автоматического обновления при запуске:
+  * **Если включено (по умолчанию):** при запуске программа сама скачивает и устанавливает новую версию с GitHub.
+  * **Если выключено:** при запуске программа спрашивает — **«Обновить сейчас»** или **«Обновить позже»** (до следующего запуска или ручного обновления).
+
+---
+
 ## What's New in v1.0.4 (EN)
 
 ### Added

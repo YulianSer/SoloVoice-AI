@@ -45,8 +45,8 @@ public partial class App : System.Windows.Application
             var renders = AudioDeviceManager.GetRenderDevices();
             Log($"[SoloVoice v2 Check] Capture devices: {captures.Count}, Render devices: {renders.Count}");
 
-            GitHubAutoUpdater.TryParseTagVersion("v1.0.3", out var vOld, out _);
-            GitHubAutoUpdater.TryParseTagVersion("v1.0.5", out var vNew, out _);
+            GitHubAutoUpdater.TryParseTagVersion("v1.0.4", out var vOld, out _);
+            GitHubAutoUpdater.TryParseTagVersion("v1.0.6", out var vNew, out _);
             bool verOk = vOld < GitHubAutoUpdater.CurrentNormalizedVersion && vNew > GitHubAutoUpdater.CurrentNormalizedVersion;
 
             // Verify all 8 localization languages resolve cleanly

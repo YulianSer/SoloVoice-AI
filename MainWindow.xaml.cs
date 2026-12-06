@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     private GitHubUpdateInfo? _pendingUpdateInfo;
     private string? _downloadedUpdateExePath;
     private bool _userPostponedAutoUpdate;
+    private bool _isDownloadingUpdate;
 
     public MainWindow()
     {
@@ -112,6 +113,7 @@ public partial class MainWindow : Window
         SettingsLangCombo.SelectedItem = Loc.SupportedLanguages.FirstOrDefault(l => l.Code == Loc.CurrentCode) ?? Loc.SupportedLanguages[0];
         SettingsCloseToTrayCheck.IsChecked = _settings.MinimizeToTrayOnClose;
         SettingsAutoSwitchMicCheck.IsChecked = _settings.AutoSwitchWindowsMic;
+        SettingsAutoUpdateCheck.IsChecked = _settings.AutoUpdateEnabled;
         _suppressUiEvents = false;
 
         SettingsUpdateStatusText.Text = _pendingUpdateInfo != null
@@ -185,6 +187,13 @@ public partial class MainWindow : Window
         SaveConfiguration();
     }
 
+    private void SettingsAutoUpdateCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppressUiEvents || !IsLoaded) return;
+        _settings.AutoUpdateEnabled = SettingsAutoUpdateCheck.IsChecked == true;
+        SaveConfiguration();
+    }
+
     private async void CheckUpdatesNowBtn_Click(object sender, RoutedEventArgs e)
     {
         CheckUpdatesNowBtn.IsEnabled = false;
@@ -206,7 +215,7 @@ public partial class MainWindow : Window
             SettingsModal.Visibility = Visibility.Collapsed;
             _pendingUpdateInfo = upd;
             _userPostponedAutoUpdate = false;
-            await CheckAndAutoDownloadGitHubUpdateAsync();
+            await HandleDiscoveredUpdateAsync(upd);
         }
         else
         {
@@ -357,6 +366,26 @@ public partial class MainWindow : Window
             "Nach Updates suchen",
             "Buscar actualizaciones",
             "Vérifier les mises à jour");
+
+        SettingsAutoUpdateCheck.Content = Loc.T(
+            "Автоматическое обновление при запуске приложения",
+            "Automatically update application on launch",
+            "Автоматичне оновлення під час запуску програми",
+            "Automaticky aktualizovat aplikaci při spuštění",
+            "Automatycznie aktualizuj aplikację przy starcie",
+            "Anwendung beim Start automatisch aktualisieren",
+            "Actualizar automáticamente la aplicación al iniciar",
+            "Mettre à jour automatiquement l'application au lancement");
+
+        LblSettingsAutoUpdateDesc.Text = Loc.T(
+            "Включено: при запуске программа сама скачает и установит обновление с GitHub. Выключено: при запуске программа спросит «Обновить сейчас» или «Обновить позже».",
+            "Enabled: automatically downloads and installs new GitHub updates on startup. Disabled: asks 'Update Now' or 'Update Later' on startup.",
+            "Увімкнено: під час запуску програма сама завантажить та встановить оновлення з GitHub. Вимкнено: програма запитає «Оновити зараз» чи «Оновити пізніше».",
+            "Zapnuto: při spuštění automaticky stáhne a nainstaluje novou verzi z GitHubu. Vypnuto: při spuštění se zeptá „Aktualizovat nyní“ nebo „Aktualizovat později“.",
+            "Włączone: przy starcie automatycznie pobiera i instaluje aktualizację z GitHuba. Wyłączone: pyta przy starcie „Aktualizuj teraz” lub „Aktualizuj później”.",
+            "Aktiviert: lädt und installiert GitHub-Updates beim Start automatisch. Deaktiviert: fragt beim Start „Jetzt aktualisieren“ oder „Später aktualisieren“.",
+            "Activado: descarga e instala automáticamente nuevas versiones al iniciar. Desactivado: pregunta «Actualizar ahora» o «Actualizar más tarde».",
+            "Activé : télécharge et installe automatiquement les mises à jour au démarrage. Désactivé : demande « Mettre à jour maintenant » ou « Plus tard ».");
 
         SettingsUpdateStatusText.Text = Loc.T(
             $"Текущая версия: v{GitHubAutoUpdater.CurrentDisplayVersion}",
@@ -726,16 +755,20 @@ public partial class MainWindow : Window
                     $"⬇ Instalar v{_pendingUpdateInfo.DisplayVersion}",
                     $"⬇ Installer v{_pendingUpdateInfo.DisplayVersion}")
                 : Loc.T(
-                    $"⬇ Скачивание v{_pendingUpdateInfo.DisplayVersion}...",
-                    $"⬇ Downloading v{_pendingUpdateInfo.DisplayVersion}...",
-                    $"⬇ Завантаження v{_pendingUpdateInfo.DisplayVersion}...",
-                    $"⬇ Stahování v{_pendingUpdateInfo.DisplayVersion}...",
-                    $"⬇ Pobieranie v{_pendingUpdateInfo.DisplayVersion}...",
-                    $"⬇ Lade v{_pendingUpdateInfo.DisplayVersion}...",
-                    $"⬇ Descargando v{_pendingUpdateInfo.DisplayVersion}...",
-                    $"⬇ Téléchargement v{_pendingUpdateInfo.DisplayVersion}...");
+                    $"⬇ Обновить до v{_pendingUpdateInfo.DisplayVersion}",
+                    $"⬇ Update to v{_pendingUpdateInfo.DisplayVersion}",
+                    $"⬇ Оновити до v{_pendingUpdateInfo.DisplayVersion}",
+                    $"⬇ Aktualizovat na v{_pendingUpdateInfo.DisplayVersion}",
+                    $"⬇ Aktualizuj do v{_pendingUpdateInfo.DisplayVersion}",
+                    $"⬇ Update auf v{_pendingUpdateInfo.DisplayVersion}",
+                    $"⬇ Actualizar a v{_pendingUpdateInfo.DisplayVersion}",
+                    $"⬇ Mettre à jour v{_pendingUpdateInfo.DisplayVersion}");
             PostponeAutoUpdateBtn.Content = Loc.T(
-                "Позже", "Later", "Пізніше", "Později", "Później", "Später", "Más tarde", "Plus tard");
+                "Обновить позже", "Update Later", "Оновити пізніше", "Aktualizovat později",
+                "Aktualizuj później", "Später aktualisieren", "Actualizar más tarde", "Mettre à jour plus tard");
+            UpdateNowBtn.Content = Loc.T(
+                "Обновить сейчас", "Update Now", "Оновити зараз", "Aktualizovat nyní",
+                "Aktualizuj teraz", "Jetzt aktualisieren", "Actualizar ahora", "Mettre à jour maintenant");
         }
 
         RefreshEnrollmentSummary();
@@ -975,6 +1008,7 @@ public partial class MainWindow : Window
             CloseToTrayCheck.IsChecked = _settings.MinimizeToTrayOnClose;
             SettingsCloseToTrayCheck.IsChecked = _settings.MinimizeToTrayOnClose;
             SettingsAutoSwitchMicCheck.IsChecked = _settings.AutoSwitchWindowsMic;
+            SettingsAutoUpdateCheck.IsChecked = _settings.AutoUpdateEnabled;
             SettingsLangCombo.SelectedItem = Loc.SupportedLanguages.FirstOrDefault(l => l.Code == Loc.CurrentCode) ?? Loc.SupportedLanguages[0];
 
             PresetMaxRadio.IsChecked = _settings.ActivePreset == FilterPreset.MaxIsolation;
@@ -1885,7 +1919,7 @@ public partial class MainWindow : Window
     {
         GitHubAutoUpdater.CleanupOldTempDownloads();
 
-        _ = CheckAndAutoDownloadGitHubUpdateAsync();
+        _ = CheckGitHubUpdateOnStartupAsync();
 
         bool hasVirtualCable = _renderDevices.Any(d => d.IsVirtualCable);
         if (!hasVirtualCable)
@@ -1899,42 +1933,124 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task CheckAndAutoDownloadGitHubUpdateAsync()
+    private async Task CheckGitHubUpdateOnStartupAsync()
     {
-        var update = _pendingUpdateInfo ?? await GitHubAutoUpdater.CheckForUpdateAsync();
+        var update = await GitHubAutoUpdater.CheckForUpdateAsync();
         if (update == null)
             return;
 
         _pendingUpdateInfo = update;
+        await HandleDiscoveredUpdateAsync(update);
+    }
+
+    private async Task HandleDiscoveredUpdateAsync(GitHubUpdateInfo update)
+    {
+        _pendingUpdateInfo = update;
+        _userPostponedAutoUpdate = false;
+
+        PostponeAutoUpdateBtn.IsEnabled = true;
+        PostponeAutoUpdateBtn.Content = Loc.T(
+            "Обновить позже", "Update Later", "Оновити пізніше", "Aktualizovat později",
+            "Aktualizuj później", "Später aktualisieren", "Actualizar más tarde", "Mettre à jour plus tard");
+        UpdateNowBtn.Content = Loc.T(
+            "Обновить сейчас", "Update Now", "Оновити зараз", "Aktualizovat nyní",
+            "Aktualizuj teraz", "Jetzt aktualisieren", "Actualizar ahora", "Mettre à jour maintenant");
+
+        if (_settings.AutoUpdateEnabled)
+        {
+            // Auto-Update ON: automatically download & install right away
+            await StartUpdateDownloadAndInstallAsync(update);
+        }
+        else
+        {
+            // Auto-Update OFF: ask the user "Update Now" or "Update Later" before downloading anything
+            AutoUpdateTitle.Text = Loc.T(
+                $"🔔 Доступно обновление SoloVoice AI v{update.DisplayVersion}",
+                $"🔔 Update Available: SoloVoice AI v{update.DisplayVersion}",
+                $"🔔 Доступне оновлення SoloVoice AI v{update.DisplayVersion}",
+                $"🔔 Je k dispozici aktualizace SoloVoice AI v{update.DisplayVersion}",
+                $"🔔 Dostępna aktualizacja SoloVoice AI v{update.DisplayVersion}",
+                $"🔔 Update verfügbar: SoloVoice AI v{update.DisplayVersion}",
+                $"🔔 Actualización disponible: SoloVoice AI v{update.DisplayVersion}",
+                $"🔔 Mise à jour disponible : SoloVoice AI v{update.DisplayVersion}");
+
+            AutoUpdateDesc.Text = Loc.T(
+                $"На GitHub вышла новая версия v{update.DisplayVersion}. Обновить программу сейчас или отложить до следующего запуска? Ваш голосовой профиль и все настройки сохранятся.",
+                $"A new version (v{update.DisplayVersion}) is available on GitHub. Would you like to update now or update later? Your voice profile and settings will be preserved.",
+                $"На GitHub вийшла нова версія v{update.DisplayVersion}. Оновити програму зараз чи відкласти на потім? Ваш голосовий профіль та всі налаштування збережуться.",
+                $"Na GitHubu je k dispozici nová verze v{update.DisplayVersion}. Chcete aplikaci aktualizovat nyní, nebo později? Váš hlasový profil i nastavení zůstanou zachovány.",
+                $"Na GitHubie dostępna jest nowa wersja v{update.DisplayVersion}. Zaktualizować teraz czy później? Twój profil głosowy i ustawienia zostaną zachowane.",
+                $"Auf GitHub ist Version v{update.DisplayVersion} verfügbar. Möchten Sie jetzt oder später aktualisieren? Ihr Stimmprofil und alle Einstellungen bleiben erhalten.",
+                $"Hay una nueva versión (v{update.DisplayVersion}) en GitHub. ¿Desea actualizar ahora o más tarde? Su perfil de voz y ajustes se conservarán.",
+                $"Une nouvelle version (v{update.DisplayVersion}) est disponible sur GitHub. Voulez-vous mettre à jour maintenant ou plus tard ? Votre profil vocal sera conservé.");
+
+            AutoUpdateProgressPanel.Visibility = Visibility.Collapsed;
+            UpdateNowBtn.Visibility = Visibility.Visible;
+
+            if (CableModal.Visibility != Visibility.Visible)
+            {
+                AutoUpdateModal.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                _userPostponedAutoUpdate = true;
+                HeaderUpdateBtn.Content = Loc.T(
+                    $"⬇ Обновить до v{update.DisplayVersion}", $"⬇ Update to v{update.DisplayVersion}", $"⬇ Оновити до v{update.DisplayVersion}", $"⬇ Aktualizovat na v{update.DisplayVersion}",
+                    $"⬇ Aktualizuj do v{update.DisplayVersion}", $"⬇ Update auf v{update.DisplayVersion}", $"⬇ Actualizar a v{update.DisplayVersion}", $"⬇ Mettre à jour v{update.DisplayVersion}");
+                HeaderUpdateBtn.Visibility = Visibility.Visible;
+            }
+        }
+    }
+
+    private async void UpdateNowBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_pendingUpdateInfo == null)
+            return;
+
+        if (!string.IsNullOrEmpty(_downloadedUpdateExePath))
+        {
+            ApplyDownloadedUpdateAndExit(_downloadedUpdateExePath);
+            return;
+        }
+
+        await StartUpdateDownloadAndInstallAsync(_pendingUpdateInfo);
+    }
+
+    private async Task StartUpdateDownloadAndInstallAsync(GitHubUpdateInfo update)
+    {
+        if (_isDownloadingUpdate)
+            return;
+
+        _isDownloadingUpdate = true;
         _userPostponedAutoUpdate = false;
 
         AutoUpdateTitle.Text = Loc.T(
-            $"⬇ Найдено обновление SoloVoice AI v{update.DisplayVersion}",
+            $"⬇ Обновление SoloVoice AI до v{update.DisplayVersion}",
             $"⬇ Updating SoloVoice AI to v{update.DisplayVersion}",
-            $"⬇ Знайдено оновлення SoloVoice AI v{update.DisplayVersion}",
-            $"⬇ Nalezena aktualizace SoloVoice AI v{update.DisplayVersion}",
-            $"⬇ Znaleziono aktualizację SoloVoice AI v{update.DisplayVersion}",
-            $"⬇ Update SoloVoice AI v{update.DisplayVersion} gefunden",
-            $"⬇ Actualización SoloVoice AI v{update.DisplayVersion} disponible",
-            $"⬇ Mise à jour SoloVoice AI v{update.DisplayVersion} trouvée");
+            $"⬇ Оновлення SoloVoice AI до v{update.DisplayVersion}",
+            $"⬇ Aktualizace SoloVoice AI na v{update.DisplayVersion}",
+            $"⬇ Aktualizacja SoloVoice AI do v{update.DisplayVersion}",
+            $"⬇ Update SoloVoice AI auf v{update.DisplayVersion}",
+            $"⬇ Actualizando SoloVoice AI a v{update.DisplayVersion}",
+            $"⬇ Mise à jour de SoloVoice AI vers v{update.DisplayVersion}");
 
         AutoUpdateDesc.Text = Loc.T(
-            "На GitHub вышла новая версия — скачивание запущено автоматически. После загрузки программа сама обновится за пару секунд и перезапустится с сохранением вашего голосового профиля и всех настроек.",
-            "A new release was found on GitHub and is downloading automatically. Once finished, SoloVoice AI will update in-place and restart while keeping your voice profile and settings.",
-            "На GitHub вийшла нова версія — завантаження запущено автоматично. Після завантаження програма сама оновиться за кілька секунд і перезапуститься зі збереженням вашого голосового профілю та всіх налаштувань.",
-            "Na GitHubu vyšla nová verze — stahování bylo spuštěno automaticky. Po stažení se aplikace během pár sekund sama aktualizuje a restartuje se zachováním hlasového profilu a nastavení.",
-            "Na GitHubie pojawiła się nowa wersja — pobieranie rozpoczęło się automatycznie. Po pobraniu program zaktualizuje się i uruchomi ponownie z zachowaniem profilu głosowego i ustawień.",
-            "Auf GitHub ist eine neue Version verfügbar und wird automatisch geladen. Danach aktualisiert sich SoloVoice AI und startet neu — Ihr Stimmprofil und alle Einstellungen bleiben erhalten.",
-            "Se encontró una nueva versión en GitHub y se está descargando automáticamente. Al terminar, se actualizará y reiniciará conservando su perfil de voz y ajustes.",
-            "Une nouvelle version est disponible sur GitHub et se télécharge automatiquement. SoloVoice AI se mettra ensuite à jour et redémarrera en conservant votre profil vocal.");
+            "Идёт скачивание новой версии с GitHub. После загрузки программа сама обновится за пару секунд и перезапустится с сохранением вашего голосового профиля и всех настроек.",
+            "Downloading the new release from GitHub. Once finished, SoloVoice AI will update in-place and restart while keeping your voice profile and settings.",
+            "Триває завантаження нової версії з GitHub. Після завантаження програма сама оновиться за кілька секунд і перезапуститься зі збереженням вашого голосового профілю та налаштувань.",
+            "Probíhá stahování nové verze z GitHubu. Po stažení se aplikace během pár sekund sama aktualizuje a restartuje se zachováním hlasového profilu a nastavení.",
+            "Pobieranie nowej wersji z GitHuba. Po pobraniu program zaktualizuje się i uruchomi ponownie z zachowaniem profilu głosowego i ustawień.",
+            "Die neue Version wird von GitHub geladen. Danach aktualisiert sich SoloVoice AI automatisch und startet neu — Ihr Stimmprofil bleibt erhalten.",
+            "Descargando la nueva versión desde GitHub. Al finalizar, se actualizará y reiniciará conservando su perfil de voz y ajustes.",
+            "Téléchargement de la nouvelle version depuis GitHub. SoloVoice AI se mettra ensuite à jour et redémarrera en conservant votre profil vocal.");
 
+        UpdateNowBtn.Visibility = Visibility.Collapsed;
+        AutoUpdateProgressPanel.Visibility = Visibility.Visible;
         AutoUpdateStatusText.Text = Loc.T(
             "Подключение к GitHub...", "Connecting to GitHub...", "Підключення до GitHub...", "Připojování ke GitHubu...",
             "Łączenie z GitHubem...", "Verbinde mit GitHub...", "Conectando con GitHub...", "Connexion à GitHub...");
         AutoUpdatePercentText.Text = "0%";
         AutoUpdateProgressBar.Value = 0;
-        PostponeAutoUpdateBtn.Content = Loc.T(
-            "Позже", "Later", "Пізніше", "Později", "Później", "Später", "Más tarde", "Plus tard");
 
         if (CableModal.Visibility != Visibility.Visible)
         {
@@ -2007,6 +2123,10 @@ public partial class MainWindow : Window
         {
             AutoUpdateModal.Visibility = Visibility.Collapsed;
         }
+        finally
+        {
+            _isDownloadingUpdate = false;
+        }
     }
 
     private void PostponeAutoUpdateBtn_Click(object sender, RoutedEventArgs e)
@@ -2019,12 +2139,14 @@ public partial class MainWindow : Window
                 ? Loc.T(
                     $"⬇ Установить v{_pendingUpdateInfo.DisplayVersion}", $"⬇ Install v{_pendingUpdateInfo.DisplayVersion}", $"⬇ Встановити v{_pendingUpdateInfo.DisplayVersion}", $"⬇ Nainstalovat v{_pendingUpdateInfo.DisplayVersion}",
                     $"⬇ Zainstaluj v{_pendingUpdateInfo.DisplayVersion}", $"⬇ Installieren v{_pendingUpdateInfo.DisplayVersion}", $"⬇ Instalar v{_pendingUpdateInfo.DisplayVersion}", $"⬇ Installer v{_pendingUpdateInfo.DisplayVersion}")
-                : $"⬇ v{_pendingUpdateInfo.DisplayVersion}...";
+                : Loc.T(
+                    $"⬇ Обновить до v{_pendingUpdateInfo.DisplayVersion}", $"⬇ Update to v{_pendingUpdateInfo.DisplayVersion}", $"⬇ Оновити до v{_pendingUpdateInfo.DisplayVersion}", $"⬇ Aktualizovat na v{_pendingUpdateInfo.DisplayVersion}",
+                    $"⬇ Aktualizuj do v{_pendingUpdateInfo.DisplayVersion}", $"⬇ Update auf v{_pendingUpdateInfo.DisplayVersion}", $"⬇ Actualizar a v{_pendingUpdateInfo.DisplayVersion}", $"⬇ Mettre à jour v{_pendingUpdateInfo.DisplayVersion}");
             HeaderUpdateBtn.Visibility = Visibility.Visible;
         }
     }
 
-    private void HeaderUpdateBtn_Click(object sender, RoutedEventArgs e)
+    private async void HeaderUpdateBtn_Click(object sender, RoutedEventArgs e)
     {
         if (!string.IsNullOrEmpty(_downloadedUpdateExePath))
         {
@@ -2033,7 +2155,14 @@ public partial class MainWindow : Window
         else if (_pendingUpdateInfo != null)
         {
             _userPostponedAutoUpdate = false;
-            AutoUpdateModal.Visibility = Visibility.Visible;
+            if (_isDownloadingUpdate)
+            {
+                AutoUpdateModal.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                await StartUpdateDownloadAndInstallAsync(_pendingUpdateInfo);
+            }
         }
     }
 
