@@ -35,6 +35,11 @@ public partial class MainWindow : Window
     private bool _windowsMicRestoredOnExit;
     private Action? _darkDialogPrimaryAction;
 
+    // GitHub Automatic Update state
+    private GitHubUpdateInfo? _pendingUpdateInfo;
+    private string? _downloadedUpdateExePath;
+    private bool _userPostponedAutoUpdate;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -109,6 +114,7 @@ public partial class MainWindow : Window
 
     private void ApplyLanguageStrings()
     {
+        HeaderVersionText.Text = $"v{GitHubAutoUpdater.CurrentDisplayVersion}";
         LangSwitchText.Text = Loc.IsEn ? "EN" : "RU";
         Title = Loc.Pick("SoloVoice AI — Изоляция голоса", "SoloVoice AI — Voice Isolation");
         HeaderSubtitleText.Text = Loc.Pick("ИИ-изоляция голоса в реальном времени", "Real-Time AI Voice Isolation");
@@ -268,6 +274,14 @@ public partial class MainWindow : Window
         if (_trayToggleItem != null) _trayToggleItem.Text = Loc.Pick("Вкл / Выкл изоляцию голоса", "Toggle Voice Isolation");
         if (_trayVcItem != null) _trayVcItem.Text = Loc.Pick("Вкл / Выкл модулятор голоса", "Toggle Voice Changer");
         if (_trayExitItem != null) _trayExitItem.Text = Loc.Pick("Выход", "Exit");
+
+        if (_pendingUpdateInfo != null)
+        {
+            HeaderUpdateBtn.Content = _downloadedUpdateExePath != null
+                ? Loc.Pick($"⬇ Установить v{_pendingUpdateInfo.DisplayVersion}", $"⬇ Install v{_pendingUpdateInfo.DisplayVersion}")
+                : Loc.Pick($"⬇ Скачивание v{_pendingUpdateInfo.DisplayVersion}...", $"⬇ Downloading v{_pendingUpdateInfo.DisplayVersion}...");
+            PostponeAutoUpdateBtn.Content = Loc.Pick("Позже", "Later");
+        }
 
         RefreshEnrollmentSummary();
         SyncMonitorButtonsVisual();
@@ -1197,10 +1211,15 @@ public partial class MainWindow : Window
         SaveConfiguration();
     }
 
-    // --- VB-Cable Auto-Installer & Guide ---
+    // --- GitHub Auto-Updater & VB-Cable Auto-Installer ---
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
+        GitHubAutoUpdater.CleanupOldTempDownloads();
+
+        // Check GitHub for new releases in background and auto-download if available
+        _ = CheckAndAutoDownloadGitHubUpdateAsync();
+
         bool hasVirtualCable = _renderDevices.Any(d => d.IsVirtualCable);
         if (!hasVirtualCable)
         {
@@ -1210,6 +1229,131 @@ public partial class MainWindow : Window
         else if (!_settings.HasCompletedSetupGuide)
         {
             OpenCableModalAndRefreshStatus();
+        }
+    }
+
+    private async Task CheckAndAutoDownloadGitHubUpdateAsync()
+    {
+        var update = await GitHubAutoUpdater.CheckForUpdateAsync();
+        if (update == null)
+            return;
+
+        _pendingUpdateInfo = update;
+        _userPostponedAutoUpdate = false;
+
+        AutoUpdateTitle.Text = Loc.Pick(
+            $"⬇ Найдено обновление SoloVoice AI v{update.DisplayVersion}",
+            $"⬇ Updating SoloVoice AI to v{update.DisplayVersion}");
+        AutoUpdateDesc.Text = Loc.Pick(
+            "На GitHub вышла новая версия — скачивание запущено автоматически. После загрузки программа сама обновится за пару секунд и перезапустится с сохранением вашего голосового профиля и всех настроек.",
+            "A new release was found on GitHub and is downloading automatically. Once finished, SoloVoice AI will update in-place and restart while keeping your voice profile and settings.");
+        AutoUpdateStatusText.Text = Loc.Pick("Подключение к GitHub...", "Connecting to GitHub...");
+        AutoUpdatePercentText.Text = "0%";
+        AutoUpdateProgressBar.Value = 0;
+        PostponeAutoUpdateBtn.Content = Loc.Pick("Позже", "Later");
+
+        // Show non-intrusive auto-update modal unless VB-Cable first-run modal is currently open
+        if (CableModal.Visibility != Visibility.Visible)
+        {
+            AutoUpdateModal.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _userPostponedAutoUpdate = true;
+            HeaderUpdateBtn.Content = Loc.Pick($"⬇ Скачивание v{update.DisplayVersion}...", $"⬇ Downloading v{update.DisplayVersion}...");
+            HeaderUpdateBtn.Visibility = Visibility.Visible;
+        }
+
+        var progress = new Progress<(int Percent, double DownloadedMb, double TotalMb)>(p =>
+        {
+            AutoUpdateProgressBar.Value = p.Percent;
+            AutoUpdatePercentText.Text = $"{p.Percent}%";
+            AutoUpdateStatusText.Text = Loc.Pick(
+                $"Скачивание обновления: {p.DownloadedMb:F1} / {p.TotalMb:F1} МБ",
+                $"Downloading update: {p.DownloadedMb:F1} / {p.TotalMb:F1} MB");
+
+            if (_userPostponedAutoUpdate && _downloadedUpdateExePath == null)
+            {
+                HeaderUpdateBtn.Content = Loc.Pick(
+                    $"⬇ Загрузка v{update.DisplayVersion} ({p.Percent}%)",
+                    $"⬇ Downloading v{update.DisplayVersion} ({p.Percent}%)");
+            }
+        });
+
+        try
+        {
+            string? downloadedExe = await GitHubAutoUpdater.DownloadInstallerAsync(update, progress);
+            if (string.IsNullOrEmpty(downloadedExe))
+            {
+                AutoUpdateModal.Visibility = Visibility.Collapsed;
+                HeaderUpdateBtn.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            _downloadedUpdateExePath = downloadedExe;
+
+            if (_userPostponedAutoUpdate)
+            {
+                HeaderUpdateBtn.Content = Loc.Pick(
+                    $"⬇ Установить v{update.DisplayVersion}",
+                    $"⬇ Install v{update.DisplayVersion}");
+                HeaderUpdateBtn.Visibility = Visibility.Visible;
+                return;
+            }
+
+            AutoUpdateStatusText.Text = Loc.Pick(
+                "Обновление скачано! Установка и перезапуск...",
+                "Download complete! Installing update and restarting...");
+            AutoUpdatePercentText.Text = "100%";
+            AutoUpdateProgressBar.Value = 100;
+            PostponeAutoUpdateBtn.IsEnabled = false;
+
+            await Task.Delay(400);
+            ApplyDownloadedUpdateAndExit(downloadedExe);
+        }
+        catch
+        {
+            AutoUpdateModal.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void PostponeAutoUpdateBtn_Click(object sender, RoutedEventArgs e)
+    {
+        _userPostponedAutoUpdate = true;
+        AutoUpdateModal.Visibility = Visibility.Collapsed;
+        if (_pendingUpdateInfo != null)
+        {
+            HeaderUpdateBtn.Content = _downloadedUpdateExePath != null
+                ? Loc.Pick($"⬇ Установить v{_pendingUpdateInfo.DisplayVersion}", $"⬇ Install v{_pendingUpdateInfo.DisplayVersion}")
+                : Loc.Pick($"⬇ Загрузка v{_pendingUpdateInfo.DisplayVersion}...", $"⬇ Downloading v{_pendingUpdateInfo.DisplayVersion}...");
+            HeaderUpdateBtn.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void HeaderUpdateBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrEmpty(_downloadedUpdateExePath))
+        {
+            ApplyDownloadedUpdateAndExit(_downloadedUpdateExePath);
+        }
+        else if (_pendingUpdateInfo != null)
+        {
+            _userPostponedAutoUpdate = false;
+            AutoUpdateModal.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void ApplyDownloadedUpdateAndExit(string installerExePath)
+    {
+        RestoreRealMicInWindowsSafe();
+        if (GitHubAutoUpdater.LaunchSilentUpdater(installerExePath))
+        {
+            ExitApplication();
+        }
+        else
+        {
+            AutoUpdateModal.Visibility = Visibility.Collapsed;
+            PostponeAutoUpdateBtn.IsEnabled = true;
         }
     }
 

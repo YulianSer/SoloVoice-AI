@@ -51,9 +51,15 @@
                             <TextBlock Text="🎙" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock Text="SoloVoice AI" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="#FFFFFF"/>
-                        <Border Background="#182235" CornerRadius="6" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <Border Background="#151E30" BorderBrush="#26344F" BorderThickness="1" CornerRadius="6" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="HeaderVersionText" Text="v1.0.2" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                        </Border>
+                        <Border Background="#182235" CornerRadius="6" Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center">
                             <TextBlock x:Name="HeaderSubtitleText" Text="Real-Time AI Voice Isolation" FontSize="11" Foreground="#FFFFFF" Opacity="0.92"/>
                         </Border>
+                        <Button x:Name="HeaderUpdateBtn" Style="{StaticResource PrimaryButtonStyle}" Background="#059669" BorderBrush="#10B981"
+                                Padding="10,4" FontSize="11.5" Margin="10,0,0,0" Visibility="Collapsed"
+                                Content="⬇ Обновить" Click="HeaderUpdateBtn_Click"/>
                     </StackPanel>
 
                     <!-- Live CPU & Latency Badge -->
@@ -758,6 +764,32 @@
                                     Content="Отмена" Visibility="Collapsed" Click="DarkDialogSecondaryBtn_Click"/>
                             <Button x:Name="DarkDialogPrimaryBtn" Style="{StaticResource PrimaryButtonStyle}" MinWidth="105" Padding="14,8"
                                     Content="OK" Click="DarkDialogPrimaryBtn_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- MODAL 4: AUTOMATIC GITHUB UPDATE DOWNLOADER -->
+            <Grid x:Name="AutoUpdateModal" Grid.Row="0" Grid.RowSpan="2" Background="#D906090F" Visibility="Collapsed">
+                <Border Width="510" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Background="#121722" BorderBrush="#10B981" BorderThickness="1.5" CornerRadius="16" Padding="24,22">
+                    <StackPanel>
+                        <TextBlock x:Name="AutoUpdateTitle" Text="⬇ Автоматическое обновление SoloVoice AI"
+                                   FontSize="16.5" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,8"/>
+                        <TextBlock x:Name="AutoUpdateDesc"
+                                   Text="На GitHub вышла новая версия — скачивание запущено автоматически. После загрузки программа сама обновится за пару секунд и перезапустится с сохранением вашего голосового профиля и всех настроек."
+                                   FontSize="12.2" Foreground="#FFFFFF" Opacity="0.93" TextWrapping="Wrap" LineHeight="19" Margin="0,0,0,16"/>
+
+                        <Grid Margin="0,0,0,6">
+                            <TextBlock x:Name="AutoUpdateStatusText" Text="Скачивание обновления..." FontSize="12" Foreground="#FFFFFF"/>
+                            <TextBlock x:Name="AutoUpdatePercentText" Text="0%" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Right"/>
+                        </Grid>
+                        <ProgressBar x:Name="AutoUpdateProgressBar" Height="10" Minimum="0" Maximum="100" Value="0"
+                                     Background="#1E293B" Foreground="#10B981" BorderThickness="0" Margin="0,0,0,18"/>
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="PostponeAutoUpdateBtn" Style="{StaticResource ModernButtonStyle}" MinWidth="115" Padding="14,8"
+                                    Content="Позже" Click="PostponeAutoUpdateBtn_Click"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>

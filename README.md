@@ -14,7 +14,7 @@
 - **4 Microphone Calibration Profiles:** Tailored acoustic EQ, high-pass filtering, and soft de-essing for **Headset**, **Condenser**, **Dynamic**, and **Laptop / Webcam** microphones.
 - **Broadcast Auto-Gain & 10-Second A/B Mic Test:** Smoothly balances quiet and loud speech without boosting silence, with a built-in 10-second Original vs. Processed recorder.
 - **Built-in One-Click Voice Changer:** 12 pre-tuned real-time voice effects (*Deep Baritone, Radio Broadcaster, Dark Overlord, Chipmunk, High Voice, Cyborg Robot, Tactical Radio, Vintage Phone, Megaphone, Cave Giant, Alien UFO, Haunting Ghost*).
-- **Smart In-Place Updater & Auto Virtual Routing:** `SoloVoice_AI_Setup.exe` automatically detects existing installations and updates in-place without resetting your voice profile or settings. Automatically installs **VB-Audio Virtual Cable** on first launch and switches/restores Windows microphone input cleanly.
+- **Automatic GitHub Updates & Smart In-Place Setup:** Automatically checks GitHub Releases on launch, downloads new versions in the background, and updates in-place with zero data loss (`SoloVoice_AI_Setup.exe` also supports manual GUI Update Mode). Automatically installs **VB-Audio Virtual Cable** on first launch and switches/restores Windows microphone input cleanly.
 - **Bilingual Dark UI (`EN` / `RU`):** Full English and Russian support across installer, app, and system tray.
 
 ### Requirements
@@ -39,7 +39,7 @@ powershell -ExecutionPolicy Bypass -File .\Installer\build_installer.ps1
 - **4 профиля калибровки под тип микрофона:** Акустическая настройка частот и де-эссера под **Гарнитуру**, **Конденсаторный**, **Динамический** микрофон и **Ноутбук / Веб-камеру**.
 - **Выравнивание громкости (`Auto Gain`) и 10-секундный тест:** Плавное выравнивание тихой и громкой речи и встроенная запись теста на 10 секунд («Оригинал» / «С обработкой»).
 - **Встроенный модулятор голоса в 1 клик:** 12 сбалансированных готовых эффектов без лишней возни с ручными ползунками.
-- **Умное обновление поверх установленной версии:** Новый `SoloVoice_AI_Setup.exe` сам определяет установленное приложение и обновляет его файлы без переустановки с нуля и без сброса голосового профиля.
+- **Автообновление с GitHub и умный установщик:** При запуске программа сама проверяет выход новых релизов на GitHub, автоматически скачивает свежую версию и тихо обновляется за пару секунд с сохранением профиля и настроек (а при ручном запуске `SoloVoice_AI_Setup.exe` работает режим графического обновления поверх текущей версии).
 - **Два языка (`RU` / `EN`) и полная тёмная тема.**
 
 ### Системные требования

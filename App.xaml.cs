@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using SoloVoice.Audio;
 using SoloVoice.Dsp;
+using SoloVoice.Services;
 
 namespace SoloVoice;
 
@@ -43,6 +44,12 @@ public partial class App : System.Windows.Application
             var captures = AudioDeviceManager.GetCaptureDevices();
             var renders = AudioDeviceManager.GetRenderDevices();
             Log($"[SoloVoice v2 Check] Capture devices: {captures.Count}, Render devices: {renders.Count}");
+
+            GitHubAutoUpdater.TryParseTagVersion("v1.0.1", out var vOld, out _);
+            GitHubAutoUpdater.TryParseTagVersion("v1.0.3", out var vNew, out _);
+            bool verOk = vOld < GitHubAutoUpdater.CurrentNormalizedVersion && vNew > GitHubAutoUpdater.CurrentNormalizedVersion;
+            Log($"[SoloVoice v2 Check] Version={GitHubAutoUpdater.CurrentDisplayVersion} | AutoUpdaterParserOK={verOk}");
+            if (!verOk) return 4;
 
             using var proc = new VoiceIsolationProcessor();
             Log($"[SoloVoice v2 Check] {proc.TseEngine.ModelDiagnostics}");

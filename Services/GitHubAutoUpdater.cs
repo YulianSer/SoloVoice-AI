@@ -1,0 +1,302 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net.Http;
+using System.Reflection;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace SoloVoice.Services;
+
+public sealed record GitHubUpdateInfo(
+    string VersionTag,
+    string DisplayVersion,
+    Version NormalizedVersion,
+    string AssetName,
+    string DownloadUrl,
+    long ExpectedSizeBytes);
+
+/// <summary>
+/// Checks GitHub Releases (YulianSer/SoloVoice-AI) on startup, automatically downloads new SoloVoice_AI_Setup.exe
+/// builds with progress reporting, and triggers seamless in-place silent updating while preserving voice profile & settings.
+/// </summary>
+public static class GitHubAutoUpdater
+{
+    public const string RepoOwner = "YulianSer";
+    public const string RepoName = "SoloVoice-AI";
+    public const string LatestReleaseApiUrl = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest";
+
+    private static readonly HttpClient SharedHttp = CreateHttpClient();
+
+    private static HttpClient CreateHttpClient()
+    {
+        var client = new HttpClient
+        {
+            Timeout = TimeSpan.FromMinutes(5)
+        };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"SoloVoiceAI/{CurrentDisplayVersion}");
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        return client;
+    }
+
+    public static Version CurrentNormalizedVersion
+    {
+        get
+        {
+            var v = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 2, 0);
+            return NormalizeVersion(v);
+        }
+    }
+
+    public static string CurrentDisplayVersion
+    {
+        get
+        {
+            var v = CurrentNormalizedVersion;
+            return v.Revision > 0
+                ? $"{v.Major}.{v.Minor}.{v.Build}.{v.Revision}"
+                : $"{v.Major}.{v.Minor}.{v.Build}";
+        }
+    }
+
+    public static Version NormalizeVersion(Version v) =>
+        new(
+            Math.Max(0, v.Major),
+            Math.Max(0, v.Minor),
+            Math.Max(0, v.Build),
+            Math.Max(0, v.Revision));
+
+    public static bool TryParseTagVersion(string? rawTag, out Version normalized, out string displayVer)
+    {
+        normalized = new Version(0, 0, 0, 0);
+        displayVer = "";
+        if (string.IsNullOrWhiteSpace(rawTag))
+            return false;
+
+        var m = Regex.Match(rawTag.Trim(), @"(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?");
+        if (!m.Success)
+            return false;
+
+        int major = int.Parse(m.Groups[1].Value);
+        int minor = int.Parse(m.Groups[2].Value);
+        int build = m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : 0;
+        int rev = m.Groups[4].Success ? int.Parse(m.Groups[4].Value) : 0;
+
+        normalized = new Version(major, minor, build, rev);
+        displayVer = rev > 0 ? $"{major}.{minor}.{build}.{rev}" : $"{major}.{minor}.{build}";
+        return true;
+    }
+
+    public static string GetTempUpdateDirectory() =>
+        Path.Combine(Path.GetTempPath(), "SoloVoice_AutoUpdate");
+
+    public static void CleanupOldTempDownloads()
+    {
+        try
+        {
+            string dir = GetTempUpdateDirectory();
+            if (Directory.Exists(dir))
+            {
+                foreach (string f in Directory.GetFiles(dir))
+                {
+                    try { File.Delete(f); } catch { }
+                }
+            }
+        }
+        catch { }
+    }
+
+    public static async Task<GitHubUpdateInfo?> CheckForUpdateAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            using var checkCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            checkCts.CancelAfter(TimeSpan.FromSeconds(10));
+
+            using var resp = await SharedHttp.GetAsync(LatestReleaseApiUrl, HttpCompletionOption.ResponseContentRead, checkCts.Token);
+            if (!resp.IsSuccessStatusCode)
+                return null;
+
+            string json = await resp.Content.ReadAsStringAsync(checkCts.Token);
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+
+            if (root.TryGetProperty("draft", out var draftProp) && draftProp.ValueKind == JsonValueKind.True)
+                return null;
+            if (root.TryGetProperty("prerelease", out var preProp) && preProp.ValueKind == JsonValueKind.True)
+                return null;
+
+            string? tagName = root.TryGetProperty("tag_name", out var tagProp) ? tagProp.GetString() : null;
+            if (!TryParseTagVersion(tagName, out var remoteVer, out string remoteDisplay))
+                return null;
+
+            if (remoteVer <= CurrentNormalizedVersion)
+                return null;
+
+            if (!root.TryGetProperty("assets", out var assetsProp) || assetsProp.ValueKind != JsonValueKind.Array)
+                return null;
+
+            string? bestUrl = null;
+            string? bestName = null;
+            long bestSize = 0;
+
+            foreach (var asset in assetsProp.EnumerateArray())
+            {
+                string? name = asset.TryGetProperty("name", out var nProp) ? nProp.GetString() : null;
+                string? url = asset.TryGetProperty("browser_download_url", out var uProp) ? uProp.GetString() : null;
+                long size = asset.TryGetProperty("size", out var sProp) && sProp.TryGetInt64(out long sz) ? sz : 0;
+
+                if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(url))
+                    continue;
+
+                if (!name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (bestUrl == null || name.Contains("Setup", StringComparison.OrdinalIgnoreCase))
+                {
+                    bestName = name;
+                    bestUrl = url;
+                    bestSize = size;
+                    if (name.Contains("Setup", StringComparison.OrdinalIgnoreCase))
+                        break;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(bestUrl) || string.IsNullOrWhiteSpace(bestName))
+                return null;
+
+            return new GitHubUpdateInfo(
+                tagName ?? $"v{remoteDisplay}",
+                remoteDisplay,
+                remoteVer,
+                bestName,
+                bestUrl,
+                bestSize);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static async Task<string?> DownloadInstallerAsync(
+        GitHubUpdateInfo info,
+        IProgress<(int Percent, double DownloadedMb, double TotalMb)>? progress = null,
+        CancellationToken ct = default)
+    {
+        string dir = GetTempUpdateDirectory();
+        Directory.CreateDirectory(dir);
+
+        string safeVer = Regex.Replace(info.DisplayVersion, @"[^0-9A-Za-z\._-]", "_");
+        string finalPath = Path.Combine(dir, $"SoloVoice_AI_Setup_v{safeVer}.exe");
+        string partPath = finalPath + ".part";
+
+        if (File.Exists(finalPath))
+        {
+            long existingLen = new FileInfo(finalPath).Length;
+            if (existingLen > 1_000_000 && (info.ExpectedSizeBytes <= 0 || existingLen == info.ExpectedSizeBytes))
+            {
+                double mb = existingLen / 1048576.0;
+                progress?.Report((100, mb, mb));
+                return finalPath;
+            }
+            try { File.Delete(finalPath); } catch { }
+        }
+
+        if (File.Exists(partPath))
+        {
+            try { File.Delete(partPath); } catch { }
+        }
+
+        using var resp = await SharedHttp.GetAsync(info.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+        resp.EnsureSuccessStatusCode();
+
+        long totalBytes = resp.Content.Headers.ContentLength ?? info.ExpectedSizeBytes;
+        double totalMb = totalBytes > 0 ? totalBytes / 1048576.0 : 28.0;
+
+        await using (var netStream = await resp.Content.ReadAsStreamAsync(ct))
+        await using (var fileStream = new FileStream(partPath, FileMode.Create, FileAccess.Write, FileShare.None, 65536, useAsync: true))
+        {
+            byte[] buffer = new byte[65536];
+            long totalRead = 0;
+            int lastReportedPct = -1;
+
+            while (true)
+            {
+                int read = await netStream.ReadAsync(buffer, ct);
+                if (read <= 0)
+                    break;
+
+                await fileStream.WriteAsync(buffer.AsMemory(0, read), ct);
+                totalRead += read;
+
+                int pct = totalBytes > 0
+                    ? (int)Math.Clamp(totalRead * 100L / totalBytes, 0, 99)
+                    : Math.Min(95, (int)(totalRead * 100L / 29_000_000L));
+
+                if (pct != lastReportedPct)
+                {
+                    lastReportedPct = pct;
+                    progress?.Report((pct, totalRead / 1048576.0, totalMb));
+                }
+            }
+        }
+
+        long downloadedBytes = new FileInfo(partPath).Length;
+        if (downloadedBytes < 1_000_000 || (info.ExpectedSizeBytes > 0 && downloadedBytes != info.ExpectedSizeBytes))
+        {
+            try { File.Delete(partPath); } catch { }
+            return null;
+        }
+
+        File.Move(partPath, finalPath, overwrite: true);
+        progress?.Report((100, downloadedBytes / 1048576.0, downloadedBytes / 1048576.0));
+        return finalPath;
+    }
+
+    public static bool LaunchSilentUpdater(string downloadedSetupExePath)
+    {
+        if (!File.Exists(downloadedSetupExePath))
+            return false;
+
+        string appDir = AppContext.BaseDirectory.TrimEnd('\\', '/');
+        bool needsAdmin = !IsDirectoryWritable(appDir);
+        int myPid = Environment.ProcessId;
+
+        string args = $"--silent-update \"{appDir}\" --wait-pid {myPid} --relaunch";
+        var psi = new ProcessStartInfo
+        {
+            FileName = downloadedSetupExePath,
+            Arguments = args,
+            UseShellExecute = true
+        };
+        if (needsAdmin)
+        {
+            psi.Verb = "runas";
+        }
+
+        try
+        {
+            var proc = Process.Start(psi);
+            return proc != null;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool IsDirectoryWritable(string dirPath)
+    {
+        try
+        {
+            string probe = Path.Combine(dirPath, $".upd_probe_{Guid.NewGuid():N}.tmp");
+            File.WriteAllText(probe, "ok");
+            File.Delete(probe);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+}

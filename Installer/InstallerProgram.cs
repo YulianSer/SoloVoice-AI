@@ -123,6 +123,11 @@ namespace SoloVoiceSetup
                 return 0;
             }
 
+            if (args != null && args.Any(a => string.Equals(a, "--silent-update", StringComparison.OrdinalIgnoreCase)))
+            {
+                return RunSilentUpdate(args);
+            }
+
             try { SetProcessDPIAware(); } catch { }
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | (SecurityProtocolType)3072;
 
@@ -152,6 +157,164 @@ namespace SoloVoiceSetup
             }
 
             return 0;
+        }
+
+        private static int RunSilentUpdate(string[] args)
+        {
+            try
+            {
+                string targetDir = null;
+                int waitPid = 0;
+                bool relaunch = false;
+
+                for (int i = 0; i < args.Length; i++)
+                {
+                    if (string.Equals(args[i], "--silent-update", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length && !args[i + 1].StartsWith("--"))
+                    {
+                        targetDir = args[++i];
+                    }
+                    else if (string.Equals(args[i], "--wait-pid", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                    {
+                        int.TryParse(args[++i], out waitPid);
+                    }
+                    else if (string.Equals(args[i], "--relaunch", StringComparison.OrdinalIgnoreCase))
+                    {
+                        relaunch = true;
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(targetDir))
+                {
+                    string exDir, exVer, sLang;
+                    if (DetectExistingInstallation(out exDir, out exVer, out sLang))
+                        targetDir = exDir;
+                }
+
+                if (string.IsNullOrWhiteSpace(targetDir))
+                    return 3;
+
+                if (waitPid > 0)
+                {
+                    try
+                    {
+                        using (var p = Process.GetProcessById(waitPid))
+                        {
+                            p.WaitForExit(8000);
+                        }
+                    }
+                    catch { }
+                }
+
+                foreach (var p in Process.GetProcessesByName("SoloVoice"))
+                {
+                    try
+                    {
+                        if (p.CloseMainWindow())
+                            p.WaitForExit(1200);
+                        if (!p.HasExited)
+                        {
+                            p.Kill();
+                            p.WaitForExit(2000);
+                        }
+                    }
+                    catch { }
+                }
+
+                System.Threading.Thread.Sleep(250);
+
+                ExtractPayloadToDirectory(targetDir, null);
+
+                string exePath = Path.Combine(targetDir, "SoloVoice.exe");
+                string iconPath = Path.Combine(targetDir, "SoloVoice.ico");
+                SetupForm.RegisterUninstaller(targetDir, iconPath);
+
+                string desktopLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "SoloVoice AI.lnk");
+                string startMenuLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "SoloVoice AI.lnk");
+                if (File.Exists(desktopLnk))
+                    SetupForm.CreateShortcut(desktopLnk, exePath, targetDir, iconPath, "SoloVoice AI");
+                if (File.Exists(startMenuLnk))
+                    SetupForm.CreateShortcut(startMenuLnk, exePath, targetDir, iconPath, "SoloVoice AI");
+
+                if (relaunch && File.Exists(exePath))
+                {
+                    try
+                    {
+                        Process.Start(new ProcessStartInfo
+                        {
+                            FileName = exePath,
+                            WorkingDirectory = targetDir,
+                            UseShellExecute = true
+                        });
+                    }
+                    catch { }
+                }
+
+                return 0;
+            }
+            catch
+            {
+                return 4;
+            }
+        }
+
+        public static void ExtractPayloadToDirectory(string targetDir, Action<string, int> progressCallback)
+        {
+            Directory.CreateDirectory(targetDir);
+            string normalizedTarget = Path.GetFullPath(targetDir);
+
+            using (Stream resStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("SoloVoiceSetup.payload.zip"))
+            {
+                if (resStream == null)
+                    throw new Exception("Embedded application archive missing.");
+
+                using (var archive = new ZipArchive(resStream, ZipArchiveMode.Read))
+                {
+                    int total = Math.Max(1, archive.Entries.Count);
+                    int idx = 0;
+
+                    foreach (var entry in archive.Entries)
+                    {
+                        idx++;
+                        string fullPath = Path.GetFullPath(Path.Combine(targetDir, entry.FullName));
+                        if (!fullPath.StartsWith(normalizedTarget, StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        if (string.IsNullOrEmpty(entry.Name))
+                        {
+                            Directory.CreateDirectory(fullPath);
+                            continue;
+                        }
+
+                        string parent = Path.GetDirectoryName(fullPath);
+                        if (!string.IsNullOrEmpty(parent))
+                            Directory.CreateDirectory(parent);
+
+                        Exception lastErr = null;
+                        for (int attempt = 0; attempt < 20; attempt++)
+                        {
+                            try
+                            {
+                                entry.ExtractToFile(fullPath, overwrite: true);
+                                lastErr = null;
+                                break;
+                            }
+                            catch (Exception ex)
+                            {
+                                lastErr = ex;
+                                System.Threading.Thread.Sleep(250);
+                            }
+                        }
+                        if (lastErr != null)
+                            throw lastErr;
+
+                        if (progressCallback != null)
+                        {
+                            int p = 60 + (idx * 30 / total);
+                            progressCallback(entry.Name, p);
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -1031,44 +1194,13 @@ namespace SoloVoiceSetup
 
         private void ExtractEmbeddedPayload(string targetDir)
         {
-            Directory.CreateDirectory(targetDir);
-
-            using (Stream resStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("SoloVoiceSetup.payload.zip"))
+            Program.ExtractPayloadToDirectory(targetDir, (name, p) =>
             {
-                if (resStream == null)
-                    throw new Exception("Embedded application archive missing.");
-
-                using (var archive = new ZipArchive(resStream, ZipArchiveMode.Read))
-                {
-                    int total = Math.Max(1, archive.Entries.Count);
-                    int idx = 0;
-
-                    foreach (var entry in archive.Entries)
-                    {
-                        idx++;
-                        string fullPath = Path.GetFullPath(Path.Combine(targetDir, entry.FullName));
-                        if (!fullPath.StartsWith(Path.GetFullPath(targetDir), StringComparison.OrdinalIgnoreCase))
-                            continue;
-
-                        if (string.IsNullOrEmpty(entry.Name))
-                        {
-                            Directory.CreateDirectory(fullPath);
-                            continue;
-                        }
-
-                        string parent = Path.GetDirectoryName(fullPath);
-                        if (!string.IsNullOrEmpty(parent))
-                            Directory.CreateDirectory(parent);
-
-                        entry.ExtractToFile(fullPath, overwrite: true);
-                        int p = 60 + (idx * 30 / total);
-                        SetStatus((_isEn ? "Updating: " : "Обновление: ") + entry.Name, p);
-                    }
-                }
-            }
+                SetStatus((_isEn ? "Updating: " : "Обновление: ") + name, p);
+            });
         }
 
-        private static void CreateShortcut(string lnkPath, string targetExe, string workingDir, string iconPath, string description)
+        internal static void CreateShortcut(string lnkPath, string targetExe, string workingDir, string iconPath, string description)
         {
             Type shellType = Type.GetTypeFromProgID("WScript.Shell");
             if (shellType == null) return;
@@ -1091,7 +1223,7 @@ namespace SoloVoiceSetup
             }
         }
 
-        private static void RegisterUninstaller(string installDir, string iconPath)
+        internal static void RegisterUninstaller(string installDir, string iconPath)
         {
             try
             {
