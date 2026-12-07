@@ -1,3 +1,17 @@
+## What's New in v1.0.9 (EN)
+
+### Fixed
+* **Non-Blocking Pass-Through Global Hotkeys:** Replaced Win32 `RegisterHotKey` with a pass-through **Raw Input (`WM_INPUT`)** keyboard listener so binding single letter keys, `PageUp`, `PageDown`, function keys, or combinations no longer blocks or swallows those keys while typing, scrolling in browsers, or playing games.
+
+---
+
+## Что нового в v1.0.9 (RU)
+
+### Исправлено
+* **Сквозная работа глобальных горячих клавиш без блокировки ввода:** Система глобальных горячих клавиш переведена с `RegisterHotKey` на сквозной слушатель **Raw Input (`WM_INPUT`)** — теперь при назначении любой буквы, `PageUp`, `PageDown` или других клавиш они больше не перехватываются и продолжают штатно печатать текст, прокручивать страницы и работать в играх и программах.
+
+---
+
 ## What's New in v1.0.8 (EN)
 
 ### Added

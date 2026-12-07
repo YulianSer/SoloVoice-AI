@@ -53,8 +53,8 @@ public partial class App : System.Windows.Application
             var renders = AudioDeviceManager.GetRenderDevices();
             Log($"[SoloVoice v2 Check] Capture devices: {captures.Count}, Render devices: {renders.Count}");
 
-            GitHubAutoUpdater.TryParseTagVersion("v1.0.7", out var vOld, out _);
-            GitHubAutoUpdater.TryParseTagVersion("v1.0.9", out var vNew, out _);
+            GitHubAutoUpdater.TryParseTagVersion("v1.0.8", out var vOld, out _);
+            GitHubAutoUpdater.TryParseTagVersion("v1.0.99", out var vNew, out _);
             bool verOk = vOld < GitHubAutoUpdater.CurrentNormalizedVersion && vNew > GitHubAutoUpdater.CurrentNormalizedVersion;
 
             // Verify all 26 EU + UA + RU localization languages resolve cleanly and have 100% key coverage
@@ -86,6 +86,41 @@ public partial class App : System.Windows.Application
             {
                 Log("[SoloVoice v2 Check] Hotkey parser check failed!");
                 return 8;
+            }
+            using (var hkMgr = new GlobalHotkeyManager())
+            {
+                if (!hkMgr.IsRawInputRegistered)
+                {
+                    Log("[SoloVoice v2 Check] Raw Input pass-through hotkey sink failed to register!");
+                    return 11;
+                }
+                var fired = new List<HotkeyAction>();
+                hkMgr.HotkeyPressed += a => fired.Add(a);
+                hkMgr.ApplyBindings("K", "Prior", "Next", "Ctrl+M");
+                if (hkMgr.ActiveBindingCount != 4)
+                    return 12;
+
+                // Test single letter 'K' (0x4B), typematic repeat suppression, Ctrl+K rejection, PageUp (0x21), PageDown (0x22), and Ctrl+M (0x4D)
+                hkMgr.SimulateKeyTransitionForSelfCheck(0x4B, isBreak: false, activeModifiers: 0, simulatedTickMs: 1000);
+                hkMgr.SimulateKeyTransitionForSelfCheck(0x4B, isBreak: false, activeModifiers: 0, simulatedTickMs: 1050); // held repeat -> ignored
+                hkMgr.SimulateKeyTransitionForSelfCheck(0x4B, isBreak: true, activeModifiers: 0, simulatedTickMs: 1100);
+                hkMgr.SimulateKeyTransitionForSelfCheck(0x4B, isBreak: false, activeModifiers: GlobalHotkeyManager.MOD_CONTROL, simulatedTickMs: 1150); // Ctrl+K -> ignored
+                hkMgr.SimulateKeyTransitionForSelfCheck(0x4B, isBreak: true, activeModifiers: 0, simulatedTickMs: 1200);
+                hkMgr.SimulateKeyTransitionForSelfCheck(0x21, isBreak: false, activeModifiers: 0, simulatedTickMs: 1250); // PageUp
+                hkMgr.SimulateKeyTransitionForSelfCheck(0x21, isBreak: true, activeModifiers: 0, simulatedTickMs: 1300);
+                hkMgr.SimulateKeyTransitionForSelfCheck(0x22, isBreak: false, activeModifiers: 0, simulatedTickMs: 1350); // PageDown
+                hkMgr.SimulateKeyTransitionForSelfCheck(0x22, isBreak: true, activeModifiers: 0, simulatedTickMs: 1400);
+                hkMgr.SimulateKeyTransitionForSelfCheck(0x4D, isBreak: false, activeModifiers: GlobalHotkeyManager.MOD_CONTROL, simulatedTickMs: 1450); // Ctrl+M
+
+                if (fired.Count != 4
+                    || fired[0] != HotkeyAction.ToggleIsolation
+                    || fired[1] != HotkeyAction.PresetMax
+                    || fired[2] != HotkeyAction.PresetBalanced
+                    || fired[3] != HotkeyAction.PresetSoft)
+                {
+                    Log($"[SoloVoice v2 Check] Pass-through hotkey simulation mismatch (count={fired.Count})!");
+                    return 13;
+                }
             }
             string noticesFile = System.IO.Path.Combine(AppContext.BaseDirectory, "THIRD_PARTY_NOTICES.txt");
             if (!System.IO.File.Exists(noticesFile))
