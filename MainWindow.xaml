@@ -779,14 +779,29 @@
 
             <!-- MODAL 4: GITHUB UPDATE PROMPT & AUTOMATIC DOWNLOADER -->
             <Grid x:Name="AutoUpdateModal" Grid.Row="0" Grid.RowSpan="2" Background="#D906090F" Visibility="Collapsed">
-                <Border shell:WindowChrome.IsHitTestVisibleInChrome="True" Width="520" VerticalAlignment="Center" HorizontalAlignment="Center"
+                <Border shell:WindowChrome.IsHitTestVisibleInChrome="True" Width="560" VerticalAlignment="Center" HorizontalAlignment="Center"
                         Background="#121722" BorderBrush="#10B981" BorderThickness="1.5" CornerRadius="16" Padding="24,22">
                     <StackPanel>
                         <TextBlock x:Name="AutoUpdateTitle" Text="⬇ Доступно обновление SoloVoice AI"
                                    FontSize="16.5" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,8"/>
                         <TextBlock x:Name="AutoUpdateDesc"
                                    Text="На GitHub вышла новая версия программы."
-                                   FontSize="12.2" Foreground="#FFFFFF" Opacity="0.93" TextWrapping="Wrap" LineHeight="19" Margin="0,0,0,16"/>
+                                   FontSize="12.2" Foreground="#FFFFFF" Opacity="0.93" TextWrapping="Wrap" LineHeight="19" Margin="0,0,0,12"/>
+
+                        <!-- GitHub Release Notes / Changelog Box -->
+                        <Border x:Name="AutoUpdateChangelogBox" Visibility="Collapsed"
+                                Background="#0B0F18" BorderBrush="#24324B" BorderThickness="1" CornerRadius="11" Padding="14,11" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock x:Name="AutoUpdateChangelogHeader" Text="📋 Что нового в версии:"
+                                           FontSize="12.2" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,6"/>
+                                <ScrollViewer MaxHeight="210" VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
+                                    <TextBlock x:Name="AutoUpdateChangelogText"
+                                               Text=""
+                                               FontSize="11.6" Foreground="#FFFFFF" Opacity="0.93"
+                                               TextWrapping="Wrap" LineHeight="18"/>
+                                </ScrollViewer>
+                            </StackPanel>
+                        </Border>
 
                         <StackPanel x:Name="AutoUpdateProgressPanel" Margin="0,0,0,18">
                             <Grid Margin="0,0,0,6">

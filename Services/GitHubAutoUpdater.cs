@@ -13,7 +13,8 @@ public sealed record GitHubUpdateInfo(
     Version NormalizedVersion,
     string AssetName,
     string DownloadUrl,
-    long ExpectedSizeBytes);
+    long ExpectedSizeBytes,
+    string RawReleaseNotes = "");
 
 /// <summary>
 /// Checks GitHub Releases (YulianSer/SoloVoice-AI) on startup, automatically downloads new SoloVoice_AI_Setup.exe
@@ -164,13 +165,18 @@ public static class GitHubAutoUpdater
             if (string.IsNullOrWhiteSpace(bestUrl) || string.IsNullOrWhiteSpace(bestName))
                 return null;
 
+            string releaseBody = root.TryGetProperty("body", out var bodyProp) && bodyProp.ValueKind == JsonValueKind.String
+                ? (bodyProp.GetString() ?? "").Trim()
+                : "";
+
             return new GitHubUpdateInfo(
                 tagName ?? $"v{remoteDisplay}",
                 remoteDisplay,
                 remoteVer,
                 bestName,
                 bestUrl,
-                bestSize);
+                bestSize,
+                releaseBody);
         }
         catch
         {
@@ -283,6 +289,99 @@ public static class GitHubAutoUpdater
         {
             return false;
         }
+    }
+
+    public static string FormatReleaseNotesForUi(string? rawMarkdown, string? langCode)
+    {
+        if (string.IsNullOrWhiteSpace(rawMarkdown))
+            return "";
+
+        string text = rawMarkdown.Replace("\r\n", "\n").Replace('\r', '\n').Trim();
+
+        // If release notes contain bilingual sections separated by '---' (e.g. "## What's New ... (EN)" and "## Что нового ... (RU)"),
+        // automatically pick the matching language section so it stays concise and readable!
+        string[] blocks = Regex.Split(text, @"\n\s*---+\s*\n");
+        if (blocks.Length >= 2)
+        {
+            bool preferRu = langCode is "ru" or "uk" or "bg";
+            string? ruBlock = blocks.FirstOrDefault(b =>
+                Regex.IsMatch(b, @"\(RU\)|Что нового", RegexOptions.IgnoreCase));
+            string? enBlock = blocks.FirstOrDefault(b =>
+                Regex.IsMatch(b, @"\(EN\)|What's New", RegexOptions.IgnoreCase));
+
+            if (preferRu && !string.IsNullOrWhiteSpace(ruBlock))
+                text = ruBlock.Trim();
+            else if (!preferRu && !string.IsNullOrWhiteSpace(enBlock))
+                text = enBlock.Trim();
+        }
+
+        var outLines = new List<string>();
+        foreach (string rawLine in text.Split('\n'))
+        {
+            string line = rawLine.TrimEnd();
+            string trimmed = line.Trim();
+
+            if (string.IsNullOrWhiteSpace(trimmed))
+            {
+                if (outLines.Count > 0 && outLines[^1] != "")
+                    outLines.Add("");
+                continue;
+            }
+
+            if (Regex.IsMatch(trimmed, @"^---+$"))
+                continue;
+
+            // Skip top-level release version heading (already shown in AutoUpdateChangelogHeader)
+            if (trimmed.StartsWith("## "))
+                continue;
+
+            if (trimmed.StartsWith("### "))
+            {
+                string sec = CleanInlineMarkdown(trimmed[4..].Trim());
+                if (outLines.Count > 0 && outLines[^1] != "")
+                    outLines.Add("");
+                outLines.Add($"▸ {sec}");
+                continue;
+            }
+
+            if (trimmed.StartsWith("# "))
+            {
+                string sec = CleanInlineMarkdown(trimmed[2..].Trim());
+                outLines.Add($"▸ {sec}");
+                continue;
+            }
+
+            var subBullet = Regex.Match(line, @"^\s{2,}[\*\-]\s+(.*)$");
+            if (subBullet.Success)
+            {
+                outLines.Add($"    – {CleanInlineMarkdown(subBullet.Groups[1].Value)}");
+                continue;
+            }
+
+            var mainBullet = Regex.Match(trimmed, @"^[\*\-]\s+(.*)$");
+            if (mainBullet.Success)
+            {
+                outLines.Add($"• {CleanInlineMarkdown(mainBullet.Groups[1].Value)}");
+                continue;
+            }
+
+            outLines.Add(CleanInlineMarkdown(trimmed));
+        }
+
+        while (outLines.Count > 0 && outLines[^1] == "")
+            outLines.RemoveAt(outLines.Count - 1);
+
+        return string.Join("\n", outLines);
+    }
+
+    private static string CleanInlineMarkdown(string s)
+    {
+        // Links [label](url) -> label
+        s = Regex.Replace(s, @"\[([^\]]+)\]\([^\)]+\)", "$1");
+        // Bold/italic markers & inline code backticks
+        s = s.Replace("**", "").Replace("__", "").Replace("`", "");
+        s = Regex.Replace(s, @"(?<!\w)\*([^\*\n]+)\*(?!\w)", "$1");
+        return s.Trim();
     }
 
     private static bool IsDirectoryWritable(string dirPath)

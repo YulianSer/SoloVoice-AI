@@ -326,6 +326,7 @@ public partial class MainWindow : Window
                 : Loc.Fmt("hdr_btn_upd", _pendingUpdateInfo.DisplayVersion);
             PostponeAutoUpdateBtn.Content = Loc.Get("btn_upd_later");
             UpdateNowBtn.Content = Loc.Get("btn_upd_now");
+            PopulateUpdateChangelogUi(_pendingUpdateInfo);
         }
 
         RefreshEnrollmentSummary();
@@ -1260,6 +1261,22 @@ public partial class MainWindow : Window
         await HandleDiscoveredUpdateAsync(update);
     }
 
+    private void PopulateUpdateChangelogUi(GitHubUpdateInfo update)
+    {
+        string notes = GitHubAutoUpdater.FormatReleaseNotesForUi(update.RawReleaseNotes, Loc.CurrentCode);
+        if (!string.IsNullOrWhiteSpace(notes))
+        {
+            AutoUpdateChangelogHeader.Text = Loc.Fmt("upd_notes_hdr", update.DisplayVersion);
+            AutoUpdateChangelogText.Text = notes;
+            AutoUpdateChangelogBox.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            AutoUpdateChangelogText.Text = "";
+            AutoUpdateChangelogBox.Visibility = Visibility.Collapsed;
+        }
+    }
+
     private async Task HandleDiscoveredUpdateAsync(GitHubUpdateInfo update)
     {
         _pendingUpdateInfo = update;
@@ -1268,6 +1285,7 @@ public partial class MainWindow : Window
         PostponeAutoUpdateBtn.IsEnabled = true;
         PostponeAutoUpdateBtn.Content = Loc.Get("btn_upd_later");
         UpdateNowBtn.Content = Loc.Get("btn_upd_now");
+        PopulateUpdateChangelogUi(update);
 
         if (_settings.AutoUpdateEnabled)
         {
@@ -1318,6 +1336,7 @@ public partial class MainWindow : Window
 
         AutoUpdateTitle.Text = Loc.Fmt("upd_dl_title", update.DisplayVersion);
         AutoUpdateDesc.Text = Loc.Get("upd_dl_desc");
+        PopulateUpdateChangelogUi(update);
 
         UpdateNowBtn.Visibility = Visibility.Collapsed;
         AutoUpdateProgressPanel.Visibility = Visibility.Visible;

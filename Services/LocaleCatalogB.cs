@@ -1181,5 +1181,6 @@ public static partial class Loc
         AddB(m, "btn_upd_later", "Ενημέρωση αργότερα", "Обнови по-късно", "Ažuriraj kasnije", "Posodobi pozneje", "Atnaujinti vėliau", "Atjaunināt vēlāk", "Uuenda hiljem", "Päivitä myöhemmin", "Uppdatera senare", "Opdater senere", "Aġġorna Aktar Tard", "Nuashonraigh Níos Déanaí", "Обновить позже");
         AddB(m, "hdr_btn_inst", "⬇ Εγκατάσταση v{0}", "⬇ Инсталирай v{0}", "⬇ Instaliraj v{0}", "⬇ Namesti v{0}", "⬇ Įdiegti v{0}", "⬇ Instalēt v{0}", "⬇ Installi v{0}", "⬇ Asenna v{0}", "⬇ Installera v{0}", "⬇ Installer v{0}", "⬇ Installa v{0}", "⬇ Suiteáil v{0}", "⬇ Установить v{0}");
         AddB(m, "hdr_btn_upd", "⬇ Ενημέρωση σε v{0}", "⬇ Обнови до v{0}", "⬇ Ažuriraj na v{0}", "⬇ Posodobi na v{0}", "⬇ Atnaujinti į v{0}", "⬇ Atjaunināt uz v{0}", "⬇ Uuenda v{0}", "⬇ Päivitä v{0}", "⬇ Uppdatera till v{0}", "⬇ Opdater til v{0}", "⬇ Aġġorna għal v{0}", "⬇ Nuashonraigh go v{0}", "⬇ Обновить до v{0}");
+        AddB(m, "upd_notes_hdr", "📋 Τι νέο υπάρχει στην v{0}:", "📋 Какво е новото във v{0}:", "📋 Što je novo u v{0}:", "📋 Kaj je novega v v{0}:", "📋 Kas naujo versijoje v{0}:", "📋 Kas jauns versijā v{0}:", "📋 Mis on uut versioonis v{0}:", "📋 Mitä uutta versiossa v{0}:", "📋 Nyheter i v{0}:", "📋 Nyheder i v{0}:", "📋 X'hemm ġdid f'v{0}:", "📋 Cad atá nua i v{0}:", "📋 Что нового в версии v{0}:");
     }
 }

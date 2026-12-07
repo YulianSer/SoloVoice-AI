@@ -66,7 +66,15 @@ public partial class App : System.Windows.Application
                 if (Loc.CurrentCode != lang.Code) return 5;
             }
             Loc.SetLanguage("ru");
-            Log($"[SoloVoice v2 Check] Version={GitHubAutoUpdater.CurrentDisplayVersion} | AutoUpdaterParserOK={verOk} | Loc={locDetails}");
+            string sampleNotes = "## What's New in v1.0.7 (EN)\n### Added\n* **Feature A:** Test EN\n---\n## Что нового в v1.0.7 (RU)\n### Добавлено\n* **Функция А:** Тест RU";
+            string ruNotes = GitHubAutoUpdater.FormatReleaseNotesForUi(sampleNotes, "ru");
+            string enNotes = GitHubAutoUpdater.FormatReleaseNotesForUi(sampleNotes, "cs");
+            if (!ruNotes.Contains("Тест RU") || ruNotes.Contains("Test EN") || !enNotes.Contains("Test EN") || enNotes.Contains("Тест RU"))
+            {
+                Log("[SoloVoice v2 Check] ReleaseNotes formatter check failed!");
+                return 7;
+            }
+            Log($"[SoloVoice v2 Check] Version={GitHubAutoUpdater.CurrentDisplayVersion} | AutoUpdaterParserOK={verOk} | ReleaseNotesOK=True | Loc={locDetails}");
             if (!verOk) return 4;
 
             using var proc = new VoiceIsolationProcessor();
