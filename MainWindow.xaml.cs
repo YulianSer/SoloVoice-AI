@@ -64,6 +64,14 @@ public partial class MainWindow : Window
 
         _suppressUiEvents = true;
         SettingsLangCombo.ItemsSource = Loc.SupportedLanguages;
+        SettingsVmStripCombo.ItemsSource = new[]
+        {
+            "Strip #1 (Input 1)",
+            "Strip #2 (Input 2)",
+            "Strip #3 (Banana / Potato)",
+            "Strip #4 (Potato)",
+            "Strip #5 (Potato)"
+        };
         _suppressUiEvents = false;
 
         LoadSavedConfiguration();
@@ -108,6 +116,14 @@ public partial class MainWindow : Window
         RefreshEnrollmentSummary();
     }
 
+    public bool ShouldHideToTrayOnAutostart => _settings.MinimizeToTrayOnClose;
+
+    public void StartHiddenInSystemTray()
+    {
+        _uiTimer.Stop();
+        Hide();
+    }
+
     private void SaveConfiguration()
     {
         AppStorage.Save(_settings, _enrollment);
@@ -120,12 +136,16 @@ public partial class MainWindow : Window
         _recordingHotkeyTarget = null;
         _suppressUiEvents = true;
         SettingsLangCombo.SelectedItem = Loc.SupportedLanguages.FirstOrDefault(l => l.Code == Loc.CurrentCode) ?? Loc.SupportedLanguages[0];
+        SettingsAutostartCheck.IsChecked = _settings.StartWithWindows;
         SettingsAutoSwitchMicCheck.IsChecked = _settings.AutoSwitchWindowsMic;
         SettingsAutoUpdateCheck.IsChecked = _settings.AutoUpdateEnabled;
         SettingsOsdOverlayCheck.IsChecked = _settings.ShowHotkeyOsdOverlay;
+        SettingsVmEnableCheck.IsChecked = _settings.UseVoicemeeterSdk;
+        SettingsVmStripCombo.SelectedIndex = Math.Clamp(_settings.VoicemeeterStripNumber - 1, 0, 4);
         _suppressUiEvents = false;
 
         RefreshHotkeyButtonsUi();
+        RefreshVoicemeeterSettingsUi();
 
         SettingsUpdateStatusText.Text = _pendingUpdateInfo != null
             ? Loc.Fmt("set_upd_avail", _pendingUpdateInfo.DisplayVersion)
@@ -335,6 +355,81 @@ public partial class MainWindow : Window
         SaveConfiguration();
     }
 
+    private void SettingsAutostartCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (_suppressUiEvents) return;
+        bool val = SettingsAutostartCheck.IsChecked == true;
+        _settings.StartWithWindows = val;
+        WindowsStartupManager.SetEnabled(val);
+        SaveConfiguration();
+    }
+
+    private void RefreshVoicemeeterSettingsUi()
+    {
+        bool vmInstalled = VoicemeeterSdkBridge.IsVoicemeeterInstalled();
+        SettingsVmStripCombo.IsEnabled = vmInstalled;
+
+        if (_audioEngine.IsVoicemeeterModeActive)
+        {
+            string ed = string.IsNullOrWhiteSpace(_audioEngine.VoicemeeterBridge.ConnectedEditionName)
+                ? "Voicemeeter"
+                : _audioEngine.VoicemeeterBridge.ConnectedEditionName;
+            LblVmStatus.Text = Loc.Fmt("vm_stat_active", ed, _settings.VoicemeeterStripNumber);
+        }
+        else if (!string.IsNullOrWhiteSpace(_audioEngine.VoicemeeterBridge.LastError) && _settings.UseVoicemeeterSdk)
+        {
+            LblVmStatus.Text = $"⚠️ {_audioEngine.VoicemeeterBridge.LastError}";
+        }
+        else
+        {
+            LblVmStatus.Text = vmInstalled ? Loc.Get("vm_stat_ready") : Loc.Get("vm_stat_none");
+        }
+    }
+
+    private void SettingsVmEnableCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (_suppressUiEvents) return;
+
+        bool wantVm = SettingsVmEnableCheck.IsChecked == true;
+        if (wantVm && !VoicemeeterSdkBridge.IsVoicemeeterInstalled())
+        {
+            _suppressUiEvents = true;
+            SettingsVmEnableCheck.IsChecked = false;
+            _suppressUiEvents = false;
+            _settings.UseVoicemeeterSdk = false;
+            RefreshVoicemeeterSettingsUi();
+            ShowDarkDialog("Voicemeeter SDK", Loc.Get("vm_err_not_installed"), "OK");
+            return;
+        }
+
+        _settings.UseVoicemeeterSdk = wantVm;
+        if (wantVm)
+        {
+            // Restore real Windows mic if we were previously routing through VB-Cable
+            _windowsMicRestoredOnExit = false;
+            RestoreRealMicInWindowsSafe();
+            _windowsMicRestoredOnExit = false;
+        }
+
+        PopulateDevicesAndStartEngine();
+        RefreshVoicemeeterSettingsUi();
+        SaveConfiguration();
+    }
+
+    private void SettingsVmStripCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUiEvents || SettingsVmStripCombo.SelectedIndex < 0)
+            return;
+
+        _settings.VoicemeeterStripNumber = SettingsVmStripCombo.SelectedIndex + 1;
+        if (_settings.UseVoicemeeterSdk)
+        {
+            PopulateDevicesAndStartEngine();
+            RefreshVoicemeeterSettingsUi();
+        }
+        SaveConfiguration();
+    }
+
     private void SettingsAutoSwitchMicCheck_Changed(object sender, RoutedEventArgs e)
     {
         if (_suppressUiEvents) return;
@@ -404,7 +499,14 @@ public partial class MainWindow : Window
         SettingsOsdOverlayCheck.Content = Loc.Get("hk_osd_chk");
         RefreshHotkeyButtonsUi();
 
+        LblVmHeader.Text = Loc.Get("vm_hdr");
+        LblVmDesc.Text = Loc.Get("vm_desc");
+        SettingsVmEnableCheck.Content = Loc.Get("vm_enable_chk");
+        LblVmStrip.Text = Loc.Get("vm_strip_lbl");
+        RefreshVoicemeeterSettingsUi();
+
         LblSettingsSysHeader.Text = Loc.Get("set_sys_hdr");
+        SettingsAutostartCheck.Content = Loc.Get("set_autostart_chk");
         SettingsAutoSwitchMicCheck.Content = Loc.Get("set_automic_chk");
 
         LblSettingsUpdateHeader.Text = Loc.Get("set_upd_hdr");
@@ -651,10 +753,10 @@ public partial class MainWindow : Window
                 ? outputOptions.FirstOrDefault(o => o.Id == bestCable.Id) ?? noneOption
                 : noneOption;
 
-            UpdateCableBannerState(bestCable);
             RestartAudioStream();
+            UpdateCableBannerState(OutputCableCombo.SelectedItem as AudioDeviceInfo);
 
-            if (_settings.AutoSwitchWindowsMic && bestCable != null)
+            if (!_audioEngine.IsVoicemeeterModeActive && _settings.AutoSwitchWindowsMic && bestCable != null)
             {
                 ActivateVirtualMicInWindows();
             }
@@ -667,6 +769,18 @@ public partial class MainWindow : Window
 
     private void UpdateCableBannerState(AudioDeviceInfo? selectedOut)
     {
+        if (_audioEngine.IsVoicemeeterModeActive)
+        {
+            string ed = string.IsNullOrWhiteSpace(_audioEngine.VoicemeeterBridge.ConnectedEditionName)
+                ? "Voicemeeter"
+                : _audioEngine.VoicemeeterBridge.ConnectedEditionName;
+            CableStatusCard.Background = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#0F2922"));
+            CableStatusCard.BorderBrush = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#10B981"));
+            CableStatusText.Text = Loc.Fmt("vm_cbl_banner", ed, _settings.VoicemeeterStripNumber);
+            OpenCableWizardBtn.Content = "SDK";
+            return;
+        }
+
         bool hasAnyVirtual = _renderDevices.Any(d => d.IsVirtualCable);
         if (selectedOut is { IsVirtualCable: true } && !string.IsNullOrEmpty(selectedOut.Id))
         {
@@ -707,6 +821,18 @@ public partial class MainWindow : Window
         string? outId = outDev?.Id;
         _settings.PreferredOutputDeviceId = outDev is { IsVirtualCable: true } ? outDev.Id : null;
 
+        if (_settings.UseVoicemeeterSdk && VoicemeeterSdkBridge.IsVoicemeeterInstalled())
+        {
+            if (_audioEngine.StartVoicemeeterSdk(_settings.VoicemeeterStripNumber, _defaultHeadphones?.Id))
+            {
+                InputMicCombo.IsEnabled = false;
+                OutputCableCombo.IsEnabled = false;
+                return;
+            }
+        }
+
+        InputMicCombo.IsEnabled = true;
+        OutputCableCombo.IsEnabled = true;
         _audioEngine.Start(mic?.Id, outId, _defaultHeadphones?.Id);
     }
 
@@ -721,9 +847,12 @@ public partial class MainWindow : Window
             SliderGain.Value = Math.Round(_settings.OutputGainDb, 1);
             StudioToneCheck.IsChecked = _settings.StudioTonePolish;
             CloseToTrayCheck.IsChecked = _settings.MinimizeToTrayOnClose;
+            SettingsAutostartCheck.IsChecked = _settings.StartWithWindows;
             SettingsAutoSwitchMicCheck.IsChecked = _settings.AutoSwitchWindowsMic;
             SettingsAutoUpdateCheck.IsChecked = _settings.AutoUpdateEnabled;
             SettingsOsdOverlayCheck.IsChecked = _settings.ShowHotkeyOsdOverlay;
+            SettingsVmEnableCheck.IsChecked = _settings.UseVoicemeeterSdk;
+            SettingsVmStripCombo.SelectedIndex = Math.Clamp(_settings.VoicemeeterStripNumber - 1, 0, 4);
             SettingsLangCombo.SelectedItem = Loc.SupportedLanguages.FirstOrDefault(l => l.Code == Loc.CurrentCode) ?? Loc.SupportedLanguages[0];
 
             PresetMaxRadio.IsChecked = _settings.ActivePreset == FilterPreset.MaxIsolation;
@@ -1445,13 +1574,16 @@ public partial class MainWindow : Window
 
         _ = CheckGitHubUpdateOnStartupAsync();
 
+        if (_audioEngine.IsVoicemeeterModeActive)
+            return;
+
         bool hasVirtualCable = _renderDevices.Any(d => d.IsVirtualCable);
-        if (!hasVirtualCable)
+        if (!hasVirtualCable && !VoicemeeterSdkBridge.IsVoicemeeterInstalled())
         {
             OpenCableModalAndRefreshStatus();
             await StartAutomaticVbCableInstallationAsync();
         }
-        else if (!_settings.HasCompletedSetupGuide)
+        else if (!_settings.HasCompletedSetupGuide && hasVirtualCable)
         {
             OpenCableModalAndRefreshStatus();
         }
@@ -1656,7 +1788,15 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OpenCableWizardBtn_Click(object sender, RoutedEventArgs e) => OpenCableModalAndRefreshStatus();
+    private void OpenCableWizardBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_audioEngine.IsVoicemeeterModeActive)
+        {
+            OpenSettingsBtn_Click(sender, e);
+            return;
+        }
+        OpenCableModalAndRefreshStatus();
+    }
 
     private void OpenCableModalAndRefreshStatus()
     {

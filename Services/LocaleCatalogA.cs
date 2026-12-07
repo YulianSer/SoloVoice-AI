@@ -1164,5 +1164,150 @@ public static partial class Loc
         AddA(m, "osd_iso_on", "Voice Isolation: ON", "Ізоляція голосу: УВІМК", "Izolace hlasu: ZAP", "Izolácia hlasu: ZAP", "Izolacja głosu: WŁ.", "Stimmisolierung: EIN", "Isolation vocale : ON", "Aislamiento de voz: ON", "Isolamento vocale: ON", "Isolamento de voz: ON", "Stemisolatie: AAN", "Izolare vocală: PORNIT", "Hangizoláció: BE");
         AddA(m, "osd_iso_off", "Voice Isolation: OFF", "Ізоляція голосу: ВИМК", "Izolace hlasu: VYP", "Izolácia hlasu: VYP", "Izolacja głosu: WYŁ.", "Stimmisolierung: AUS", "Isolation vocale : OFF", "Aislamiento de voz: OFF", "Isolamento vocale: OFF", "Isolamento de voz: OFF", "Stemisolatie: UIT", "Izolare vocală: OPRIT", "Hangizoláció: KI");
         AddA(m, "osd_mode_fmt", "Mode: {0}", "Режим: {0}", "Režim: {0}", "Režim: {0}", "Tryb: {0}", "Modus: {0}", "Mode : {0}", "Modo: {0}", "Modalità: {0}", "Modo: {0}", "Modus: {0}", "Mod: {0}", "Mód: {0}");
+
+        // Windows Autostart & Voicemeeter Audio SDK Integration
+        AddA(m, "set_autostart_chk",
+            "Launch SoloVoice AI automatically when Windows starts",
+            "Запускати SoloVoice AI автоматично під час входу у Windows",
+            "Spouštět SoloVoice AI automaticky při startu Windows",
+            "Spúšťať SoloVoice AI automaticky pri štarte Windows",
+            "Uruchamiaj SoloVoice AI automatycznie przy starcie systemu Windows",
+            "SoloVoice AI beim Windows-Start automatisch starten",
+            "Lancer SoloVoice AI automatiquement au démarrage de Windows",
+            "Iniciar SoloVoice AI automáticamente al arrancar Windows",
+            "Avvia automaticamente SoloVoice AI all'avvio di Windows",
+            "Iniciar o SoloVoice AI automaticamente com o Windows",
+            "SoloVoice AI automatisch starten bij het opstarten van Windows",
+            "Pornește automat SoloVoice AI la pornirea Windows",
+            "A SoloVoice AI automatikus indítása a Windows indulásakor");
+
+        AddA(m, "vm_hdr",
+            "🎛 Voicemeeter Integration (Voicemeeter Audio SDK)",
+            "🎛 Інтеграція з Voicemeeter (Voicemeeter Audio SDK)",
+            "🎛 Integrace s Voicemeeter (Voicemeeter Audio SDK)",
+            "🎛 Integrácia s Voicemeeter (Voicemeeter Audio SDK)",
+            "🎛 Integracja z Voicemeeter (Voicemeeter Audio SDK)",
+            "🎛 Voicemeeter-Integration (Voicemeeter Audio SDK)",
+            "🎛 Intégration Voicemeeter (Voicemeeter Audio SDK)",
+            "🎛 Integración con Voicemeeter (Voicemeeter Audio SDK)",
+            "🎛 Integrazione Voicemeeter (Voicemeeter Audio SDK)",
+            "🎛 Integração Voicemeeter (Voicemeeter Audio SDK)",
+            "🎛 Voicemeeter-integratie (Voicemeeter Audio SDK)",
+            "🎛 Integrare Voicemeeter (Voicemeeter Audio SDK)",
+            "🎛 Voicemeeter integráció (Voicemeeter Audio SDK)");
+
+        AddA(m, "vm_desc",
+            "For Voicemeeter users: process your microphone channel directly inside Voicemeeter via the official Voicemeeter Remote API without needing VB-Cable:",
+            "Для користувачів Voicemeeter: пряма обробка каналу мікрофона всередині мікшера через офіційний Voicemeeter SDK без VB-Cable:",
+            "Pro uživatele Voicemeeteru: přímé zpracování kanálu mikrofonu uvnitř mixéru přes oficiální Voicemeeter SDK bez nutnosti VB-Cable:",
+            "Pre používateľov Voicemeetera: priame spracovanie kanála mikrofónu v mixéri cez oficiálny Voicemeeter SDK bez VB-Cable:",
+            "Dla użytkowników Voicemeeter: bezpośrednie przetwarzanie mikrofonu wewnątrz miksera przez oficjalne Voicemeeter SDK bez VB-Cable:",
+            "Für Voicemeeter-Nutzer: Mikrofonkanal direkt im Voicemeeter-Mixer über das offizielle Voicemeeter-SDK ohne VB-Cable filtern:",
+            "Pour les utilisateurs de Voicemeeter : traitez votre micro directement dans Voicemeeter via le SDK officiel sans VB-Cable :",
+            "Para usuarios de Voicemeeter: procese su micrófono directamente dentro de Voicemeeter mediante el SDK oficial sin VB-Cable:",
+            "Per gli utenti Voicemeeter: elabora il microfono direttamente nel mixer tramite il SDK ufficiale senza bisogno di VB-Cable:",
+            "Para utilizadores do Voicemeeter: processe o microfone diretamente no misturador via SDK oficial sem precisar do VB-Cable:",
+            "Voor Voicemeeter-gebruikers: verwerk uw microfoon rechtstreeks in Voicemeeter via de officiële SDK zonder VB-Cable:",
+            "Pentru utilizatorii Voicemeeter: procesați microfonul direct în mixer prin SDK-ul oficial, fără VB-Cable:",
+            "Voicemeeter felhasználóknak: a mikrofon közvetlen szűrése a keverőn belül a hivatalos SDK-val, VB-Cable nélkül:");
+
+        AddA(m, "vm_enable_chk",
+            "Process microphone audio directly inside Voicemeeter (Insert API)",
+            "Обробляти звук мікрофона напряму всередині Voicemeeter (Insert API)",
+            "Zpracovávat zvuk mikrofonu přímo uvnitř Voicemeeteru (Insert API)",
+            "Spracovávať zvuk mikrofónu priamo vo Voicemeeteri (Insert API)",
+            "Przetwarzaj dźwięk mikrofonu bezpośrednio w Voicemeeter (Insert API)",
+            "Mikrofon direkt innerhalb von Voicemeeter verarbeiten (Insert API)",
+            "Traiter l'audio du micro directement dans Voicemeeter (Insert API)",
+            "Procesar el micrófono directamente dentro de Voicemeeter (Insert API)",
+            "Elabora il microfono direttamente in Voicemeeter (Insert API)",
+            "Processar microfone diretamente dentro do Voicemeeter (Insert API)",
+            "Microfoon rechtstreeks in Voicemeeter verwerken (Insert API)",
+            "Procesează microfonul direct în Voicemeeter (Insert API)",
+            "Mikrofon közvetlen feldolgozása a Voicemeeterben (Insert API)");
+
+        AddA(m, "vm_strip_lbl",
+            "Voicemeeter Microphone Strip:", "Канал мікрофона у Voicemeeter:", "Kanál mikrofonu ve Voicemeeteru:", "Kanál mikrofónu vo Voicemeeteri:",
+            "Kanał mikrofonu w Voicemeeter:", "Mikrofonkanal in Voicemeeter:", "Tranche micro Voicemeeter :", "Canal de micrófono en Voicemeeter:",
+            "Canale microfono Voicemeeter:", "Canal de microfone no Voicemeeter:", "Microfoonkanaal in Voicemeeter:", "Canal microfon în Voicemeeter:",
+            "Voicemeeter mikrofoncsatorna:");
+
+        AddA(m, "vm_stat_active",
+            "✅ Connected to {0} (Strip #{1} Insert active)", "✅ Підключено до {0} (активний канал Strip #{1})", "✅ Připojeno k {0} (aktivní kanál Strip #{1})", "✅ Pripojené k {0} (aktívny kanál Strip #{1})",
+            "✅ Połączono z {0} (aktywny kanał Strip #{1})", "✅ Verbunden mit {0} (Kanal Strip #{1} aktiv)", "✅ Connecté à {0} (Insert Strip #{1} actif)", "✅ Conectado a {0} (canal Strip #{1} activo)",
+            "✅ Connesso a {0} (canale Strip #{1} attivo)", "✅ Ligado ao {0} (canal Strip #{1} ativo)", "✅ Verbonden met {0} (Strip #{1} actief)", "✅ Conectat la {0} (canal Strip #{1} activ)",
+            "✅ Csatlakozva: {0} (Strip #{1} aktív)");
+
+        AddA(m, "vm_stat_ready",
+            "Voicemeeter detected on this PC — check the box above to enable direct processing.",
+            "Voicemeeter виявлено на ПК — увімкніть прапорець вище для прямої обробки.",
+            "Voicemeeter nalezen v počítači — zaškrtněte políčko výše pro přímé propojení.",
+            "Voicemeeter nájdený v počítači — zaškrtnite políčko vyššie pre priame prepojenie.",
+            "Wykryto Voicemeeter na tym PC — zaznacz pole powyżej, aby włączyć tryb bezpośredni.",
+            "Voicemeeter auf diesem PC erkannt — oben aktivieren für direkte Verarbeitung.",
+            "Voicemeeter détecté sur ce PC — cochez ci-dessus pour activer le traitement direct.",
+            "Voicemeeter detectado en este PC — marque la casilla superior para conexión directa.",
+            "Voicemeeter rilevato su questo PC — spunta sopra per attivare la modalità diretta.",
+            "Voicemeeter detetado neste PC — ative a opção acima para processamento direto.",
+            "Voicemeeter gedetecteerd op deze pc — vink hierboven aan voor directe verwerking.",
+            "Voicemeeter detectat pe acest PC — bifați mai sus pentru procesare directă.",
+            "Voicemeeter észlelve ezen a gépen — pipálja be fent a közvetlen módhoz.");
+
+        AddA(m, "vm_stat_none",
+            "Voicemeeter is not installed on this PC (standard WASAPI / VB-Cable mode active).",
+            "Voicemeeter не встановлено на цьому ПК (працює стандартний режим WASAPI / VB-Cable).",
+            "Voicemeeter není na tomto PC nainstalován (aktivní standardní režim WASAPI / VB-Cable).",
+            "Voicemeeter nie je na tomto PC nainštalovaný (aktívny štandardný režim WASAPI / VB-Cable).",
+            "Voicemeeter nie jest zainstalowany na tym PC (działa standardowy tryb WASAPI / VB-Cable).",
+            "Voicemeeter ist nicht installiert (Standardmodus WASAPI / VB-Cable aktiv).",
+            "Voicemeeter n'est pas installé sur ce PC (mode standard WASAPI / VB-Cable actif).",
+            "Voicemeeter no está instalado en este PC (modo estándar WASAPI / VB-Cable activo).",
+            "Voicemeeter non installato su questo PC (modalità standard WASAPI / VB-Cable attiva).",
+            "O Voicemeeter não está instalado neste PC (modo padrão WASAPI / VB-Cable ativo).",
+            "Voicemeeter is niet geïnstalleerd op deze pc (standaard WASAPI / VB-Cable-modus actief).",
+            "Voicemeeter nu este instalat pe acest PC (modul standard WASAPI / VB-Cable este activ).",
+            "A Voicemeeter nincs telepítve ezen a gépen (normál WASAPI / VB-Cable mód aktív).");
+
+        AddA(m, "vm_cbl_banner",
+            "🎛 Voicemeeter SDK active ({0}, Strip #{1}). Audio is processed directly inside Voicemeeter.",
+            "🎛 Активний Voicemeeter SDK ({0}, Strip #{1}). Звук обробляється напряму всередині Voicemeeter.",
+            "🎛 Voicemeeter SDK aktivní ({0}, Strip #{1}). Zvuk se zpracovává přímo ve Voicemeeteru.",
+            "🎛 Voicemeeter SDK aktívny ({0}, Strip #{1}). Zvuk sa spracováva priamo vo Voicemeeteri.",
+            "🎛 Voicemeeter SDK aktywne ({0}, Strip #{1}). Dźwięk przetwarzany bezpośrednio w Voicemeeter.",
+            "🎛 Voicemeeter-SDK aktiv ({0}, Strip #{1}). Audio wird direkt in Voicemeeter gefiltert.",
+            "🎛 SDK Voicemeeter actif ({0}, Strip #{1}). Audio traité directement dans Voicemeeter.",
+            "🎛 Voicemeeter SDK activo ({0}, Strip #{1}). Audio procesado directamente en Voicemeeter.",
+            "🎛 SDK Voicemeeter attivo ({0}, Strip #{1}). Audio elaborato direttamente in Voicemeeter.",
+            "🎛 SDK Voicemeeter ativo ({0}, Strip #{1}). Áudio processado diretamente no Voicemeeter.",
+            "🎛 Voicemeeter SDK actief ({0}, Strip #{1}). Geluid wordt direct in Voicemeeter verwerkt.",
+            "🎛 SDK Voicemeeter activ ({0}, Strip #{1}). Sunetul este procesat direct în Voicemeeter.",
+            "🎛 Voicemeeter SDK aktív ({0}, Strip #{1}). A hang közvetlenül a Voicemeeterben szűrődik.");
+
+        AddA(m, "vm_err_not_installed",
+            "Voicemeeter is not installed on this computer.", "Voicemeeter не встановлено на цьому комп'ютері.", "Voicemeeter není v tomto počítači nainstalován.", "Voicemeeter nie je v tomto počítači nainštalovaný.",
+            "Voicemeeter nie jest zainstalowany na tym komputerze.", "Voicemeeter ist auf diesem PC nicht installiert.", "Voicemeeter n'est pas installé sur cet ordinateur.", "Voicemeeter no está instalado en este equipo.",
+            "Voicemeeter non è installato su questo computer.", "O Voicemeeter não está instalado neste computador.", "Voicemeeter is niet geïnstalleerd op deze pc.", "Voicemeeter nu este instalat pe acest PC.",
+            "A Voicemeeter nincs telepítve ezen a számítógépen.");
+
+        AddA(m, "vm_err_login",
+            "Could not connect to Voicemeeter Audio API. Make sure Voicemeeter is running.",
+            "Не вдалося підключитися до Voicemeeter Audio API. Переконайтеся, що Voicemeeter запущено.",
+            "Nepodařilo se připojit k Voicemeeter Audio API. Ujistěte se, že Voicemeeter běží.",
+            "Nepodarilo sa pripojiť k Voicemeeter Audio API. Uistite sa, že Voicemeeter beží.",
+            "Nie udało się połączyć z Voicemeeter Audio API. Upewnij się, że Voicemeeter jest uruchomiony.",
+            "Verbindung zur Voicemeeter Audio API fehlgeschlagen. Prüfen Sie, ob Voicemeeter läuft.",
+            "Impossible de se connecter à l'API Voicemeeter. Vérifiez que Voicemeeter est lancé.",
+            "No se pudo conectar a la API de Voicemeeter. Asegúrese de que Voicemeeter esté abierto.",
+            "Impossibile connettersi all'API Voicemeeter. Assicurati che Voicemeeter sia avviato.",
+            "Não foi possível ligar à API do Voicemeeter. Certifique-se de que o Voicemeeter está aberto.",
+            "Kan niet verbinden met Voicemeeter Audio API. Controleer of Voicemeeter actief is.",
+            "Nu s-a putut conecta la API-ul Voicemeeter. Asigurați-vă că Voicemeeter rulează.",
+            "Nem sikerült csatlakozni a Voicemeeter API-hoz. Ellenőrizze, hogy fut-e a Voicemeeter.");
+
+        AddA(m, "vm_err_busy",
+            "Voicemeeter Input Insert is already in use by: {0}", "Вхідний інсерт Voicemeeter вже зайнятий програмою: {0}", "Vstupní insert Voicemeeteru již používá: {0}", "Vstupný insert Voicemeetera už používa: {0}",
+            "Insert wejściowy Voicemeeter jest już używany przez: {0}", "Voicemeeter-Eingangs-Insert wird bereits verwendet von: {0}", "L'insert d'entrée Voicemeeter est déjà utilisé par : {0}", "El insert de entrada de Voicemeeter ya está en uso por: {0}",
+            "L'insert di ingresso Voicemeeter è già usato da: {0}", "O insert de entrada do Voicemeeter já está a ser usado por: {0}", "Voicemeeter Input Insert is al in gebruik door: {0}", "Insertul de intrare Voicemeeter este deja folosit de: {0}",
+            "A Voicemeeter bemeneti inzert már használatban van: {0}");
     }
 }

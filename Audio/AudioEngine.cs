@@ -12,6 +12,7 @@ public sealed class AudioEngine : IDisposable
     public const int TargetSampleRate = 48000;
 
     private readonly VoiceIsolationProcessor _processor = new();
+    private readonly VoicemeeterSdkBridge _vmBridge = new();
     private Thread? _workerThread;
     private volatile bool _running;
 
@@ -20,12 +21,19 @@ public sealed class AudioEngine : IDisposable
     private string? _monitorDeviceId;
     private volatile bool _monitorEnabled;
 
+    // Lock-free 48kHz ring buffer for headphone sidetone when Voicemeeter SDK mode is active
+    private readonly float[] _vmMonRing = new float[16384];
+    private volatile int _vmMonWrite;
+    private volatile int _vmMonRead;
+
     // One-shot A/B buffer playback over headphones
     private volatile float[]? _clipSamples;
     private volatile int _clipReadPos;
 
     public VoiceIsolationProcessor Processor => _processor;
-    public bool IsRunning => _running;
+    public VoicemeeterSdkBridge VoicemeeterBridge => _vmBridge;
+    public bool IsVoicemeeterModeActive => _vmBridge.IsActive;
+    public bool IsRunning => _running || _vmBridge.IsActive;
     public bool MonitorEnabled
     {
         get => _monitorEnabled;
@@ -33,6 +41,127 @@ public sealed class AudioEngine : IDisposable
     }
 
     public string? ActiveError { get; private set; }
+
+    public bool StartVoicemeeterSdk(int stripNumber, string? monitorHeadphonesId)
+    {
+        Stop();
+
+        _monitorDeviceId = monitorHeadphonesId;
+        _vmMonWrite = 0;
+        _vmMonRead = 0;
+        ActiveError = null;
+
+        bool ok = _vmBridge.Start(_processor, stripNumber, PushVoicemeeterMonitorSamples);
+        if (!ok)
+        {
+            ActiveError = _vmBridge.LastError;
+            return false;
+        }
+
+        _running = true;
+        _workerThread = new Thread(VoicemeeterMonitorLoop)
+        {
+            Name = "SoloVoice-VM-HeadphoneMonitor",
+            IsBackground = true,
+            Priority = ThreadPriority.AboveNormal
+        };
+        _workerThread.SetApartmentState(ApartmentState.MTA);
+        _workerThread.Start();
+        return true;
+    }
+
+    private void PushVoicemeeterMonitorSamples(ReadOnlySpan<float> samples48k)
+    {
+        if (!_monitorEnabled || _clipSamples != null)
+            return;
+
+        int mask = _vmMonRing.Length - 1;
+        int w = _vmMonWrite;
+        for (int i = 0; i < samples48k.Length; i++)
+        {
+            _vmMonRing[w & mask] = samples48k[i];
+            w++;
+        }
+        _vmMonWrite = w;
+    }
+
+    private void VoicemeeterMonitorLoop()
+    {
+        WasapiRenderEndpoint? monitorEndpoint = null;
+        bool monitorEndpointActive = false;
+        float[] frameBuf = new float[512];
+        int mask = _vmMonRing.Length - 1;
+
+        try
+        {
+            while (_running)
+            {
+                bool needMonitor = _monitorEnabled || _clipSamples != null;
+                if (!needMonitor)
+                {
+                    if (monitorEndpointActive)
+                    {
+                        monitorEndpoint?.Dispose();
+                        monitorEndpoint = null;
+                        monitorEndpointActive = false;
+                    }
+                    _vmMonRead = _vmMonWrite;
+                    Thread.Sleep(25);
+                    continue;
+                }
+
+                if (!monitorEndpointActive && !string.IsNullOrWhiteSpace(_monitorDeviceId))
+                {
+                    monitorEndpoint = WasapiRenderEndpoint.Open(_monitorDeviceId);
+                    monitorEndpointActive = true;
+                }
+
+                var activeClip = _clipSamples;
+                if (activeClip != null)
+                {
+                    int pos = _clipReadPos;
+                    int remain = activeClip.Length - pos;
+                    if (remain <= 0)
+                    {
+                        _clipSamples = null;
+                    }
+                    else
+                    {
+                        int copy = Math.Min(480, remain);
+                        Array.Copy(activeClip, pos, frameBuf, 0, copy);
+                        _clipReadPos = pos + copy;
+                        if (_clipReadPos >= activeClip.Length)
+                            _clipSamples = null;
+                        monitorEndpoint?.WriteMonoSamples(frameBuf.AsSpan(0, copy));
+                    }
+                    Thread.Sleep(9);
+                }
+                else if (_monitorEnabled)
+                {
+                    int avail = _vmMonWrite - _vmMonRead;
+                    if (avail > _vmMonRing.Length / 2)
+                    {
+                        _vmMonRead = _vmMonWrite - 480;
+                        avail = 480;
+                    }
+                    if (avail >= 240)
+                    {
+                        int count = Math.Min(avail, frameBuf.Length);
+                        int r = _vmMonRead;
+                        for (int i = 0; i < count; i++)
+                            frameBuf[i] = _vmMonRing[(r + i) & mask];
+                        _vmMonRead = r + count;
+                        monitorEndpoint?.WriteMonoSamples(frameBuf.AsSpan(0, count));
+                    }
+                    Thread.Sleep(5);
+                }
+            }
+        }
+        finally
+        {
+            monitorEndpoint?.Dispose();
+        }
+    }
 
     public void Start(string? inputDeviceId, string? outputCableDeviceId, string? monitorHeadphonesId)
     {
@@ -63,6 +192,7 @@ public sealed class AudioEngine : IDisposable
     public void Stop()
     {
         _running = false;
+        _vmBridge.Stop();
         if (_workerThread is { IsAlive: true })
         {
             _workerThread.Join(800);
@@ -429,6 +559,7 @@ public sealed class AudioEngine : IDisposable
     public void Dispose()
     {
         Stop();
+        _vmBridge.Dispose();
         _processor.Dispose();
     }
 }

@@ -49,7 +49,12 @@ public sealed class FilterSettings
     public bool MinimizeToTrayOnClose { get; set; } = true;
     public bool AutoSwitchWindowsMic { get; set; } = true;
     public bool AutoUpdateEnabled { get; set; } = true;
+    public bool StartWithWindows { get; set; } = false;
     public bool HasCompletedSetupGuide { get; set; } = false;
+
+    // --- Optional Direct Voicemeeter Remote Audio Callback SDK Integration ---
+    public bool UseVoicemeeterSdk { get; set; } = false;
+    public int VoicemeeterStripNumber { get; set; } = 1; // 1..5 (Hardware Input Strip #1..#5)
 
     // --- Global Hotkeys & On-Screen HUD Overlay ---
     public string HotkeyToggleIsolation { get; set; } = "";

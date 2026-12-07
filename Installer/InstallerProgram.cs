@@ -18,8 +18,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("SoloVoice AI Setup")]
 [assembly: AssemblyProduct("SoloVoice AI")]
 [assembly: AssemblyDescription("SoloVoice AI Multilingual Installer & Updater (26 Languages)")]
-[assembly: AssemblyVersion("1.0.7.0")]
-[assembly: AssemblyFileVersion("1.0.7.0")]
+[assembly: AssemblyVersion("1.0.8.0")]
+[assembly: AssemblyFileVersion("1.0.8.0")]
 
 namespace SoloVoiceSetup
 {
@@ -342,6 +342,34 @@ namespace SoloVoiceSetup
                 "Luo pikakuvake Käynnistä-valikkoon", "Skapa en genväg i Start-menyn", "Opret genvej i menuen Start", "Oħloq shortcut fil-Menu Start",
                 "Cruthaigh aicearra sa Roghchlár Tosaigh", "Создать ярлык в меню «Пуск»"
             };
+            d["chk_autostart"] = new string[] {
+                "Launch SoloVoice AI automatically when Windows starts",
+                "Запускати SoloVoice AI автоматично під час входу у Windows",
+                "Spouštět SoloVoice AI automaticky při startu Windows",
+                "Spúšťať SoloVoice AI automaticky pri štarte Windows",
+                "Uruchamiaj SoloVoice AI automatycznie przy starcie Windows",
+                "SoloVoice AI beim Windows-Start automatisch starten",
+                "Lancer SoloVoice AI automatiquement au démarrage de Windows",
+                "Iniciar SoloVoice AI automáticamente al arrancar Windows",
+                "Avvia automaticamente SoloVoice AI all'avvio di Windows",
+                "Iniciar o SoloVoice AI automaticamente com o Windows",
+                "SoloVoice AI automatisch starten bij het opstarten van Windows",
+                "Pornește automat SoloVoice AI la pornirea Windows",
+                "A SoloVoice AI automatikus indítása a Windows indulásakor",
+                "Αυτόματη εκκίνηση του SoloVoice AI μαζί με τα Windows",
+                "Автоматично стартиране на SoloVoice AI при включване на Windows",
+                "Pokreni SoloVoice AI automatski pri pokretanju Windowsa",
+                "Samodejno zaženi SoloVoice AI ob zagonu sistema Windows",
+                "Automatiškai paleisti „SoloVoice AI“ įjungus „Windows“",
+                "Automātiski palaist SoloVoice AI, startējot Windows",
+                "Käivita SoloVoice AI automaatselt Windowsi käivitumisel",
+                "Käynnistä SoloVoice AI automaattisesti Windowsin käynnistyessä",
+                "Starta SoloVoice AI automatiskt när Windows startar",
+                "Start SoloVoice AI automatisk, når Windows starter",
+                "Iftaħ SoloVoice AI awtomatikament meta jixgħel Windows",
+                "Seol SoloVoice AI go huathoibríoch nuair a thosaíonn Windows",
+                "Автоматически запускать SoloVoice AI при включении Windows"
+            };
             d["inst_launch"] = new string[] {
                 "Launch SoloVoice AI after installation", "Запустити SoloVoice AI після встановлення", "Spustit SoloVoice AI po instalaci", "Spustiť SoloVoice AI po inštalácii",
                 "Uruchom SoloVoice AI po instalacji", "SoloVoice AI nach der Installation starten", "Lancer SoloVoice AI après l'installation", "Iniciar SoloVoice AI al finalizar",
@@ -514,7 +542,7 @@ namespace SoloVoiceSetup
 
     internal static class Program
     {
-        public const string AppVersion = "1.0.7";
+        public const string AppVersion = "1.0.8";
 
         [DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();
@@ -1085,6 +1113,7 @@ namespace SoloVoiceSetup
         private CheckBox _chkDotNet;
         private CheckBox _chkDesktopShortcut;
         private CheckBox _chkStartMenuShortcut;
+        private CheckBox _chkAutostart;
         private CheckBox _chkLaunchAfter;
         private ProgressBar _progressBar;
         private Label _lblProgress;
@@ -1111,7 +1140,7 @@ namespace SoloVoiceSetup
             }
             else
             {
-                formHeight = _dotNetAlreadyInstalled ? 426 : 504;
+                formHeight = _dotNetAlreadyInstalled ? 456 : 534;
             }
 
             ClientSize = new Size(620, formHeight);
@@ -1280,15 +1309,15 @@ namespace SoloVoiceSetup
                 curY += 78;
             }
 
-            // Card 3: Shortcuts (Fresh Install only)
+            // Card 3: Shortcuts & Optional Windows Autostart (Fresh Install only; Autostart UNCHECKED by default!)
             if (!_isUpdateMode)
             {
-                var optCard = CreateCard(24, curY, 572, 86);
+                var optCard = CreateCard(24, curY, 572, 114);
                 _chkDesktopShortcut = new CheckBox
                 {
                     Checked = true,
                     AutoSize = true,
-                    Location = new Point(18, 18),
+                    Location = new Point(18, 16),
                     ForeColor = TextPrimary,
                     Cursor = Cursors.Hand
                 };
@@ -1297,15 +1326,25 @@ namespace SoloVoiceSetup
                 {
                     Checked = true,
                     AutoSize = true,
-                    Location = new Point(18, 48),
+                    Location = new Point(18, 46),
+                    ForeColor = TextPrimary,
+                    Cursor = Cursors.Hand
+                };
+
+                _chkAutostart = new CheckBox
+                {
+                    Checked = false, // Disabled by default unless user explicitly opts in!
+                    AutoSize = true,
+                    Location = new Point(18, 76),
                     ForeColor = TextPrimary,
                     Cursor = Cursors.Hand
                 };
 
                 optCard.Controls.Add(_chkDesktopShortcut);
                 optCard.Controls.Add(_chkStartMenuShortcut);
+                optCard.Controls.Add(_chkAutostart);
                 Controls.Add(optCard);
-                curY += 100;
+                curY += 128;
             }
 
             // Progress & Action Bar
@@ -1393,6 +1432,8 @@ namespace SoloVoiceSetup
                     _chkDesktopShortcut.Text = L("chk_desktop");
                 if (_chkStartMenuShortcut != null)
                     _chkStartMenuShortcut.Text = L("chk_startmenu");
+                if (_chkAutostart != null)
+                    _chkAutostart.Text = L("chk_autostart");
 
                 _chkLaunchAfter.Text = L("inst_launch");
             }
@@ -1487,6 +1528,7 @@ namespace SoloVoiceSetup
             bool needDotNet = !_dotNetAlreadyInstalled && (_chkDotNet != null && _chkDotNet.Checked);
             bool createDesktop = !_isUpdateMode && (_chkDesktopShortcut != null && _chkDesktopShortcut.Checked);
             bool createStartMenu = !_isUpdateMode && (_chkStartMenuShortcut != null && _chkStartMenuShortcut.Checked);
+            bool enableAutostart = !_isUpdateMode && (_chkAutostart != null && _chkAutostart.Checked);
 
             SetControlsEnabled(false);
 
@@ -1549,9 +1591,9 @@ namespace SoloVoiceSetup
                 SetStatus(_isUpdateMode ? L("st_upd_files") : L("st_ext_files"), 60);
                 await Task.Run(() => ExtractEmbeddedPayload(targetDir));
 
-                SaveSelectedLanguagePreference(_langCode);
-
                 _installedExePath = Path.Combine(targetDir, "SoloVoice.exe");
+                SaveSelectedPreferences(_langCode, !_isUpdateMode, enableAutostart, _installedExePath);
+
                 string iconPath = Path.Combine(targetDir, "SoloVoice.ico");
                 string desc = "SoloVoice AI";
 
@@ -1596,28 +1638,55 @@ namespace SoloVoiceSetup
             }
         }
 
-        private static void SaveSelectedLanguagePreference(string langCode)
+        private static void SaveSelectedPreferences(string langCode, bool isFreshInstall, bool enableAutostart, string exePath)
         {
             try
             {
                 string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                if (string.IsNullOrWhiteSpace(localAppData)) return;
-
-                string cfgDir = Path.Combine(localAppData, "SoloVoice");
-                Directory.CreateDirectory(cfgDir);
-                string cfgPath = Path.Combine(cfgDir, "solovoice_tse_v2.json");
-
-                if (!File.Exists(cfgPath))
+                if (!string.IsNullOrWhiteSpace(localAppData))
                 {
-                    File.WriteAllText(cfgPath, "{\"Settings\":{\"Language\":\"" + langCode + "\"}}");
-                }
-                else
-                {
-                    string existing = File.ReadAllText(cfgPath);
-                    if (Regex.IsMatch(existing, "\"Language\"\\s*:\\s*\"[^\"]*\""))
+                    string cfgDir = Path.Combine(localAppData, "SoloVoice");
+                    Directory.CreateDirectory(cfgDir);
+                    string cfgPath = Path.Combine(cfgDir, "solovoice_tse_v2.json");
+
+                    string autoBool = enableAutostart ? "true" : "false";
+                    if (!File.Exists(cfgPath))
                     {
-                        string updated = Regex.Replace(existing, "\"Language\"\\s*:\\s*\"[^\"]*\"", "\"Language\":\"" + langCode + "\"");
-                        File.WriteAllText(cfgPath, updated);
+                        File.WriteAllText(cfgPath, "{\"Settings\":{\"Language\":\"" + langCode + "\",\"StartWithWindows\":" + autoBool + "}}");
+                    }
+                    else
+                    {
+                        string existing = File.ReadAllText(cfgPath);
+                        if (Regex.IsMatch(existing, "\"Language\"\\s*:\\s*\"[^\"]*\""))
+                        {
+                            existing = Regex.Replace(existing, "\"Language\"\\s*:\\s*\"[^\"]*\"", "\"Language\":\"" + langCode + "\"");
+                        }
+                        if (isFreshInstall)
+                        {
+                            if (Regex.IsMatch(existing, "\"StartWithWindows\"\\s*:\\s*(true|false)"))
+                            {
+                                existing = Regex.Replace(existing, "\"StartWithWindows\"\\s*:\\s*(true|false)", "\"StartWithWindows\":" + autoBool);
+                            }
+                            else
+                            {
+                                existing = Regex.Replace(existing, "\"Settings\"\\s*:\\s*\\{", "\"Settings\":{\"StartWithWindows\":" + autoBool + ",");
+                            }
+                        }
+                        File.WriteAllText(cfgPath, existing);
+                    }
+                }
+
+                if (isFreshInstall)
+                {
+                    using (var runKey = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
+                    {
+                        if (runKey != null)
+                        {
+                            if (enableAutostart && File.Exists(exePath))
+                                runKey.SetValue("SoloVoiceAI", "\"" + exePath + "\" --autostart");
+                            else
+                                runKey.DeleteValue("SoloVoiceAI", false);
+                        }
                     }
                 }
             }
@@ -1632,6 +1701,7 @@ namespace SoloVoiceSetup
             if (_chkDotNet != null) _chkDotNet.Enabled = enabled;
             if (_chkDesktopShortcut != null) _chkDesktopShortcut.Enabled = enabled;
             if (_chkStartMenuShortcut != null) _chkStartMenuShortcut.Enabled = enabled;
+            if (_chkAutostart != null) _chkAutostart.Enabled = enabled;
             _btnInstall.Enabled = enabled;
             _btnCancel.Enabled = enabled;
         }

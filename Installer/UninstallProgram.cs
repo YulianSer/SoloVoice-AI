@@ -152,6 +152,11 @@ namespace SoloVoiceUninstall
                 if (File.Exists(startMenuLnk)) File.Delete(startMenuLnk);
 
                 Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\SoloVoiceAI", false);
+                using (var runKey = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
+                {
+                    if (runKey != null)
+                        runKey.DeleteValue("SoloVoiceAI", false);
+                }
 
                 string appDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
                 string cmdArgs = string.Format("/C timeout /t 2 /nobreak > NUL & rmdir /s /q \"{0}\"", appDir);

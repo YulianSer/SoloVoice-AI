@@ -26,7 +26,15 @@ public partial class App : System.Windows.Application
         AppDomain.CurrentDomain.ProcessExit += (_, _) => mainWin.RestoreRealMicInWindowsSafe();
         DispatcherUnhandledException += (_, _) => mainWin.RestoreRealMicInWindowsSafe();
 
-        mainWin.Show();
+        bool isAutostart = e.Args.Any(a => string.Equals(a, "--autostart", StringComparison.OrdinalIgnoreCase));
+        if (isAutostart && mainWin.ShouldHideToTrayOnAutostart)
+        {
+            mainWin.StartHiddenInSystemTray();
+        }
+        else
+        {
+            mainWin.Show();
+        }
     }
 
     private static int RunSelfCheck()
@@ -45,8 +53,8 @@ public partial class App : System.Windows.Application
             var renders = AudioDeviceManager.GetRenderDevices();
             Log($"[SoloVoice v2 Check] Capture devices: {captures.Count}, Render devices: {renders.Count}");
 
-            GitHubAutoUpdater.TryParseTagVersion("v1.0.6", out var vOld, out _);
-            GitHubAutoUpdater.TryParseTagVersion("v1.0.8", out var vNew, out _);
+            GitHubAutoUpdater.TryParseTagVersion("v1.0.7", out var vOld, out _);
+            GitHubAutoUpdater.TryParseTagVersion("v1.0.9", out var vNew, out _);
             bool verOk = vOld < GitHubAutoUpdater.CurrentNormalizedVersion && vNew > GitHubAutoUpdater.CurrentNormalizedVersion;
 
             // Verify all 26 EU + UA + RU localization languages resolve cleanly and have 100% key coverage
@@ -79,7 +87,20 @@ public partial class App : System.Windows.Application
                 Log("[SoloVoice v2 Check] Hotkey parser check failed!");
                 return 8;
             }
-            Log($"[SoloVoice v2 Check] Version={GitHubAutoUpdater.CurrentDisplayVersion} | AutoUpdaterParserOK={verOk} | ReleaseNotesOK=True | HotkeyParserOK=True | Loc={locDetails}");
+            string noticesFile = System.IO.Path.Combine(AppContext.BaseDirectory, "THIRD_PARTY_NOTICES.txt");
+            if (!System.IO.File.Exists(noticesFile))
+            {
+                Log("[SoloVoice v2 Check] Missing THIRD_PARTY_NOTICES.txt!");
+                return 9;
+            }
+            var defaultCfg = new FilterSettings();
+            if (defaultCfg.StartWithWindows)
+            {
+                Log("[SoloVoice v2 Check] StartWithWindows must default to false!");
+                return 10;
+            }
+            bool vmInstalled = VoicemeeterSdkBridge.IsVoicemeeterInstalled();
+            Log($"[SoloVoice v2 Check] Version={GitHubAutoUpdater.CurrentDisplayVersion} | AutoUpdaterParserOK={verOk} | ReleaseNotesOK=True | HotkeyParserOK=True | AutostartDefaultOff=True | VoicemeeterInstalled={vmInstalled} | NoticesPresent=True | Loc={locDetails}");
             if (!verOk) return 4;
 
             using var proc = new VoiceIsolationProcessor();

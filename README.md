@@ -30,6 +30,8 @@ Built for daily calls, streaming, and gaming, it runs locally on CPU at **~2% us
   * Automatically checks for **.NET Desktop Runtime 9.0 (x64)** and downloads/configures the **VB-Cable** virtual audio driver on first launch.
   * Running `SoloVoice_AI_Setup.exe` manually over an existing installation also triggers **Update Mode** without wiping your data.
 * **Global Hotkeys & Bottom HUD Overlay:** Bind custom background shortcuts in **⚙ Settings** to toggle Voice Isolation ON/OFF or jump straight to *Maximum*, *Balanced*, or *Gentle* mode, complete with a non-intrusive, click-through translucent OSD pill at the bottom of the screen.
+* **Direct Voicemeeter Audio SDK Integration (`⚙ Settings`):** Users of **Voicemeeter** (*Standard*, *Banana*, or *Potato*) can enable direct in-mixer DSP via the official **Voicemeeter Remote Audio Callback API** on Hardware Input `Strip #1–#5` with automatic `Patch.insert` routing—no virtual audio cable needed.
+* **Optional Windows Autostart (Off by Default):** Optional **Start with Windows** toggle available during setup and inside **⚙ Settings** (disabled by default on fresh installs and updates; launches quietly into the system tray when turned on).
 * **26-Language Support & In-App Settings (`⚙ Settings`):** Full localization across **all 24 official European Union languages + Ukrainian + Russian (26 languages total)** in the installer, app, and uninstaller—choose your language during setup or switch anytime instantly inside **⚙ Settings** (which also includes an **Auto-Update on Launch** toggle and manual update checker).
 * **Smart Windows Mic Auto-Switching & Tray Controls:** Automatically sets `CABLE Output` as your default Windows recording device on launch and restores your physical mic on exit. Runs quietly in the system tray with a dark UI.
 
@@ -56,10 +58,14 @@ Once **VB-Cable** is installed, three virtual devices appear in Windows Sound se
 
 ### License & Third-Party Components
 
-* **SoloVoice AI** is released under the **MIT License**.
-* **ONNX Runtime** — licensed under the **MIT License** (used for quantized `int8` target speaker extraction inference).
-* **RNNoise** — licensed under the **BSD 3-Clause License** (used in Maximum isolation mode).
-* **VB-Cable** — freeware virtual audio driver by [VB-Audio Software](https://vb-audio.com/Cable/) (downloaded directly from the official website).
+SoloVoice AI is built exclusively on permissive open-source software and documented public audio SDKs. Complete license texts and copyright notices are distributed in [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) and [`CREDITS.md`](CREDITS.md):
+
+* **SoloVoice AI** — released under the **MIT License**.
+* **VoxLock (`TSE-BSRNN` & Distilled `int8` Streaming Weights)** — Copyright (c) Arbaz Siddiqui ([arbazsiddiqui/voxlock](https://github.com/arbazsiddiqui/voxlock)) and YamiSukkehirho ([YamiSukkehirho/voxlock-distill](https://github.com/YamiSukkehirho/voxlock-distill)), licensed under the **Apache License 2.0**.
+* **REAL-TSE / WeSep & SpeechBrain ECAPA-TDNN** — Copyright (c) Ke Zhang / WeNet Community ([wenet-e2e/wesep](https://github.com/wenet-e2e/wesep)) and SpeechBrain Authors ([speechbrain/speechbrain](https://github.com/speechbrain/speechbrain)), licensed under the **Apache License 2.0**.
+* **Xiph.Org RNNoise** — Copyright (c) Jean-Marc Valin / Xiph.Org Foundation / Mozilla Corporation ([xiph/rnnoise](https://github.com/xiph/rnnoise)), licensed under the **BSD 3-Clause License** (used in *Maximum* isolation mode).
+* **Microsoft ONNX Runtime** — Copyright (c) Microsoft Corporation ([microsoft/onnxruntime](https://github.com/microsoft/onnxruntime)), licensed under the **MIT License** (used for local `int8` neural inference).
+* **VB-Audio Voicemeeter Remote API (`Voicemeeter-SDK`) & VB-Cable** — Copyright (c) Vincent Burel / [VB-Audio Software](https://vb-audio.com/) ([vburel2018/Voicemeeter-SDK](https://github.com/vburel2018/Voicemeeter-SDK)). SoloVoice AI connects dynamically to an existing local Voicemeeter installation (`VoicemeeterRemote64.dll`) via the official C Audio Callback API (and downloads VB-Cable directly from the official VB-Audio website when needed) without redistributing proprietary VB-Audio binaries.
 
 ---
 
@@ -89,6 +95,8 @@ Once **VB-Cable** is installed, three virtual devices appear in Windows Sound se
   * Установщик сам проверяет наличие **.NET Desktop Runtime 9.0 (x64)**, а при первом запуске программа автоматически скачивает и настраивает драйвер **VB-Cable**.
   * Ручной запуск `SoloVoice_AI_Setup.exe` поверх установленной программы также включает **режим обновления** без потери данных.
 * **Глобальные горячие клавиши и всплывающий индикатор (OSD):** В окне **«⚙ Настройки»** можно назначить комбинации клавиш на быстрое включение/выключение фильтра и прямое переключение режимов (*Максимум*, *Сбалансированный*, *Мягкий*) с полупрозрачным уведомлением внизу экрана поверх окон без потери фокуса.
+* **Прямая интеграция с Voicemeeter Audio SDK (`⚙ Настройки`):** Пользователи **Voicemeeter** (*Standard*, *Banana*, *Potato*) могут включить прямую обработку входной полосы `Strip #1–#5` внутри самого микшера через официальный **Voicemeeter Remote Audio Callback API** без виртуального кабеля VB-Cable.
+* **Опциональный автозапуск с Windows (по умолчанию выключен):** При установке программы или в окне **«⚙ Настройки»** можно включить автоматический запуск вместе с Windows (по умолчанию выключен как при новой установке, так и после обновлений; при включении тихо стартует в системный трей).
 * **Поддержка 26 языков (все языки ЕС + украинский + русский) и окно настроек (`⚙ Настройки`):** Полный перевод установщика, приложения и деинсталлятора на **все 24 официальных языка Европейского союза, а также украинский и русский (всего 26 языков)** — с выбором языка при установке и мгновенной сменой в любой момент через кнопку **«⚙ Настройки»** (где также находятся переключатель автообновления при запуске и ручная проверка обновлений).
 * **Умное автопереключение микрофона в Windows и управление из трея:** При запуске автоматически делает `CABLE Output` микрофоном по умолчанию, а при выходе возвращает ваш физический микрофон обратно.
 
@@ -115,7 +123,11 @@ Once **VB-Cable** is installed, three virtual devices appear in Windows Sound se
 
 ### Лицензия и сторонние компоненты
 
-* **SoloVoice AI** распространяется под лицензией **MIT License**.
-* **ONNX Runtime** — лицензия **MIT License** (используется для работы квантованной `int8`-модели выделения голоса).
-* **RNNoise** — лицензия **BSD 3-Clause License** (используется в режиме максимального подавления).
-* **VB-Cable** — бесплатный виртуальный аудиодрайвер от [VB-Audio Software](https://vb-audio.com/Cable/) (загружается напрямую с официального сайта разработчика).
+SoloVoice AI построен исключительно на открытых компонентах со свободными лицензиями и официальном публичном SDK. Полные тексты лицензий и уведомления об авторских правах включены в файлы [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) и [`CREDITS.md`](CREDITS.md):
+
+* **SoloVoice AI** — распространяется под лицензией **MIT License**.
+* **VoxLock (`TSE-BSRNN` и дистиллированные `int8`-веса)** — Copyright (c) Arbaz Siddiqui ([arbazsiddiqui/voxlock](https://github.com/arbazsiddiqui/voxlock)) и YamiSukkehirho ([YamiSukkehirho/voxlock-distill](https://github.com/YamiSukkehirho/voxlock-distill)), лицензия **Apache License 2.0**.
+* **REAL-TSE / WeSep и SpeechBrain ECAPA-TDNN** — Copyright (c) Ke Zhang / WeNet Community ([wenet-e2e/wesep](https://github.com/wenet-e2e/wesep)) и авторы SpeechBrain ([speechbrain/speechbrain](https://github.com/speechbrain/speechbrain)), лицензия **Apache License 2.0**.
+* **Xiph.Org RNNoise** — Copyright (c) Jean-Marc Valin / Xiph.Org Foundation / Mozilla Corporation ([xiph/rnnoise](https://github.com/xiph/rnnoise)), лицензия **BSD 3-Clause License** (используется в режиме максимального подавления).
+* **Microsoft ONNX Runtime** — Copyright (c) Microsoft Corporation ([microsoft/onnxruntime](https://github.com/microsoft/onnxruntime)), лицензия **MIT License** (используется для локального `int8`-инференса нейросети).
+* **VB-Audio Voicemeeter Remote API (`Voicemeeter-SDK`) и VB-Cable** — Copyright (c) Vincent Burel / [VB-Audio Software](https://vb-audio.com/) ([vburel2018/Voicemeeter-SDK](https://github.com/vburel2018/Voicemeeter-SDK)). SoloVoice AI динамически подключается к локально установленному клиенту Voicemeeter (`VoicemeeterRemote64.dll`) через официальный C Audio Callback API (а драйвер VB-Cable при необходимости скачивает напрямую с официального сайта VB-Audio), не распространяя проприетарные бинарные файлы VB-Audio в своём составе.

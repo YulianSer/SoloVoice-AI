@@ -1222,5 +1222,150 @@ public static partial class Loc
         AddB(m, "osd_iso_on", "Απομόνωση φωνής: ΕΝΕΡΓΗ", "Изолация на глас: ВКЛ", "Izolacija glasa: UKLJ", "Izolacija glasu: VKLOP", "Balso izoliavimas: ĮJ.", "Balss izolācija: IESL.", "Hääleisolatsioon: SEES", "Ääneneristys: PÄÄLLÄ", "Röstisolering: PÅ", "Stemmeisolering: TIL", "Iżolament tal-Vuċi: ON", "Aonrú Gutha: AR SIÚL", "Изоляция голоса: ВКЛ");
         AddB(m, "osd_iso_off", "Απομόνωση φωνής: ΑΝΕΝΕΡΓΗ", "Изолация на глас: ИЗКЛ", "Izolacija glasa: ISKLJ", "Izolacija glasu: IZKLOP", "Balso izoliavimas: IŠJ.", "Balss izolācija: IZSL.", "Hääleisolatsioon: VÄLJAS", "Ääneneristys: POIS", "Röstisolering: AV", "Stemmeisolering: FRA", "Iżolament tal-Vuċi: OFF", "Aonrú Gutha: AS", "Изоляция голоса: ВЫКЛ");
         AddB(m, "osd_mode_fmt", "Λειτουργία: {0}", "Режим: {0}", "Način: {0}", "Način: {0}", "Režimas: {0}", "Režīms: {0}", "Režiim: {0}", "Tila: {0}", "Läge: {0}", "Tilstand: {0}", "Modalità: {0}", "Mód: {0}", "Режим: {0}");
+
+        // Windows Autostart & Voicemeeter Audio SDK Integration
+        AddB(m, "set_autostart_chk",
+            "Αυτόματη εκκίνηση του SoloVoice AI μαζί με τα Windows",
+            "Автоматично стартиране на SoloVoice AI при включване на Windows",
+            "Pokreni SoloVoice AI automatski pri pokretanju Windowsa",
+            "Samodejno zaženi SoloVoice AI ob zagonu sistema Windows",
+            "Automatiškai paleisti „SoloVoice AI“ įjungus „Windows“",
+            "Automātiski palaist SoloVoice AI, startējot Windows",
+            "Käivita SoloVoice AI automaatselt Windowsi käivitumisel",
+            "Käynnistä SoloVoice AI automaattisesti Windowsin käynnistyessä",
+            "Starta SoloVoice AI automatiskt när Windows startar",
+            "Start SoloVoice AI automatisk, når Windows starter",
+            "Iftaħ SoloVoice AI awtomatikament meta jixgħel Windows",
+            "Seol SoloVoice AI go huathoibríoch nuair a thosaíonn Windows",
+            "Автоматически запускать SoloVoice AI при включении Windows");
+
+        AddB(m, "vm_hdr",
+            "🎛 Ενσωμάτωση Voicemeeter (Voicemeeter Audio SDK)",
+            "🎛 Интеграция с Voicemeeter (Voicemeeter Audio SDK)",
+            "🎛 Integracija s Voicemeeterom (Voicemeeter Audio SDK)",
+            "🎛 Integracija z Voicemeeter (Voicemeeter Audio SDK)",
+            "🎛 „Voicemeeter“ integracija (Voicemeeter Audio SDK)",
+            "🎛 Voicemeeter integrācija (Voicemeeter Audio SDK)",
+            "🎛 Voicemeeteri integratsioon (Voicemeeter Audio SDK)",
+            "🎛 Voicemeeter-integraatio (Voicemeeter Audio SDK)",
+            "🎛 Voicemeeter-integration (Voicemeeter Audio SDK)",
+            "🎛 Voicemeeter-integration (Voicemeeter Audio SDK)",
+            "🎛 Integrazzjoni Voicemeeter (Voicemeeter Audio SDK)",
+            "🎛 Comhtháthú Voicemeeter (Voicemeeter Audio SDK)",
+            "🎛 Интеграция с Voicemeeter (Voicemeeter Audio SDK)");
+
+        AddB(m, "vm_desc",
+            "Για χρήστες Voicemeeter: επεξεργασία μικροφώνου απευθείας μέσα στο Voicemeeter μέσω του επίσημου SDK χωρίς VB-Cable:",
+            "За потребители на Voicemeeter: директна обработка на микрофона вътре в миксера чрез официалния Voicemeeter SDK без VB-Cable:",
+            "Za korisnike Voicemeetera: izravna obrada mikrofona unutar miksera putem službenog Voicemeeter SDK-a bez VB-Cablea:",
+            "Za uporabnike Voicemeeter: neposredna obdelava mikrofona znotraj mešalnika prek uradnega SDK brez VB-Cable:",
+            "„Voicemeeter“ naudotojams: apdorokite mikrofoną tiesiai mikšeryje per oficialų SDK be „VB-Cable“:",
+            "Voicemeeter lietotājiem: apstrādājiet mikrofonu tieši mikserī caur oficiālo SDK bez VB-Cable:",
+            "Voicemeeteri kasutajatele: töödelge mikrofoni otse mikseris ametliku SDK kaudu ilma VB-Cable'ita:",
+            "Voicemeeter-käyttäjille: käsittele mikrofonia suoraan mikserin sisällä virallisen SDK:n kautta ilman VB-Cablea:",
+            "För Voicemeeter-användare: bearbeta mikrofonen direkt inuti Voicemeeter via officiellt SDK utan VB-Cable:",
+            "Til Voicemeeter-brugere: behandl mikrofonen direkte i Voicemeeter via officielt SDK uden VB-Cable:",
+            "Għall-utenti ta' Voicemeeter: ipproċessa l-mikrofonu direttament ġo Voicemeeter permezz tas-SDK uffiċjali mingħajr VB-Cable:",
+            "D'úsáideoirí Voicemeeter: próiseáil do mhicreafón go díreach laistigh de Voicemeeter tríd an SDK oifigiúil gan VB-Cable:",
+            "Для пользователей Voicemeeter: прямая обработка микрофона прямо внутри микшера через официальный Voicemeeter SDK без VB-Cable:");
+
+        AddB(m, "vm_enable_chk",
+            "Επεξεργασία μικροφώνου απευθείας μέσα στο Voicemeeter (Insert API)",
+            "Обработвай звука на микрофона директно във Voicemeeter (Insert API)",
+            "Obrađuj zvuk mikrofona izravno unutar Voicemeetera (Insert API)",
+            "Obdeluj zvok mikrofona neposredno v Voicemeeterju (Insert API)",
+            "Apdoroti mikrofono garsą tiesiogiai „Voicemeeter“ viduje (Insert API)",
+            "Apstrādāt mikrofonu tieši Voicemeeter iekšienē (Insert API)",
+            "Töötle mikrofoni heli otse Voicemeeteris (Insert API)",
+            "Käsittele mikrofonin ääntä suoraan Voicemeeterissä (Insert API)",
+            "Bearbeta mikrofonljud direkt i Voicemeeter (Insert API)",
+            "Behandl mikrofonlyd direkte i Voicemeeter (Insert API)",
+            "Ipproċessa l-awdjo direttament ġo Voicemeeter (Insert API)",
+            "Próiseáil fuaim an mhicreafóin go díreach i Voicemeeter (Insert API)",
+            "Обрабатывать звук микрофона напрямую внутри Voicemeeter (Insert API)");
+
+        AddB(m, "vm_strip_lbl",
+            "Κανάλι μικροφώνου Voicemeeter:", "Канал на микрофона във Voicemeeter:", "Kanal mikrofona u Voicemeeteru:", "Kanal mikrofona v Voicemeeterju:",
+            "„Voicemeeter“ mikrofono kanalas:", "Voicemeeter mikrofona kanāls:", "Voicemeeteri mikrofonikanal:", "Voicemeeter-mikrofonikanava:",
+            "Mikrofonkanal i Voicemeeter:", "Mikrofonkanal i Voicemeeter:", "Kanal tal-Mikrofonu f'Voicemeeter:", "Cainéal Micreafóin Voicemeeter:",
+            "Канал микрофона в Voicemeeter:");
+
+        AddB(m, "vm_stat_active",
+            "✅ Συνδέθηκε σε {0} (Ενεργό κανάλι Strip #{1})", "✅ Свързано с {0} (активен канал Strip #{1})", "✅ Povezano s {0} (aktivan kanal Strip #{1})", "✅ Povezano z {0} (aktiven kanal Strip #{1})",
+            "✅ Prijungta prie {0} (aktyvus kanalas Strip #{1})", "✅ Savienots ar {0} (aktīvs kanāls Strip #{1})", "✅ Ühendatud: {0} (Strip #{1} aktiivne)", "✅ Yhdistetty: {0} (kanava Strip #{1} käytössä)",
+            "✅ Ansluten till {0} (kanal Strip #{1} aktiv)", "✅ Forbundet til {0} (kanal Strip #{1} aktiv)", "✅ Konness ma' {0} (Strip #{1} attiv)", "✅ Ceangailte le {0} (Strip #{1} gníomhach)",
+            "✅ Подключено к {0} (активен инсерт канала Strip #{1})");
+
+        AddB(m, "vm_stat_ready",
+            "Το Voicemeeter εντοπίστηκε — ενεργοποιήστε το παραπάνω πλαίσιο για άμεση σύνδεση.",
+            "Voicemeeter е открит на този ПК — включете отметката по-горе за директна връзка.",
+            "Voicemeeter pronađen na računalu — uključite opciju iznad za izravnu obradu.",
+            "Voicemeeter zaznan v računalniku — označite zgoraj za neposredno obdelavo.",
+            "„Voicemeeter“ aptiktas šiame PK — pažymėkite aukščiau tiesioginiam apdorojimui.",
+            "Voicemeeter atrasts šajā datorā — atzīmējiet augstāk tiešai apstrādei.",
+            "Voicemeeter tuvastati selles arvutis — märkige ülal otsetöötluse lubamiseks.",
+            "Voicemeeter havaittu tietokoneella — ota käyttöön yllä olevasta valinnasta.",
+            "Voicemeeter hittades på datorn — kryssa i ovan för direktbearbetning.",
+            "Voicemeeter fundet på denne pc — sæt flueben ovenfor for direkte behandling.",
+            "Voicemeeter instab fuq dan il-PC — ixgħel il-kaxxa hawn fuq għal konnessjoni diretta.",
+            "Aimsíodh Voicemeeter ar an ríomhaire seo — cuir tic thuas le haghaidh próiseála dírí.",
+            "Voicemeeter обнаружен на этом ПК — включите галочку выше для прямой работы.");
+
+        AddB(m, "vm_stat_none",
+            "Το Voicemeeter δεν είναι εγκατεστημένο (ενεργή τυπική λειτουργία WASAPI / VB-Cable).",
+            "Voicemeeter не е инсталиран на този ПК (работи стандартният режим WASAPI / VB-Cable).",
+            "Voicemeeter nije instaliran na ovom računalu (aktivan standardni WASAPI / VB-Cable način).",
+            "Voicemeeter ni nameščen v tem računalniku (aktiven standardni način WASAPI / VB-Cable).",
+            "„Voicemeeter“ neįdiegtas šiame PK (aktyvus standartinis WASAPI / VB-Cable režimas).",
+            "Voicemeeter nav instalēts šajā datorā (aktīvs standarta WASAPI / VB-Cable režīms).",
+            "Voicemeeter pole selles arvutis installitud (töötab tavaline WASAPI / VB-Cable režiim).",
+            "Voicemeeter ei ole asennettuna (tavallinen WASAPI / VB-Cable -tila käytössä).",
+            "Voicemeeter är inte installerat på denna dator (standardläge WASAPI / VB-Cable aktivt).",
+            "Voicemeeter er ikke installeret på denne pc (standard WASAPI / VB-Cable-tilstand aktiv).",
+            "Voicemeeter mhux installat fuq dan il-PC (modalità standard WASAPI / VB-Cable attiva).",
+            "Níl Voicemeeter suiteáilte ar an ríomhaire seo (gnáthmhód WASAPI / VB-Cable gníomhach).",
+            "Voicemeeter не установлен на этом ПК (работает стандартный режим WASAPI / VB-Cable).");
+
+        AddB(m, "vm_cbl_banner",
+            "🎛 Voicemeeter SDK ενεργό ({0}, Strip #{1}). Ο ήχος επεξεργάζεται απευθείας στο Voicemeeter.",
+            "🎛 Активен Voicemeeter SDK ({0}, Strip #{1}). Звукът се обработва директно във Voicemeeter.",
+            "🎛 Voicemeeter SDK aktivan ({0}, Strip #{1}). Zvuk se obrađuje izravno u Voicemeeteru.",
+            "🎛 Voicemeeter SDK aktiven ({0}, Strip #{1}). Zvok se obdeluje neposredno v Voicemeeterju.",
+            "🎛 „Voicemeeter SDK“ aktyvus ({0}, Strip #{1}). Garsas apdorojamas tiesiai „Voicemeeter“.",
+            "🎛 Voicemeeter SDK aktīvs ({0}, Strip #{1}). Skaņa tiek apstrādāta tieši Voicemeeter.",
+            "🎛 Voicemeeter SDK aktiivne ({0}, Strip #{1}). Heli töödeldakse otse Voicemeeteris.",
+            "🎛 Voicemeeter SDK käytössä ({0}, Strip #{1}). Ääni käsitellään suoraan Voicemeeterissä.",
+            "🎛 Voicemeeter SDK aktivt ({0}, Strip #{1}). Ljudet bearbetas direkt i Voicemeeter.",
+            "🎛 Voicemeeter SDK aktivt ({0}, Strip #{1}). Lyden behandles direkte i Voicemeeter.",
+            "🎛 Voicemeeter SDK attiv ({0}, Strip #{1}). L-awdjo qed jiġi pproċessat ġo Voicemeeter.",
+            "🎛 SDK Voicemeeter gníomhach ({0}, Strip #{1}). Fuaim á próiseáil go díreach i Voicemeeter.",
+            "🎛 Активен Voicemeeter SDK ({0}, Strip #{1}). Голос очищается напрямую внутри микшера Voicemeeter.");
+
+        AddB(m, "vm_err_not_installed",
+            "Το Voicemeeter δεν είναι εγκατεστημένο σε αυτόν τον υπολογιστή.", "Voicemeeter не е инсталиран на този компютър.", "Voicemeeter nije instaliran na ovom računalu.", "Voicemeeter ni nameščen v tem računalniku.",
+            "„Voicemeeter“ nėra įdiegtas šiame kompiuteryje.", "Voicemeeter šajā datorā nav instalēts.", "Voicemeeter pole selles arvutis installitud.", "Voicemeeter ei ole asennettuna tähän tietokoneeseen.",
+            "Voicemeeter är inte installerat på den här datorn.", "Voicemeeter er ikke installeret på denne computer.", "Voicemeeter mhux installat fuq dan il-kompjuter.", "Níl Voicemeeter suiteáilte ar an ríomhaire seo.",
+            "Voicemeeter не установлен на этом компьютере.");
+
+        AddB(m, "vm_err_login",
+            "Αδυναμία σύνδεσης στο Voicemeeter Audio API. Βεβαιωθείτε ότι το Voicemeeter εκτελείται.",
+            "Неуспешно свързване с Voicemeeter Audio API. Уверете се, че Voicemeeter е стартиран.",
+            "Nije moguće povezati se s Voicemeeter Audio API-jem. Provjerite je li Voicemeeter pokrenut.",
+            "Povezava z Voicemeeter Audio API ni uspela. Preverite, ali Voicemeeter teče.",
+            "Nepavyko prisijungti prie „Voicemeeter Audio API“. Įsitikinkite, kad „Voicemeeter“ paleistas.",
+            "Neizdevās savienoties ar Voicemeeter Audio API. Pārliecinieties, ka Voicemeeter ir palaists.",
+            "Voicemeeter Audio API-ga ühendumine ebaõnnestus. Veenduge, et Voicemeeter töötab.",
+            "Voicemeeter Audio API -yhteys epäonnistui. Varmista, että Voicemeeter on käynnissä.",
+            "Kunde inte ansluta till Voicemeeter Audio API. Kontrollera att Voicemeeter körs.",
+            "Kunne ikke oprette forbindelse til Voicemeeter Audio API. Sørg for, at Voicemeeter kører.",
+            "Ma setax jikkonnettja ma' Voicemeeter Audio API. Kun ċert li Voicemeeter huwa mixgħul.",
+            "Níorbh fhéidir ceangal le Voicemeeter Audio API. Cinntigh go bhfuil Voicemeeter ag rith.",
+            "Не удалось подключиться к Voicemeeter Audio API. Убедитесь, что Voicemeeter запущен.");
+
+        AddB(m, "vm_err_busy",
+            "Το Input Insert του Voicemeeter χρησιμοποιείται ήδη από: {0}", "Входният инсерт на Voicemeeter вече се използва от: {0}", "Ulazni insert Voicemeetera već koristi: {0}", "Vhodni insert Voicemeeterja že uporablja: {0}",
+            "„Voicemeeter“ įvesties insertą jau naudoja: {0}", "Voicemeeter ieejas insertu jau izmanto: {0}", "Voicemeeteri sisend-insert on juba kasutusel: {0}", "Voicemeeter-tuloinserttiä käyttää jo: {0}",
+            "Voicemeeter Input Insert används redan av: {0}", "Voicemeeter Input Insert bruges allerede af: {0}", "L-Input Insert ta' Voicemeeter diġà qed jintuża minn: {0}", "Tá Insert Ionchuir Voicemeeter in úsáid cheana ag: {0}",
+            "Входной инсерт Voicemeeter уже занят приложением: {0}");
     }
 }

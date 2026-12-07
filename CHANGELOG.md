@@ -1,3 +1,21 @@
+## What's New in v1.0.8 (EN)
+
+### Added
+* **Direct Voicemeeter Audio SDK Integration (`⚙ Settings`):** Added native support for processing microphone channels (`Strip #1–#5`) directly inside **Voicemeeter** (*Standard*, *Banana*, and *Potato*) via the official **Voicemeeter Remote Audio Callback API (`Voicemeeter-SDK`)**—automatically activating the strip insert (`Patch.insert`) with zero VB-Cable routing needed.
+* **Optional Launch on Windows Startup (Disabled by Default):** Added a **Start SoloVoice AI automatically when Windows starts** checkbox in both **⚙ Settings** and the **Setup Installer** (unchecked / disabled by default on fresh installs and updates; starts quietly in the system tray when enabled).
+* **Complete Open-Source License & Developer Attribution Notices:** Added full third-party open-source license texts and developer credits in [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) and [`CREDITS.md`](CREDITS.md) (bundled in both the repository and installed application directory).
+
+---
+
+## Что нового в v1.0.8 (RU)
+
+### Добавлено
+* **Прямая поддержка Voicemeeter Audio SDK (`⚙ Настройки`):** Добавлена нативная обработка микрофонного канала (`Strip #1–#5`) напрямую внутри микшера **Voicemeeter** (*Standard*, *Banana*, *Potato*) через официальный **Voicemeeter Remote Audio Callback API (`Voicemeeter-SDK`)** с автоматическим включением точки разрыва (`Patch.insert`) без необходимости использовать виртуальный кабель VB-Cable.
+* **Опциональный автозапуск вместе с Windows (по умолчанию выключен):** В окно **«⚙ Настройки»** и в **установщик (`SoloVoice_AI_Setup.exe`)** добавлена галочка автоматического запуска SoloVoice AI при входе в систему (по умолчанию **выключена** как после чистой установки, так и после обновления; при включении тихо запускает приложение в трей).
+* **Полный перечень открытых лицензий и благодарностей авторам:** В репозиторий и в папку установленной программы добавлены полные тексты лицензий (`Apache 2.0`, `BSD 3-Clause`, `MIT`) и упоминания всех разработчиков используемых открытых библиотек, моделей и SDK в файлах [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) и [`CREDITS.md`](CREDITS.md).
+
+---
+
 ## What's New in v1.0.7 (EN)
 
 ### Added
