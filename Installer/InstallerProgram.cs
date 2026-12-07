@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -16,9 +17,9 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("SoloVoice AI Setup")]
 [assembly: AssemblyProduct("SoloVoice AI")]
-[assembly: AssemblyDescription("SoloVoice AI Multilingual Installer & Updater")]
-[assembly: AssemblyVersion("1.0.5.0")]
-[assembly: AssemblyFileVersion("1.0.5.0")]
+[assembly: AssemblyDescription("SoloVoice AI Multilingual Installer & Updater (26 Languages)")]
+[assembly: AssemblyVersion("1.0.6.0")]
+[assembly: AssemblyFileVersion("1.0.6.0")]
 
 namespace SoloVoiceSetup
 {
@@ -46,12 +47,32 @@ namespace SoloVoiceSetup
             new SetupLangOption("en", "English"),
             new SetupLangOption("uk", "Українська (Ukrainian)"),
             new SetupLangOption("cs", "Čeština (Czech)"),
-            new SetupLangOption("ru", "Русский (Russian)"),
+            new SetupLangOption("sk", "Slovenčina (Slovak)"),
             new SetupLangOption("pl", "Polski (Polish)"),
             new SetupLangOption("de", "Deutsch (German)"),
+            new SetupLangOption("fr", "Français (French)"),
             new SetupLangOption("es", "Español (Spanish)"),
-            new SetupLangOption("fr", "Français (French)")
+            new SetupLangOption("it", "Italiano (Italian)"),
+            new SetupLangOption("pt", "Português (Portuguese)"),
+            new SetupLangOption("nl", "Nederlands (Dutch)"),
+            new SetupLangOption("ro", "Română (Romanian)"),
+            new SetupLangOption("hu", "Magyar (Hungarian)"),
+            new SetupLangOption("el", "Ελληνικά (Greek)"),
+            new SetupLangOption("bg", "Български (Bulgarian)"),
+            new SetupLangOption("hr", "Hrvatski (Croatian)"),
+            new SetupLangOption("sl", "Slovenščina (Slovenian)"),
+            new SetupLangOption("lt", "Lietuvių (Lithuanian)"),
+            new SetupLangOption("lv", "Latviešu (Latvian)"),
+            new SetupLangOption("et", "Eesti (Estonian)"),
+            new SetupLangOption("fi", "Suomi (Finnish)"),
+            new SetupLangOption("sv", "Svenska (Swedish)"),
+            new SetupLangOption("da", "Dansk (Danish)"),
+            new SetupLangOption("mt", "Malti (Maltese)"),
+            new SetupLangOption("ga", "Gaeilge (Irish)"),
+            new SetupLangOption("ru", "Русский (Russian)")
         };
+
+        private static readonly Dictionary<string, string[]> Table = BuildTable();
 
         public static string NormalizeCode(string raw)
         {
@@ -62,12 +83,15 @@ namespace SoloVoiceSetup
             if (raw.Length > 2) raw = raw.Substring(0, 2);
 
             if (raw == "uk" || raw == "ua") return "uk";
-            if (raw == "cs" || raw == "cz" || raw == "sk") return "cs";
+            if (raw == "cs" || raw == "cz") return "cs";
+            if (raw == "el" || raw == "gr") return "el";
+            if (raw == "hr" || raw == "bs") return "hr";
             if (raw == "ru" || raw == "be" || raw == "kk") return "ru";
-            if (raw == "pl") return "pl";
-            if (raw == "de") return "de";
-            if (raw == "es") return "es";
-            if (raw == "fr") return "fr";
+
+            for (int i = 0; i < Languages.Length; i++)
+            {
+                if (Languages[i].Code == raw) return raw;
+            }
             return "en";
         }
 
@@ -81,22 +105,416 @@ namespace SoloVoiceSetup
             return 0;
         }
 
-        public static string T(string code, string ru, string en, string uk, string cs, string pl, string de, string es, string fr)
+        public static string Get(string code, string key)
         {
-            if (code == "ru") return ru;
-            if (code == "uk") return uk;
-            if (code == "cs") return cs;
-            if (code == "pl") return pl;
-            if (code == "de") return de;
-            if (code == "es") return es;
-            if (code == "fr") return fr;
-            return en;
+            string[] arr;
+            if (Table.TryGetValue(key, out arr) && arr != null && arr.Length > 0)
+            {
+                int idx = IndexOfCode(code);
+                if (idx >= 0 && idx < arr.Length && !string.IsNullOrEmpty(arr[idx]))
+                    return arr[idx];
+                return arr[0];
+            }
+            return key;
+        }
+
+        public static bool VerifyTable()
+        {
+            foreach (KeyValuePair<string, string[]> kv in Table)
+            {
+                if (kv.Value == null || kv.Value.Length != Languages.Length)
+                    return false;
+                for (int i = 0; i < kv.Value.Length; i++)
+                {
+                    if (string.IsNullOrWhiteSpace(kv.Value[i]))
+                        return false;
+                }
+            }
+            return true;
+        }
+
+        private static Dictionary<string, string[]> BuildTable()
+        {
+            var d = new Dictionary<string, string[]>(StringComparer.Ordinal);
+
+            // Order: en, uk, cs, sk, pl, de, fr, es, it, pt, nl, ro, hu, el, bg, hr, sl, lt, lv, et, fi, sv, da, mt, ga, ru
+            d["sel_title"] = new string[] {
+                "Select Language", "Оберіть мову", "Vyberte jazyk", "Vyberte jazyk", "Wybierz język", "Sprache wählen", "Choisir la langue", "Seleccionar idioma",
+                "Seleziona lingua", "Selecionar idioma", "Taal kiezen", "Selectați limba", "Nyelv kiválasztása", "Επιλέξτε γλώσσα", "Изберете език", "Odaberite jezik",
+                "Izberite jezik", "Pasirinkite kalbą", "Izvēlieties valodu", "Valige keel", "Valitse kieli", "Välj språk", "Vælg sprog", "Agħżel il-Lingwa", "Roghnaigh Teanga", "Выберите язык"
+            };
+            d["sel_hint"] = new string[] {
+                "This language will be used for Setup and inside the SoloVoice AI application:",
+                "Ця мова використовуватиметься в установнику та в самій програмі SoloVoice AI:",
+                "Tento jazyk bude použit v instalátoru i přímo v aplikaci SoloVoice AI:",
+                "Tento jazyk sa použije v inštalátore aj priamo v aplikácii SoloVoice AI:",
+                "Ten język będzie używany w instalatorze oraz w aplikacji SoloVoice AI:",
+                "Diese Sprache wird im Setup und in der Anwendung SoloVoice AI verwendet:",
+                "Cette langue sera utilisée pour l'installation et dans SoloVoice AI :",
+                "Este idioma se usará en el instalador y dentro de SoloVoice AI:",
+                "Questa lingua verrà usata nell'installazione e nell'app SoloVoice AI:",
+                "Este idioma será usado no instalador e na aplicação SoloVoice AI:",
+                "Deze taal wordt gebruikt tijdens de installatie en in SoloVoice AI:",
+                "Această limbă va fi folosită în instalator și în aplicația SoloVoice AI:",
+                "Ez a nyelv lesz használva a telepítőben és a SoloVoice AI programban:",
+                "Αυτή η γλώσσα θα χρησιμοποιηθεί στην εγκατάσταση και στην εφαρμογή SoloVoice AI:",
+                "Този език ще се използва в инсталатора и в приложението SoloVoice AI:",
+                "Ovaj jezik koristit će se u instalaciji i unutar aplikacije SoloVoice AI:",
+                "Ta jezik bo uporabljen v namestitvenem programu in v aplikaciji SoloVoice AI:",
+                "Ši kalba bus naudojama diegimo programoje ir „SoloVoice AI“ programėlėje:",
+                "Šī valoda tiks izmantota instalētājā un lietotnē SoloVoice AI:",
+                "Seda keelt kasutatakse nii paigaldajas kui ka rakenduses SoloVoice AI:",
+                "Tätä kieltä käytetään asennusohjelmassa ja SoloVoice AI -sovelluksessa:",
+                "Detta språk används i installationsprogrammet och i SoloVoice AI:",
+                "Dette sprog bruges i installationsprogrammet og i SoloVoice AI:",
+                "Din il-lingwa tintuża fis-Setup u fl-applikazzjoni SoloVoice AI:",
+                "Úsáidfear an teanga seo sa Suiteálaí agus laistigh d'fheidhmchlár SoloVoice AI:",
+                "Этот язык будет использоваться в установщике и в самом приложении SoloVoice AI:"
+            };
+            d["btn_continue"] = new string[] {
+                "Continue", "Продовжити", "Pokračovat", "Pokračovať", "Dalej", "Weiter", "Continuer", "Continuar",
+                "Continua", "Continuar", "Doorgaan", "Continuă", "Tovább", "Συνέχεια", "Продължи", "Nastavi",
+                "Nadaljuj", "Tęsti", "Turpināt", "Jätka", "Jatka", "Fortsätt", "Fortsæt", "Kompli", "Lean ort", "Продолжить"
+            };
+            d["btn_cancel"] = new string[] {
+                "Cancel", "Скасувати", "Zrušit", "Zrušiť", "Anuluj", "Abbrechen", "Annuler", "Cancelar",
+                "Annulla", "Cancelar", "Annuleren", "Anulare", "Mégse", "Ακύρωση", "Отказ", "Odustani",
+                "Prekliči", "Atšaukti", "Atcelt", "Tühista", "Peruuta", "Avbryt", "Annuller", "Ikkanċella", "Cealaigh", "Отмена"
+            };
+            d["upd_title"] = new string[] {
+                "Update SoloVoice AI", "Оновлення SoloVoice AI", "Aktualizace SoloVoice AI", "Aktualizácia SoloVoice AI",
+                "Aktualizacja SoloVoice AI", "SoloVoice AI aktualisieren", "Mettre à jour SoloVoice AI", "Actualizar SoloVoice AI",
+                "Aggiorna SoloVoice AI", "Atualizar SoloVoice AI", "SoloVoice AI bijwerken", "Actualizare SoloVoice AI",
+                "SoloVoice AI frissítése", "Ενημέρωση SoloVoice AI", "Обновяване на SoloVoice AI", "Ažuriranje SoloVoice AI",
+                "Posodobitev SoloVoice AI", "Atnaujinti SoloVoice AI", "Atjaunināt SoloVoice AI", "Uuenda SoloVoice AI",
+                "Päivitä SoloVoice AI", "Uppdatera SoloVoice AI", "Opdater SoloVoice AI", "Aġġorna SoloVoice AI",
+                "Nuashonraigh SoloVoice AI", "Обновление SoloVoice AI"
+            };
+            d["upd_sub"] = new string[] {
+                "Existing installation found — updating without resetting your voice profile or settings",
+                "Знайдено встановлену версію — оновимо без скидання голосового профілю та налаштувань",
+                "Nalezena nainstalovaná verze — aktualizujeme bez smazání hlasového profilu a nastavení",
+                "Nájdená nainštalovaná verzia — aktualizujeme bez vymazania hlasového profilu a nastavení",
+                "Wykryto zainstalowaną wersję — aktualizacja zachowa profil głosowy i ustawienia",
+                "Installation gefunden — Update ohne Verlust Ihres Stimmprofils und Ihrer Einstellungen",
+                "Installation détectée — mise à jour en conservant votre profil vocal et vos réglages",
+                "Instalación detectada — se actualizará conservando su perfil de voz y ajustes",
+                "Installazione rilevata — aggiornamento senza perdere profilo vocale e impostazioni",
+                "Instalação detetada — atualização mantendo o perfil de voz e definições",
+                "Bestaande installatie gevonden — bijwerken met behoud van stemprofiel en instellingen",
+                "Instalare existentă găsită — actualizare fără resetarea profilului vocal și a setărilor",
+                "Meglévő telepítés található — frissítés a hangprofil és beállítások megtartásával",
+                "Βρέθηκε εγκατάσταση — ενημέρωση με διατήρηση του προφίλ φωνής και των ρυθμίσεων",
+                "Намерена е инсталирана версия — обновяване със запазване на гласовия профил и настройките",
+                "Pronađena postojeća instalacija — ažuriranje uz očuvanje glasovnog profila i postavki",
+                "Najdena obstoječa namestitev — posodobitev z ohranitvijo glasovnega profila in nastavitev",
+                "Rasta įdiegta versija — atnaujinama išsaugant balso profilį ir nustatymus",
+                "Atrasta esoša instalācija — atjaunināšana, saglabājot balss profilu un iestatījumus",
+                "Leiti olemasolev paigaldus — uuendamine hääleprofiili ja seadeid säilitades",
+                "Aiempi asennus löytyi — päivitetään säilyttäen ääniprofiili ja asetukset",
+                "Befintlig installation hittades — uppdaterar med bibehållen röstprofil och inställningar",
+                "Eksisterende installation fundet — opdaterer uden at nulstille stemmeprofil og indstillinger",
+                "Instab programm installat — aġġornament mingħajr telf tal-profil tal-vuċi u s-settings",
+                "Aimsíodh suiteáil — ag nuashonrú gan do phróifíl gutha ná socruithe a athshocrú",
+                "Найдена установленная версия — обновим без сброса голосового профиля и настроек"
+            };
+            d["upd_folder"] = new string[] {
+                "Installed application folder:", "Встановлена папка програми:", "Nainstalovaná složka aplikace:", "Nainštalovaný priečinok aplikácie:",
+                "Zainstalowany folder programu:", "Installierter Programmordner:", "Dossier de l'application installée :", "Carpeta de la aplicación instalada:",
+                "Cartella applicazione installata:", "Pasta da aplicação instalada:", "Geïnstalleerde programmamap:", "Dosarul aplicației instalate:",
+                "Telepített alkalmazás mappája:", "Φάκελος εγκατεστημένης εφαρμογής:", "Папка на инсталираната програма:", "Mapa instalirane aplikacije:",
+                "Mapa nameščene aplikacije:", "Įdiegtos programos aplankas:", "Instalētās lietotnes mape:", "Paigaldatud rakenduse kaust:",
+                "Asennetun sovelluksen kansio:", "Installerad programmapp:", "Installeret programmappe:", "Folder tal-applikazzjoni installata:",
+                "Fillteán an fheidhmchláir shuiteáilte:", "Установленная папка программы:"
+            };
+            d["upd_space"] = new string[] {
+                "In-place update mode: only application binaries will be updated.",
+                "Режим оновлення: будуть оновлені лише файли програми.",
+                "Režim aktualizace: budou aktualizovány pouze soubory aplikace.",
+                "Režim aktualizácie: aktualizujú sa iba súbory aplikácie.",
+                "Tryb aktualizacji: zostaną zaktualizowane tylko pliki programu.",
+                "Update-Modus: Es werden nur die Programmdateien aktualisiert.",
+                "Mode mise à jour : seuls les fichiers de l'application seront mis à jour.",
+                "Modo de actualización: solo se actualizarán los archivos del programa.",
+                "Modalità aggiornamento: verranno aggiornati solo i file del programma.",
+                "Modo de atualização: apenas os ficheiros da aplicação serão atualizados.",
+                "Updatemodus: alleen programmabestanden worden bijgewerkt.",
+                "Mod actualizare: vor fi actualizate doar fișierele programului.",
+                "Frissítési mód: csak a programfájlok frissülnek.",
+                "Λειτουργία ενημέρωσης: θα ενημερωθούν μόνο τα αρχεία της εφαρμογής.",
+                "Режим на обновяване: ще бъдат обновени само файловете на програмата.",
+                "Način ažuriranja: ažurirat će se samo datoteke aplikacije.",
+                "Način posodobitve: posodobljeni bodo samo programski podatki.",
+                "Atnaujinimo režimas: bus atnaujinti tik programos failai.",
+                "Atjaunināšanas režīms: tiks atjaunināti tikai lietotnes faili.",
+                "Uuendusrežiim: uuendatakse ainult rakenduse faile.",
+                "Päivitystila: vain sovellustiedostot päivitetään.",
+                "Uppdateringsläge: endast programfiler uppdateras.",
+                "Opdateringstilstand: kun programfiler opdateres.",
+                "Modalità ta' aġġornament: il-fajls tal-programm biss jiġu aġġornati.",
+                "Mód nuashonraithe: ní nuashonrófar ach comhaid an fheidhmchláir.",
+                "Режим обновления: будут обновлены только файлы приложения."
+            };
+            d["upd_launch"] = new string[] {
+                "Launch updated SoloVoice AI", "Запустити оновлений SoloVoice AI", "Spustit aktualizovaný SoloVoice AI", "Spustiť aktualizovaný SoloVoice AI",
+                "Uruchom zaktualizowany SoloVoice AI", "SoloVoice AI nach Update starten", "Lancer SoloVoice AI mis à jour", "Iniciar SoloVoice AI actualizado",
+                "Avvia SoloVoice AI aggiornato", "Iniciar SoloVoice AI atualizado", "Bijgewerkte SoloVoice AI starten", "Pornește SoloVoice AI actualizat",
+                "Frissített SoloVoice AI indítása", "Εκκίνηση ενημερωμένου SoloVoice AI", "Стартирай обновения SoloVoice AI", "Pokreni ažurirani SoloVoice AI",
+                "Zaženi posodobljeni SoloVoice AI", "Paleisti atnaujintą SoloVoice AI", "Palaist atjaunināto SoloVoice AI", "Käivita uuendatud SoloVoice AI",
+                "Käynnistä päivitetty SoloVoice AI", "Starta uppdaterad SoloVoice AI", "Start opdateret SoloVoice AI", "Iftaħ SoloVoice AI aġġornat",
+                "Seol SoloVoice AI nuashonraithe", "Запустить обновлённый SoloVoice AI"
+            };
+            d["inst_title"] = new string[] {
+                "SoloVoice AI Setup", "Встановлення SoloVoice AI", "Instalace SoloVoice AI", "Inštalácia SoloVoice AI",
+                "Instalacja SoloVoice AI", "SoloVoice AI Setup", "Installation de SoloVoice AI", "Instalación de SoloVoice AI",
+                "Installazione di SoloVoice AI", "Instalação do SoloVoice AI", "SoloVoice AI Installatie", "Instalare SoloVoice AI",
+                "SoloVoice AI telepítése", "Εγκατάσταση SoloVoice AI", "Инсталиране на SoloVoice AI", "Instalacija SoloVoice AI",
+                "Namestitev SoloVoice AI", "SoloVoice AI diegimas", "SoloVoice AI instalēšana", "SoloVoice AI paigaldamine",
+                "SoloVoice AI -asennus", "Installation av SoloVoice AI", "Installation af SoloVoice AI", "Installazzjoni ta' SoloVoice AI",
+                "Suiteáil SoloVoice AI", "Установка SoloVoice AI"
+            };
+            d["inst_sub"] = new string[] {
+                "Real-time AI voice isolation and noise suppression",
+                "ШІ-ізоляція голосу та шумозаглушення в реальному часі",
+                "AI izolace hlasu a potlačení šumu v reálném čase",
+                "AI izolácia hlasu a potlačenie šumu v reálnom čase",
+                "Izolacja głosu AI i redukcja szumów w czasie rzeczywistym",
+                "Echtzeit-KI-Stimmisolierung und Rauschunterdrückung",
+                "Isolation vocale IA et réduction du bruit en temps réel",
+                "Aislamiento de voz y supresión de ruido con IA en tiempo real",
+                "Isolamento vocale IA e riduzione del rumore in tempo reale",
+                "Isolamento de voz IA e supressão de ruído em tempo real",
+                "Real-time AI-stemisolatie en ruisonderdrukking",
+                "Izolare vocală AI și reducere a zgomotului în timp real",
+                "Valós idejű MI hangizoláció és zajszűrés",
+                "AI απομόνωση φωνής και καταστολή θορύβου σε πραγματικό χρόνο",
+                "AI изолиране на глас и шумопотискане в реално време",
+                "AI izolacija glasa i uklanjanje buke u stvarnom vremenu",
+                "AI izolacija glasu in odpravljanje šuma v realnem času",
+                "DI balso izoliavimas ir triukšmo slopinimas realiuoju laiku",
+                "MI balss izolācija un trokšņu slāpēšana reāllaikā",
+                "Reaalajas AI hääle isoleerimine ja mürasummutus",
+                "Reaaliaikainen tekoäly-ääneneristys ja melunvaimennus",
+                "AI-röstisolering och brusreducering i realtid",
+                "AI-stemmeisolering og støjreduktion i realtid",
+                "Iżolament tal-vuċi AI u tnaqqis tal-istorbju f'ħin reali",
+                "Aonrú gutha AI agus cosc torainn i bhfíor-am",
+                "Изоляция голоса и шумоподавление в реальном времени"
+            };
+            d["inst_folder"] = new string[] {
+                "Installation folder:", "Папка встановлення:", "Složka instalace:", "Priečinok inštalácie:",
+                "Folder instalacji:", "Installationsordner:", "Dossier d'installation :", "Carpeta de instalación:",
+                "Cartella di installazione:", "Pasta de instalação:", "Installatiemap:", "Dosar de instalare:",
+                "Telepítési mappa:", "Φάκελος εγκατάστασης:", "Папка за инсталиране:", "Mapa za instalaciju:",
+                "Namestitvena mapa:", "Diegimo aplankas:", "Instalācijas mape:", "Paigalduskaust:",
+                "Asennuskansio:", "Installationsmapp:", "Installationsmappe:", "Folder tal-installazzjoni:",
+                "Fillteán suiteála:", "Папка установки:"
+            };
+            d["btn_browse"] = new string[] {
+                "Browse...", "Огляд...", "Procházet...", "Prehľadávať...", "Przeglądaj...", "Durchsuchen...", "Parcourir...", "Examinar...",
+                "Sfoglia...", "Procurar...", "Bladeren...", "Răsfoire...", "Tallózás...", "Αναζήτηση...", "Преглед...", "Odaberi...",
+                "Prebrskaj...", "Naršyti...", "Pārlūkot...", "Sirvi...", "Selaa...", "Bläddra...", "Gennemse...", "Fittex...", "Brabhsáil...", "Обзор..."
+            };
+            d["inst_space"] = new string[] {
+                "Required disk space: ~45 MB", "Потрібно вільного місця на диску: ~45 МБ", "Potřebné volné místo na disku: ~45 MB", "Potrebné voľné miesto na disku: ~45 MB",
+                "Wymagane wolne miejsce na dysku: ~45 MB", "Erforderlicher Speicherplatz: ~45 MB", "Espace disque requis : ~45 Mo", "Espacio requerido en disco: ~45 MB",
+                "Spazio su disco richiesto: ~45 MB", "Espaço em disco necessário: ~45 MB", "Vereiste schijfruimte: ~45 MB", "Spațiu necesar pe disc: ~45 MB",
+                "Szükséges lemezterület: ~45 MB", "Απαιτούμενος χώρος στον δίσκο: ~45 MB", "Необходимо свободно място: ~45 МБ", "Potreban prostor na disku: ~45 MB",
+                "Potreben prostor na disku: ~45 MB", "Reikalinga vieta diske: ~45 MB", "Nepieciešamā vieta diskā: ~45 MB", "Vajalik kettaruum: ~45 MB",
+                "Tarvittava levytila: ~45 Mt", "Erforderligt diskutrymme: ~45 MB", "Påkrævet diskplads: ~45 MB", "Spazju meħtieġ: ~45 MB",
+                "Spás diosca riachtanach: ~45 MB", "Требуется свободного места на диске: ~45 МБ"
+            };
+            d["chk_desktop"] = new string[] {
+                "Create a desktop shortcut", "Створити ярлик на робочому столі", "Vytvořit zástupce na ploše", "Vytvoriť odkaz na pracovnej ploche",
+                "Utwórz skrót na pulpicie", "Desktop-Verknüpfung erstellen", "Créer un raccourci sur le Bureau", "Crear acceso directo en el escritorio",
+                "Crea collegamento sul desktop", "Criar atalho no Ambiente de Trabalho", "Snelkoppeling op bureaublad maken", "Creează scurtătură pe Desktop",
+                "Parancsikon létrehozása az Asztalon", "Δημιουργία συντόμευσης στην επιφάνεια εργασίας", "Създай пряк път на работния плот", "Stvori prečac na radnoj površini",
+                "Ustvari bližnjico na namizju", "Sukurti nuorodą darbalaukyje", "Izveidot saīsni darbvirsmai", "Loo otsetee töölauale",
+                "Luo pikakuvake työpöydälle", "Skapa en genväg på skrivbordet", "Opret genvej på skrivebordet", "Oħloq shortcut fuq id-Desktop",
+                "Cruthaigh aicearra ar an Deasc", "Создать ярлык на рабочем столе"
+            };
+            d["chk_startmenu"] = new string[] {
+                "Create a Start Menu shortcut", "Створити ярлик у меню «Пуск»", "Vytvořit zástupce v nabídce Start", "Vytvoriť odkaz v ponuke Štart",
+                "Utwórz skrót w menu Start", "Startmenü-Verknüpfung erstellen", "Créer un raccourci dans le menu Démarrer", "Crear acceso directo en el menú Inicio",
+                "Crea collegamento nel menu Start", "Criar atalho no menu Iniciar", "Snelkoppeling in menu Start maken", "Creează scurtătură în meniul Start",
+                "Parancsikon létrehozása a Start menüben", "Δημιουργία συντόμευσης στο μενού Έναρξη", "Създай пряк път в менюто „Старт“", "Stvori prečac u izborniku Start",
+                "Ustvari bližnjico v meniju Start", "Sukurti nuorodą meniu „Pradėti“", "Izveidot saīsni izvēlnē Sākt", "Loo otsetee menüüsse Start",
+                "Luo pikakuvake Käynnistä-valikkoon", "Skapa en genväg i Start-menyn", "Opret genvej i menuen Start", "Oħloq shortcut fil-Menu Start",
+                "Cruthaigh aicearra sa Roghchlár Tosaigh", "Создать ярлык в меню «Пуск»"
+            };
+            d["inst_launch"] = new string[] {
+                "Launch SoloVoice AI after installation", "Запустити SoloVoice AI після встановлення", "Spustit SoloVoice AI po instalaci", "Spustiť SoloVoice AI po inštalácii",
+                "Uruchom SoloVoice AI po instalacji", "SoloVoice AI nach der Installation starten", "Lancer SoloVoice AI après l'installation", "Iniciar SoloVoice AI al finalizar",
+                "Avvia SoloVoice AI al termine", "Iniciar SoloVoice AI após a instalação", "SoloVoice AI starten na installatie", "Pornește SoloVoice AI după instalare",
+                "SoloVoice AI indítása a telepítés után", "Εκκίνηση SoloVoice AI μετά την εγκατάσταση", "Стартирай SoloVoice AI след инсталацията", "Pokreni SoloVoice AI nakon instalacije",
+                "Zaženi SoloVoice AI po namestitvi", "Paleisti SoloVoice AI po įdiegimo", "Palaist SoloVoice AI pēc instalēšanas", "Käivita SoloVoice AI pärast paigaldamist",
+                "Käynnistä SoloVoice AI asennuksen jälkeen", "Starta SoloVoice AI efter installationen", "Start SoloVoice AI efter installationen", "Iftaħ SoloVoice AI wara l-installazzjoni",
+                "Seol SoloVoice AI tar éis na suiteála", "Запустить SoloVoice AI после установки"
+            };
+            d["chk_dotnet"] = new string[] {
+                "Install Microsoft .NET 9.0 Desktop Runtime (required)",
+                "Встановити Microsoft .NET 9.0 Desktop Runtime (необхідно для роботи)",
+                "Nainstalovat Microsoft .NET 9.0 Desktop Runtime (vyžadováno)",
+                "Nainštalovať Microsoft .NET 9.0 Desktop Runtime (vyžadované)",
+                "Zainstaluj Microsoft .NET 9.0 Desktop Runtime (wymagane)",
+                "Microsoft .NET 9.0 Desktop Runtime installieren (erforderlich)",
+                "Installer Microsoft .NET 9.0 Desktop Runtime (requis)",
+                "Instalar Microsoft .NET 9.0 Desktop Runtime (obligatorio)",
+                "Installa Microsoft .NET 9.0 Desktop Runtime (richiesto)",
+                "Instalar Microsoft .NET 9.0 Desktop Runtime (necessário)",
+                "Microsoft .NET 9.0 Desktop Runtime installeren (vereist)",
+                "Instalează Microsoft .NET 9.0 Desktop Runtime (necesar)",
+                "Microsoft .NET 9.0 Desktop Runtime telepítése (szükséges)",
+                "Εγκατάσταση Microsoft .NET 9.0 Desktop Runtime (απαιτείται)",
+                "Инсталирай Microsoft .NET 9.0 Desktop Runtime (задължително)",
+                "Instaliraj Microsoft .NET 9.0 Desktop Runtime (obavezno)",
+                "Namesti Microsoft .NET 9.0 Desktop Runtime (zahtevano)",
+                "Įdiegti Microsoft .NET 9.0 Desktop Runtime (būtina)",
+                "Instalēt Microsoft .NET 9.0 Desktop Runtime (nepieciešams)",
+                "Installi Microsoft .NET 9.0 Desktop Runtime (nõutav)",
+                "Asenna Microsoft .NET 9.0 Desktop Runtime (vaaditaan)",
+                "Installera Microsoft .NET 9.0 Desktop Runtime (krävs)",
+                "Installer Microsoft .NET 9.0 Desktop Runtime (påkrævet)",
+                "Installa Microsoft .NET 9.0 Desktop Runtime (meħtieġ)",
+                "Suiteáil Microsoft .NET 9.0 Desktop Runtime (riachtanach)",
+                "Установить Microsoft .NET 9.0 Desktop Runtime (необходимо для работы)"
+            };
+            d["btn_finish"] = new string[] {
+                "Finish ✔", "Готово ✔", "Dokončit ✔", "Dokončiť ✔", "Zakończ ✔", "Fertig ✔", "Terminer ✔", "Finalizar ✔",
+                "Fine ✔", "Concluir ✔", "Voltooien ✔", "Finalizare ✔", "Befejezés ✔", "Τέλος ✔", "Готово ✔", "Završi ✔",
+                "Končaj ✔", "Baigti ✔", "Pabeigt ✔", "Valmis ✔", "Valmis ✔", "Slutför ✔", "Afslut ✔", "Lest ✔", "Críochnaigh ✔", "Готово ✔"
+            };
+            d["upd_done"] = new string[] {
+                "Update installed successfully!", "Оновлення успішно встановлено!", "Aktualizace byla úspěšně nainstalována!", "Aktualizácia bola úspešne nainštalovaná!",
+                "Aktualizacja zainstalowana pomyślnie!", "Update erfolgreich installiert!", "Mise à jour installée avec succès !", "¡Actualización instalada correctamente!",
+                "Aggiornamento installato con successo!", "Atualização instalada com sucesso!", "Update succesvol geïnstalleerd!", "Actualizarea a fost instalată cu succes!",
+                "A frissítés sikeresen telepítve!", "Η ενημέρωση εγκαταστάθηκε επιτυχώς!", "Обновлението е инсталирано успешно!", "Ažuriranje uspješno instalirano!",
+                "Posodobitev je bila uspešno nameščena!", "Atnaujinimas sėkmingai įdiegtas!", "Atjauninājums veiksmīgi instalēts!", "Uuendus on edukalt paigaldatud!",
+                "Päivitys asennettiin onnistuneesti!", "Uppdateringen har installerats!", "Opdateringen blev installeret!", "L-aġġornament ġie installat b'suċċess!",
+                "Suiteáladh an nuashonrú go rathúil!", "Обновление успешно установлено!"
+            };
+            d["inst_done"] = new string[] {
+                "Installation completed successfully.", "Встановлення успішно завершено.", "Instalace byla úspěšně dokončena.", "Inštalácia bola úspešne dokončená.",
+                "Instalacja zakończona pomyślnie.", "Installation erfolgreich abgeschlossen.", "Installation terminée avec succès.", "Instalación completada correctamente.",
+                "Installazione completata con successo.", "Instalação concluída com sucesso.", "Installatie succesvol voltooid.", "Instalarea s-a finalizat cu succes.",
+                "A telepítés sikeresen befejeződött.", "Η εγκατάσταση ολοκληρώθηκε επιτυχώς.", "Инсталацията завърши успешно.", "Instalacija je uspješno završena.",
+                "Namestitev je bila uspešno končana.", "Diegimas sėkmingai baigtas.", "Instalēšana veiksmīgi pabeigta.", "Paigaldamine on edukalt lõpule viidud.",
+                "Asennus valmistui onnistuneesti.", "Installationen har slutförts.", "Installationen er fuldført.", "L-installazzjoni tlestiet b'suċċess.",
+                "Críochnaíodh an tsuiteáil go rathúil.", "Установка успешно завершена."
+            };
+            d["btn_update"] = new string[] {
+                "Update", "Оновити", "Aktualizovat", "Aktualizovať", "Aktualizuj", "Aktualisieren", "Mettre à jour", "Actualizar",
+                "Aggiorna", "Atualizar", "Bijwerken", "Actualizează", "Frissítés", "Ενημέρωση", "Обнови", "Ažuriraj",
+                "Posodobi", "Atnaujinti", "Atjaunināt", "Uuenda", "Päivitä", "Uppdatera", "Opdater", "Aġġorna", "Nuashonraigh", "Обновить"
+            };
+            d["btn_install"] = new string[] {
+                "Install", "Встановити", "Instalovat", "Inštalovať", "Zainstaluj", "Installieren", "Installer", "Instalar",
+                "Installa", "Instalar", "Installeren", "Instalează", "Telepítés", "Εγκατάσταση", "Инсталирай", "Instaliraj",
+                "Namesti", "Įdiegti", "Instalēt", "Installi", "Asenna", "Installera", "Installer", "Installa", "Suiteáil", "Установить"
+            };
+            d["click_upd"] = new string[] {
+                "Click 'Update' to continue.", "Натисніть «Оновити», щоб продовжити.", "Klikněte na „Aktualizovat“ pro pokračování.", "Kliknite na „Aktualizovať“ pre pokračovanie.",
+                "Kliknij „Aktualizuj”, aby kontynuować.", "Klicken Sie auf „Aktualisieren“, um fortzufahren.", "Cliquez sur « Mettre à jour » pour continuer.", "Pulse «Actualizar» para continuar.",
+                "Clicca su «Aggiorna» per continuare.", "Clique em «Atualizar» para continuar.", "Klik op 'Bijwerken' om door te gaan.", "Apăsați «Actualizează» pentru a continua.",
+                "Kattintson a „Frissítés” gombra a folytatáshoz.", "Πατήστε «Ενημέρωση» για συνέχεια.", "Натиснете „Обнови“, за да продължите.", "Kliknite „Ažuriraj” za nastavak.",
+                "Kliknite »Posodobi« za nadaljevanje.", "Spustelėkite „Atnaujinti“, kad tęstumėte.", "Noklikšķiniet uz “Atjaunināt”, lai turpinātu.", "Jätkamiseks klõpsake „Uuenda”.",
+                "Jatka napsauttamalla ”Päivitä”.", "Klicka på ”Uppdatera” för att fortsätta.", "Klik på 'Opdater' for at fortsætte.", "Ikklikkja 'Aġġorna' biex tkompli.",
+                "Cliceáil 'Nuashonraigh' chun leanúint ar aghaidh.", "Нажмите «Обновить», чтобы продолжить."
+            };
+            d["click_inst"] = new string[] {
+                "Click 'Install' to continue.", "Натисніть «Встановити», щоб продовжити.", "Klikněte na „Instalovat“ pro pokračování.", "Kliknite na „Inštalovať“ pre pokračovanie.",
+                "Kliknij „Zainstaluj”, aby kontynuować.", "Klicken Sie auf „Installieren“, um fortzufahren.", "Cliquez sur « Installer » pour continuer.", "Pulse «Instalar» para continuar.",
+                "Clicca su «Installa» per continuare.", "Clique em «Instalar» para continuar.", "Klik op 'Installeren' om door te gaan.", "Apăsați «Instalează» pentru a continua.",
+                "Kattintson a „Telepítés” gombra a folytatáshoz.", "Πατήστε «Εγκατάσταση» για συνέχεια.", "Натиснете „Инсталирай“, за да продължите.", "Kliknite „Instaliraj” za nastavak.",
+                "Kliknite »Namesti« za nadaljevanje.", "Spustelėkite „Įdiegti“, kad tęstumėte.", "Noklikšķiniet uz “Instalēt”, lai turpinātu.", "Jätkamiseks klõpsake „Installi”.",
+                "Jatka napsauttamalla ”Asenna”.", "Klicka på ”Installera” för att fortsätta.", "Klik på 'Installer' for at fortsætte.", "Ikklikkja 'Installa' biex tkompli.",
+                "Cliceáil 'Suiteáil' chun leanúint ar aghaidh.", "Нажмите «Установить», чтобы продолжить."
+            };
+            d["dlg_folder"] = new string[] {
+                "Select destination folder for SoloVoice AI:", "Оберіть папку для встановлення SoloVoice AI:", "Vyberte cílovou složku pro SoloVoice AI:", "Vyberte cieľový priečinok pre SoloVoice AI:",
+                "Wybierz folder instalacji SoloVoice AI:", "Zielordner für SoloVoice AI auswählen:", "Choisissez le dossier d'installation :", "Seleccione la carpeta de instalación:",
+                "Seleziona la cartella di installazione:", "Selecione a pasta de instalação:", "Selecteer de installatiemap:", "Selectați dosarul de instalare:",
+                "Válassza ki a telepítési mappát:", "Επιλέξτε φάκελο εγκατάστασης:", "Изберете папка за инсталиране:", "Odaberite mapu za instalaciju:",
+                "Izberite ciljno mapo za namestitev:", "Pasirinkite diegimo aplanką:", "Izvēlieties instalācijas mapi:", "Valige paigalduskaust:",
+                "Valitse SoloVoice AI:n asennuskansio:", "Välj installationsmapp:", "Vælg installationsmappe:", "Agħżel il-folder tal-installazzjoni:",
+                "Roghnaigh fillteán suiteála:", "Выберите папку для установки SoloVoice AI:"
+            };
+            d["err_folder"] = new string[] {
+                "Please enter a valid installation folder.", "Вкажіть коректний шлях для встановлення.", "Zadejte platnou složku pro instalaci.", "Zadajte platný priečinok pre inštaláciu.",
+                "Podaj prawidłowy folder instalacji.", "Bitte geben Sie einen gültigen Ordner an.", "Veuillez indiquer un dossier valide.", "Indique una carpeta de instalación válida.",
+                "Inserisci una cartella valida.", "Indique uma pasta válida.", "Voer een geldige map in.", "Introduceți un dosar valid.",
+                "Adjon meg érvényes mappát.", "Εισαγάγετε έγκυρο φάκελο εγκατάστασης.", "Въведете валидна папка за инсталиране.", "Unesite valjanu mapu za instalaciju.",
+                "Vnesite veljavno mapo za namestitev.", "Įveskite tinkamą diegimo aplanką.", "Ievadiet derīgu instalācijas mapi.", "Sisestage kehtiv paigalduskaust.",
+                "Anna kelvollinen asennuskansio.", "Ange en giltig installationsmapp.", "Angiv en gyldig installationsmappe.", "Daħħal folder validu.",
+                "Cuir isteach fillteán bailí suiteála.", "Укажите корректный путь для установки."
+            };
+            d["st_closing"] = new string[] {
+                "Closing running SoloVoice AI instance...", "Закриття запущеної копії SoloVoice AI...", "Ukončování běžící aplikace SoloVoice AI...", "Ukončovanie bežiacej aplikácie SoloVoice AI...",
+                "Zamykanie uruchomionego programu...", "Laufende Instanz wird beendet...", "Fermeture de SoloVoice AI en cours...", "Cerrando SoloVoice AI en ejecución...",
+                "Chiusura di SoloVoice AI in esecuzione...", "A fechar o SoloVoice AI em execução...", "Actieve SoloVoice AI afsluiten...", "Se închide SoloVoice AI...",
+                "Futó SoloVoice AI bezárása...", "Κλείσιμο ενεργού SoloVoice AI...", "Затваряне на работещия SoloVoice AI...", "Zatvaranje pokrenutog programa...",
+                "Zapiranje delujoče aplikacije...", "Uždaroma veikianti programa...", "Aizver darbojošos lietotni...", "Töötava SoloVoice AI sulgemine...",
+                "Suljetaan käynnissä oleva SoloVoice AI...", "Stänger körande SoloVoice AI...", "Lukker kørende SoloVoice AI...", "Qed jagħlaq SoloVoice AI...",
+                "SoloVoice AI atá ag rith á dhúnadh...", "Закрытие запущенной копии SoloVoice AI..."
+            };
+            d["st_prep"] = new string[] {
+                "Preparing installation...", "Підготовка до встановлення...", "Příprava instalace...", "Príprava inštalácie...",
+                "Przygotowywanie instalacji...", "Installation wird vorbereitet...", "Préparation de l'installation...", "Preparando la instalación...",
+                "Preparazione dell'installazione...", "A preparar a instalação...", "Installatie voorbereiden...", "Se pregătește instalarea...",
+                "Telepítés előkészítése...", "Προετοιμασία εγκατάστασης...", "Подготовка за инсталиране...", "Priprema instalacije...",
+                "Priprava namestitve...", "Ruošiamasi diegimui...", "Sagatavo instalēšanu...", "Paigalduse ettevalmistamine...",
+                "Valmistellaan asennusta...", "Förbereder installation...", "Forbereder installation...", "Qed jipprepara l-installazzjoni...",
+                "Suiteáil á hullmhú...", "Подготовка к установке..."
+            };
+            d["st_dl_net"] = new string[] {
+                "Downloading Microsoft .NET 9.0 Desktop Runtime...", "Завантаження Microsoft .NET 9.0 Desktop Runtime...", "Stahování Microsoft .NET 9.0 Desktop Runtime...", "Sťahovanie Microsoft .NET 9.0 Desktop Runtime...",
+                "Pobieranie Microsoft .NET 9.0 Desktop Runtime...", "Microsoft .NET 9.0 Desktop Runtime wird geladen...", "Téléchargement de .NET 9.0 Desktop Runtime...", "Descargando .NET 9.0 Desktop Runtime...",
+                "Download di .NET 9.0 Desktop Runtime...", "A transferir .NET 9.0 Desktop Runtime...", ".NET 9.0 Desktop Runtime downloaden...", "Se descarcă .NET 9.0 Desktop Runtime...",
+                ".NET 9.0 Desktop Runtime letöltése...", "Λήψη Microsoft .NET 9.0 Desktop Runtime...", "Изтегляне на .NET 9.0 Desktop Runtime...", "Preuzimanje .NET 9.0 Desktop Runtime...",
+                "Prenašanje .NET 9.0 Desktop Runtime...", "Atsiunčiama .NET 9.0 Desktop Runtime...", "Lejupielādē .NET 9.0 Desktop Runtime...", ".NET 9.0 Desktop Runtime allalaadimine...",
+                "Ladataan Microsoft .NET 9.0 Desktop Runtime...", "Laddar ner .NET 9.0 Desktop Runtime...", "Henter .NET 9.0 Desktop Runtime...", "Qed iniżżel .NET 9.0 Desktop Runtime...",
+                ".NET 9.0 Desktop Runtime á íoslódáil...", "Загрузка Microsoft .NET 9.0 Desktop Runtime..."
+            };
+            d["st_inst_net"] = new string[] {
+                "Installing .NET 9.0 Desktop Runtime...", "Встановлення .NET 9.0 Desktop Runtime...", "Instalace .NET 9.0 Desktop Runtime...", "Inštalácia .NET 9.0 Desktop Runtime...",
+                "Instalowanie .NET 9.0 Desktop Runtime...", ".NET 9.0 Desktop Runtime wird installiert...", "Installation de .NET 9.0 Desktop Runtime...", "Instalando .NET 9.0 Desktop Runtime...",
+                "Installazione di .NET 9.0 Desktop Runtime...", "A instalar .NET 9.0 Desktop Runtime...", ".NET 9.0 Desktop Runtime installeren...", "Se instalează .NET 9.0 Desktop Runtime...",
+                ".NET 9.0 Desktop Runtime telepítése...", "Εγκατάσταση .NET 9.0 Desktop Runtime...", "Инсталиране на .NET 9.0 Desktop Runtime...", "Instaliranje .NET 9.0 Desktop Runtime...",
+                "Nameščanje .NET 9.0 Desktop Runtime...", "Diegiama .NET 9.0 Desktop Runtime...", "Instalē .NET 9.0 Desktop Runtime...", ".NET 9.0 Desktop Runtime installimine...",
+                "Asennetaan .NET 9.0 Desktop Runtime...", "Installerar .NET 9.0 Desktop Runtime...", "Installerer .NET 9.0 Desktop Runtime...", "Qed jinstalla .NET 9.0 Desktop Runtime...",
+                ".NET 9.0 Desktop Runtime á shuiteáil...", "Установка .NET 9.0 Desktop Runtime..."
+            };
+            d["st_upd_files"] = new string[] {
+                "Updating application files...", "Оновлення файлів програми...", "Aktualizace souborů aplikace...", "Aktualizácia súborov aplikácie...",
+                "Aktualizowanie plików programu...", "Programmdateien werden aktualisiert...", "Mise à jour des fichiers...", "Actualizando archivos...",
+                "Aggiornamento file applicazione...", "A atualizar ficheiros...", "Programmabestanden bijwerken...", "Se actualizează fișierele...",
+                "Programfájlok frissítése...", "Ενημέρωση αρχείων εφαρμογής...", "Обновяване на файловете...", "Ažuriranje datoteka...",
+                "Posodabljanje datotek...", "Atnaujinami programos failai...", "Atjaunina lietotnes failus...", "Rakenduse failide uuendamine...",
+                "Päivitetään sovellustiedostoja...", "Uppdaterar programfiler...", "Opdaterer programfiler...", "Qed jaġġorna l-fajls...",
+                "Comhaid á nuashonrú...", "Обновление файлов программы..."
+            };
+            d["st_ext_files"] = new string[] {
+                "Extracting application files...", "Копіювання файлів програми...", "Kopírování souborů aplikace...", "Kopírovanie súborov aplikácie...",
+                "Rozpakowywanie plików programu...", "Programmdateien werden kopiert...", "Extraction des fichiers...", "Extrayendo archivos...",
+                "Estrazione file applicazione...", "A extrair ficheiros...", "Programmabestanden uitpakken...", "Se extrag fișierele...",
+                "Programfájlok másolása...", "Εξαγωγή αρχείων εφαρμογής...", "Копиране на файловете...", "Kopiranje datoteka...",
+                "Kopiranje datotek...", "Kopijuojami programos failai...", "Kopē lietotnes failus...", "Rakenduse failide kopeerimine...",
+                "Puretaan sovellustiedostoja...", "Extraherar programfiler...", "Udpakker programfiler...", "Qed joħroġ il-fajls...",
+                "Comhaid á mbaint amach...", "Копирование файлов приложения..."
+            };
+            d["st_copy_pfx"] = new string[] {
+                "Extracting: ", "Копіювання: ", "Kopírování: ", "Kopírovanie: ", "Kopiowanie: ", "Kopiere: ", "Copie : ", "Copiando: ",
+                "Copia: ", "A copiar: ", "Kopiëren: ", "Copiere: ", "Másolás: ", "Αντιγραφή: ", "Копиране: ", "Kopiranje: ",
+                "Kopiranje: ", "Kopijuojama: ", "Kopēšana: ", "Kopeerimine: ", "Kopioidaan: ", "Kopierar: ", "Kopierer: ", "Ikkopjar: ", "Ag cóipeáil: ", "Копирование: "
+            };
+
+            return d;
         }
     }
 
     internal static class Program
     {
-        public const string AppVersion = "1.0.5";
+        public const string AppVersion = "1.0.6";
 
         [DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();
@@ -173,6 +591,11 @@ namespace SoloVoiceSetup
         {
             if (args != null && args.Any(a => string.Equals(a, "--verify", StringComparison.OrdinalIgnoreCase)))
             {
+                if (!SetupLoc.VerifyTable())
+                {
+                    Console.Error.WriteLine("ERROR: SetupLoc 26-language table incomplete!");
+                    return 5;
+                }
                 string ver;
                 bool hasNet9 = RuntimeDetector.IsDotNet9DesktopInstalled(out ver);
                 string exDir, exVer, sLang;
@@ -205,7 +628,6 @@ namespace SoloVoiceSetup
             string existingDir, existingVer, savedLang;
             bool isUpdate = DetectExistingInstallation(out existingDir, out existingVer, out savedLang);
 
-            // Always show the startup language selector so the user can choose installation & app language across all 8 languages
             using (var langDlg = new LanguageSelectorDialog(savedLang))
             {
                 if (langDlg.ShowDialog() != DialogResult.OK)
@@ -454,7 +876,7 @@ namespace SoloVoiceSetup
         public LanguageSelectorDialog(string preferredLangCode)
         {
             Text = "SoloVoice AI Setup";
-            ClientSize = new Size(420, 215);
+            ClientSize = new Size(430, 220);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -477,8 +899,8 @@ namespace SoloVoiceSetup
             {
                 Font = new Font("Segoe UI", 11f, FontStyle.Bold),
                 ForeColor = Color.White,
-                Location = new Point(80, 20),
-                Size = new Size(320, 24),
+                Location = new Point(80, 18),
+                Size = new Size(330, 24),
                 BackColor = Color.Transparent
             };
 
@@ -486,16 +908,18 @@ namespace SoloVoiceSetup
             {
                 Font = new Font("Segoe UI", 9f, FontStyle.Regular),
                 ForeColor = Color.FromArgb(226, 232, 240),
-                Location = new Point(80, 44),
-                Size = new Size(320, 34),
+                Location = new Point(80, 42),
+                Size = new Size(330, 38),
                 BackColor = Color.Transparent
             };
 
             _combo = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(24, 94),
-                Size = new Size(372, 32),
+                Location = new Point(24, 96),
+                Size = new Size(382, 32),
+                MaxDropDownItems = 12,
+                IntegralHeight = false,
                 BackColor = Color.FromArgb(19, 26, 40),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -510,8 +934,8 @@ namespace SoloVoiceSetup
             _btnOk = new Button
             {
                 Text = "OK",
-                Location = new Point(176, 154),
-                Size = new Size(112, 36),
+                Location = new Point(176, 158),
+                Size = new Size(122, 36),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(99, 102, 241),
                 ForeColor = Color.White,
@@ -529,7 +953,7 @@ namespace SoloVoiceSetup
 
             _btnCancel = new Button
             {
-                Location = new Point(296, 154),
+                Location = new Point(306, 158),
                 Size = new Size(100, 36),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(30, 41, 59),
@@ -561,31 +985,10 @@ namespace SoloVoiceSetup
             var opt = _combo.SelectedItem as SetupLangOption;
             string c = opt != null ? opt.Code : "en";
 
-            _lblTitle.Text = SetupLoc.T(c,
-                "Выберите язык",
-                "Select Language",
-                "Оберіть мову",
-                "Vyberte jazyk",
-                "Wybierz język",
-                "Sprache wählen",
-                "Seleccionar idioma",
-                "Choisir la langue");
-
-            _lblHint.Text = SetupLoc.T(c,
-                "Этот язык будет использоваться в установщике и в самом приложении SoloVoice AI:",
-                "This language will be used for Setup and inside the SoloVoice AI application:",
-                "Ця мова використовуватиметься в установнику та в самій програмі SoloVoice AI:",
-                "Tento jazyk bude použit v instalátoru i přímo v aplikaci SoloVoice AI:",
-                "Ten język będzie używany w instalatorze oraz w aplikacji SoloVoice AI:",
-                "Diese Sprache wird im Setup und in der Anwendung SoloVoice AI verwendet:",
-                "Este idioma se usará en el instalador y dentro de SoloVoice AI:",
-                "Cette langue sera utilisée pour l'installation et dans l'application SoloVoice AI :");
-
-            _btnOk.Text = SetupLoc.T(c,
-                "Продолжить", "Continue", "Продовжити", "Pokračovat", "Dalej", "Weiter", "Continuar", "Continuer");
-
-            _btnCancel.Text = SetupLoc.T(c,
-                "Отмена", "Cancel", "Скасувати", "Zrušit", "Anuluj", "Abbrechen", "Cancelar", "Annuler");
+            _lblTitle.Text = SetupLoc.Get(c, "sel_title");
+            _lblHint.Text = SetupLoc.Get(c, "sel_hint");
+            _btnOk.Text = SetupLoc.Get(c, "btn_continue");
+            _btnCancel.Text = SetupLoc.Get(c, "btn_cancel");
         }
     }
 
@@ -727,9 +1130,9 @@ namespace SoloVoiceSetup
             ApplyLanguageText();
         }
 
-        private string T(string ru, string en, string uk, string cs, string pl, string de, string es, string fr)
+        private string L(string key)
         {
-            return SetupLoc.T(_langCode, ru, en, uk, cs, pl, de, es, fr);
+            return SetupLoc.Get(_langCode, key);
         }
 
         private void BuildUi()
@@ -750,10 +1153,10 @@ namespace SoloVoiceSetup
 
             _lblTitle = new Label
             {
-                Font = new Font("Segoe UI", 14.2f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 13.8f, FontStyle.Bold),
                 ForeColor = TextPrimary,
                 Location = new Point(84, 15),
-                Size = new Size(372, 28),
+                Size = new Size(360, 28),
                 BackColor = Color.Transparent
             };
 
@@ -762,15 +1165,18 @@ namespace SoloVoiceSetup
                 Font = new Font("Segoe UI", 8.8f, FontStyle.Regular),
                 ForeColor = TextSecondary,
                 Location = new Point(86, 45),
-                Size = new Size(375, 34),
+                Size = new Size(362, 34),
                 BackColor = Color.Transparent
             };
 
             _cmbLang = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(464, 26),
-                Size = new Size(134, 28),
+                Location = new Point(450, 26),
+                Size = new Size(148, 28),
+                DropDownWidth = 230,
+                MaxDropDownItems = 12,
+                IntegralHeight = false,
                 BackColor = Color.FromArgb(24, 33, 52),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -967,110 +1373,47 @@ namespace SoloVoiceSetup
         {
             if (_isUpdateMode)
             {
-                Text = T("Обновление SoloVoice AI", "Update SoloVoice AI", "Оновлення SoloVoice AI", "Aktualizace SoloVoice AI",
-                         "Aktualizacja SoloVoice AI", "SoloVoice AI aktualisieren", "Actualizar SoloVoice AI", "Mettre à jour SoloVoice AI");
+                Text = L("upd_title");
                 _lblTitle.Text = Text + " (v" + Program.AppVersion + ")";
-                _lblSub.Text = T(
-                    "Найдена установленная версия — обновим без сброса голосового профиля и настроек",
-                    "Existing installation found — updating without resetting your voice profile or settings",
-                    "Знайдено встановлену версію — оновимо без скидання голосового профілю та налаштувань",
-                    "Nalezena nainstalovaná verze — aktualizujeme bez smazání hlasového profilu a nastavení",
-                    "Wykryto zainstalowaną wersję — aktualizacja zachowa profil głosowy i ustawienia",
-                    "Installation gefunden — Update ohne Verlust Ihres Stimmprofils und Ihrer Einstellungen",
-                    "Instalación detectada — se actualizará conservando su perfil de voz y ajustes",
-                    "Installation détectée — mise à jour en conservant votre profil vocal et vos réglages");
-
-                _lblPathHeader.Text = T(
-                    "Установленная папка программы:", "Installed application folder:", "Встановлена папка програми:", "Nainstalovaná složka aplikace:",
-                    "Zainstalowany folder programu:", "Installierter Programmordner:", "Carpeta de la aplicación instalada:", "Dossier de l'application installée :");
-                _lblSpace.Text = T(
-                    "Режим обновления: будут обновлены только файлы приложения.",
-                    "In-place update mode: only application binaries will be updated.",
-                    "Режим оновлення: будуть оновлені лише файли програми.",
-                    "Režim aktualizace: budou aktualizovány pouze soubory aplikace.",
-                    "Tryb aktualizacji: zostaną zaktualizowane tylko pliki programu.",
-                    "Update-Modus: Es werden nur die Programmdateien aktualisiert.",
-                    "Modo de actualización: solo se actualizarán los archivos del programa.",
-                    "Mode mise à jour : seuls les fichiers de l'application seront mis à jour.");
-
-                _chkLaunchAfter.Text = T(
-                    "Запустить обновлённый SoloVoice AI", "Launch updated SoloVoice AI", "Запустити оновлений SoloVoice AI", "Spustit aktualizovaný SoloVoice AI",
-                    "Uruchom zaktualizowany SoloVoice AI", "SoloVoice AI nach Update starten", "Iniciar SoloVoice AI actualizado", "Lancer SoloVoice AI mis à jour");
+                _lblSub.Text = L("upd_sub");
+                _lblPathHeader.Text = L("upd_folder");
+                _lblSpace.Text = L("upd_space");
+                _chkLaunchAfter.Text = L("upd_launch");
             }
             else
             {
-                Text = T("Установка SoloVoice AI", "SoloVoice AI Setup", "Встановлення SoloVoice AI", "Instalace SoloVoice AI",
-                         "Instalacja SoloVoice AI", "SoloVoice AI Setup", "Instalación de SoloVoice AI", "Installation de SoloVoice AI");
+                Text = L("inst_title");
                 _lblTitle.Text = Text + " (v" + Program.AppVersion + ")";
-                _lblSub.Text = T(
-                    "Изоляция голоса и шумоподавление в реальном времени",
-                    "Real-time AI voice isolation and noise suppression",
-                    "ШІ-ізоляція голосу та шумозаглушення в реальному часі",
-                    "AI izolace hlasu a potlačení šumu v reálném čase",
-                    "Izolacja głosu AI i redukcja szumów w czasie rzeczywistym",
-                    "Echtzeit-KI-Stimmisolierung und Rauschunterdrückung",
-                    "Aislamiento de voz y supresión de ruido con IA en tiempo real",
-                    "Isolation vocale IA et réduction du bruit en temps réel");
-
-                _lblPathHeader.Text = T(
-                    "Папка установки:", "Installation folder:", "Папка встановлення:", "Složka instalace:",
-                    "Folder instalacji:", "Installationsordner:", "Carpeta de instalación:", "Dossier d'installation :");
-                _btnBrowse.Text = T(
-                    "Обзор...", "Browse...", "Огляд...", "Procházet...",
-                    "Przeglądaj...", "Durchsuchen...", "Examinar...", "Parcourir...");
-                _lblSpace.Text = T(
-                    "Требуется свободного места на диске: ~45 МБ", "Required disk space: ~45 MB", "Потрібно вільного місця на диску: ~45 МБ", "Potřebné volné místo na disku: ~45 MB",
-                    "Wymagane wolne miejsce na dysku: ~45 MB", "Erforderlicher Speicherplatz: ~45 MB", "Espacio requerido en disco: ~45 MB", "Espace disque requis : ~45 Mo");
+                _lblSub.Text = L("inst_sub");
+                _lblPathHeader.Text = L("inst_folder");
+                _btnBrowse.Text = L("btn_browse");
+                _lblSpace.Text = L("inst_space");
 
                 if (_chkDesktopShortcut != null)
-                    _chkDesktopShortcut.Text = T(
-                        "Создать ярлык на рабочем столе", "Create a desktop shortcut", "Створити ярлик на робочому столі", "Vytvořit zástupce na ploše",
-                        "Utwórz skrót na pulpicie", "Desktop-Verknüpfung erstellen", "Crear acceso directo en el escritorio", "Créer un raccourci sur le Bureau");
+                    _chkDesktopShortcut.Text = L("chk_desktop");
                 if (_chkStartMenuShortcut != null)
-                    _chkStartMenuShortcut.Text = T(
-                        "Создать ярлык в меню «Пуск»", "Create a Start Menu shortcut", "Створити ярлик у меню «Пуск»", "Vytvořit zástupce v nabídce Start",
-                        "Utwórz skrót w menu Start", "Startmenü-Verknüpfung erstellen", "Crear acceso directo en el menú Inicio", "Créer un raccourci dans le menu Démarrer");
+                    _chkStartMenuShortcut.Text = L("chk_startmenu");
 
-                _chkLaunchAfter.Text = T(
-                    "Запустить SoloVoice AI после установки", "Launch SoloVoice AI after installation", "Запустити SoloVoice AI після встановлення", "Spustit SoloVoice AI po instalaci",
-                    "Uruchom SoloVoice AI po instalacji", "SoloVoice AI nach der Installation starten", "Iniciar SoloVoice AI al finalizar", "Lancer SoloVoice AI après l'installation");
+                _chkLaunchAfter.Text = L("inst_launch");
             }
 
             if (_chkDotNet != null)
             {
-                _chkDotNet.Text = T(
-                    "Установить Microsoft .NET 9.0 Desktop Runtime (необходимо для работы)",
-                    "Install Microsoft .NET 9.0 Desktop Runtime (required)",
-                    "Встановити Microsoft .NET 9.0 Desktop Runtime (необхідно для роботи)",
-                    "Nainstalovat Microsoft .NET 9.0 Desktop Runtime (vyžadováno)",
-                    "Zainstaluj Microsoft .NET 9.0 Desktop Runtime (wymagane)",
-                    "Microsoft .NET 9.0 Desktop Runtime installieren (erforderlich)",
-                    "Instalar Microsoft .NET 9.0 Desktop Runtime (obligatorio)",
-                    "Installer Microsoft .NET 9.0 Desktop Runtime (requis)");
+                _chkDotNet.Text = L("chk_dotnet");
             }
 
             if (_installFinished)
             {
-                _btnInstall.Text = T("Готово ✔", "Finish ✔", "Готово ✔", "Dokončit ✔", "Zakończ ✔", "Fertig ✔", "Finalizar ✔", "Terminer ✔");
-                _lblProgress.Text = _isUpdateMode
-                    ? T("Обновление успешно установлено!", "Update installed successfully!", "Оновлення успішно встановлено!", "Aktualizace byla úspěšně nainstalována!",
-                        "Aktualizacja zainstalowana pomyślnie!", "Update erfolgreich installiert!", "¡Actualización instalada correctamente!", "Mise à jour installée avec succès !")
-                    : T("Установка успешно завершена.", "Installation completed successfully.", "Встановлення успішно завершено.", "Instalace byla úspěšně dokončena.",
-                        "Instalacja zakończona pomyślnie.", "Installation erfolgreich abgeschlossen.", "Instalación completada correctamente.", "Installation terminée avec succès.");
+                _btnInstall.Text = L("btn_finish");
+                _lblProgress.Text = _isUpdateMode ? L("upd_done") : L("inst_done");
             }
             else
             {
-                _btnInstall.Text = _isUpdateMode
-                    ? T("Обновить", "Update", "Оновити", "Aktualizovat", "Aktualizuj", "Aktualisieren", "Actualizar", "Mettre à jour")
-                    : T("Установить", "Install", "Встановити", "Instalovat", "Zainstaluj", "Installieren", "Instalar", "Installer");
-                _btnCancel.Text = T("Отмена", "Cancel", "Скасувати", "Zrušit", "Anuluj", "Abbrechen", "Cancelar", "Annuler");
+                _btnInstall.Text = _isUpdateMode ? L("btn_update") : L("btn_install");
+                _btnCancel.Text = L("btn_cancel");
                 if (_progressBar.Value == 0)
                 {
-                    _lblProgress.Text = _isUpdateMode
-                        ? T("Нажмите «Обновить», чтобы продолжить.", "Click 'Update' to continue.", "Натисніть «Оновити», щоб продовжити.", "Klikněte na „Aktualizovat“ pro pokračování.",
-                            "Kliknij „Aktualizuj”, aby kontynuować.", "Klicken Sie auf „Aktualisieren“, um fortzufahren.", "Pulse «Actualizar» para continuar.", "Cliquez sur « Mettre à jour » pour continuer.")
-                        : T("Нажмите «Установить», чтобы продолжить.", "Click 'Install' to continue.", "Натисніть «Встановити», щоб продовжити.", "Klikněte na „Instalovat“ pro pokračování.",
-                            "Kliknij „Zainstaluj”, aby kontynuować.", "Klicken Sie auf „Installieren“, um fortzufahren.", "Pulse «Instalar» para continuar.", "Cliquez sur « Installer » pour continuer.");
+                    _lblProgress.Text = _isUpdateMode ? L("click_upd") : L("click_inst");
                 }
             }
         }
@@ -1095,11 +1438,7 @@ namespace SoloVoiceSetup
         {
             using (var dlg = new FolderBrowserDialog())
             {
-                dlg.Description = T(
-                    "Выберите папку для установки SoloVoice AI:", "Select destination folder for SoloVoice AI:",
-                    "Оберіть папку для встановлення SoloVoice AI:", "Vyberte cílovou složku pro SoloVoice AI:",
-                    "Wybierz folder instalacji SoloVoice AI:", "Zielordner für SoloVoice AI auswählen:",
-                    "Seleccione la carpeta de instalación de SoloVoice AI:", "Choisissez le dossier d'installation de SoloVoice AI :");
+                dlg.Description = L("dlg_folder");
                 dlg.ShowNewFolderButton = true;
                 if (Directory.Exists(_txtPath.Text))
                     dlg.SelectedPath = _txtPath.Text;
@@ -1141,12 +1480,7 @@ namespace SoloVoiceSetup
             string targetDir = (_txtPath.Text ?? "").Trim();
             if (string.IsNullOrWhiteSpace(targetDir))
             {
-                MessageBox.Show(this,
-                    T("Укажите корректный путь для установки.", "Please enter a valid installation folder.",
-                      "Вкажіть коректний шлях для встановлення.", "Zadejte platnou složku pro instalaci.",
-                      "Podaj prawidłowy folder instalacji.", "Bitte geben Sie einen gültigen Ordner an.",
-                      "Indique una carpeta de instalación válida.", "Veuillez indiquer un dossier valide."),
-                    Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, L("err_folder"), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -1158,17 +1492,7 @@ namespace SoloVoiceSetup
 
             try
             {
-                SetStatus(
-                    _isUpdateMode
-                        ? T("Закрытие запущенной копии SoloVoice AI...", "Closing running SoloVoice AI instance...",
-                            "Закриття запущеної копії SoloVoice AI...", "Ukončování běžící aplikace SoloVoice AI...",
-                            "Zamykanie uruchomionego programu SoloVoice AI...", "Laufende Instanz wird beendet...",
-                            "Cerrando SoloVoice AI en ejecución...", "Fermeture de SoloVoice AI en cours...")
-                        : T("Подготовка к установке...", "Preparing installation...",
-                            "Підготовка до встановлення...", "Příprava instalace...",
-                            "Przygotowywanie instalacji...", "Installation wird vorbereitet...",
-                            "Preparando la instalación...", "Préparation de l'installation..."),
-                    5);
+                SetStatus(_isUpdateMode ? L("st_closing") : L("st_prep"), 5);
 
                 await Task.Run(() =>
                 {
@@ -1191,19 +1515,11 @@ namespace SoloVoiceSetup
                 if (needDotNet)
                 {
                     string tempRuntimeExe = Path.Combine(Path.GetTempPath(), "windowsdesktop-runtime-9.0-win-x64.exe");
-                    SetStatus(T(
-                        "Загрузка Microsoft .NET 9.0 Desktop Runtime...", "Downloading Microsoft .NET 9.0 Desktop Runtime...",
-                        "Завантаження Microsoft .NET 9.0 Desktop Runtime...", "Stahování Microsoft .NET 9.0 Desktop Runtime...",
-                        "Pobieranie Microsoft .NET 9.0 Desktop Runtime...", "Microsoft .NET 9.0 Desktop Runtime wird geladen...",
-                        "Descargando Microsoft .NET 9.0 Desktop Runtime...", "Téléchargement de Microsoft .NET 9.0 Desktop Runtime..."), 10);
+                    SetStatus(L("st_dl_net"), 10);
 
                     await DownloadFileWithProgressAsync(DotNet9InstallerUrl, tempRuntimeExe, 10, 50);
 
-                    SetStatus(T(
-                        "Установка .NET 9.0 Desktop Runtime...", "Installing .NET 9.0 Desktop Runtime...",
-                        "Встановлення .NET 9.0 Desktop Runtime...", "Instalace .NET 9.0 Desktop Runtime...",
-                        "Instalowanie .NET 9.0 Desktop Runtime...", ".NET 9.0 Desktop Runtime wird installiert...",
-                        "Instalando .NET 9.0 Desktop Runtime...", "Installation de .NET 9.0 Desktop Runtime..."), 52);
+                    SetStatus(L("st_inst_net"), 52);
 
                     int exitCode = await Task.Run(() =>
                     {
@@ -1230,16 +1546,9 @@ namespace SoloVoiceSetup
                     }
                 }
 
-                SetStatus(
-                    _isUpdateMode
-                        ? T("Обновление файлов программы...", "Updating application files...", "Оновлення файлів програми...", "Aktualizace souborů aplikace...",
-                            "Aktualizowanie plików programu...", "Programmdateien werden aktualisiert...", "Actualizando archivos...", "Mise à jour des fichiers...")
-                        : T("Копирование файлов приложения...", "Extracting application files...", "Копіювання файлів програми...", "Kopírování souborů aplikace...",
-                            "Rozpakowywanie plików programu...", "Programmdateien werden kopiert...", "Extrayendo archivos...", "Extraction des fichiers..."),
-                    60);
+                SetStatus(_isUpdateMode ? L("st_upd_files") : L("st_ext_files"), 60);
                 await Task.Run(() => ExtractEmbeddedPayload(targetDir));
 
-                // Save chosen language into SoloVoice configuration (preserving existing voice profile & settings if present!)
                 SaveSelectedLanguagePreference(_langCode);
 
                 _installedExePath = Path.Combine(targetDir, "SoloVoice.exe");
@@ -1266,18 +1575,12 @@ namespace SoloVoiceSetup
 
                 RegisterUninstaller(targetDir, iconPath);
 
-                SetStatus(
-                    _isUpdateMode
-                        ? T("Обновление успешно установлено!", "Update installed successfully!", "Оновлення успішно встановлено!", "Aktualizace byla úspěšně nainstalována!",
-                            "Aktualizacja zainstalowana pomyślnie!", "Update erfolgreich installiert!", "¡Actualización instalada correctamente!", "Mise à jour installée avec succès !")
-                        : T("Установка успешно завершена.", "Installation completed successfully.", "Встановлення успішно завершено.", "Instalace byla úspěšně dokončena.",
-                            "Instalacja zakończona pomyślnie.", "Installation erfolgreich abgeschlossen.", "Instalación completada correctamente.", "Installation terminée avec succès."),
-                    100);
+                SetStatus(_isUpdateMode ? L("upd_done") : L("inst_done"), 100);
                 _lblProgress.ForeColor = AccentEmerald;
                 _lblProgress.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
 
                 _installFinished = true;
-                _btnInstall.Text = T("Готово ✔", "Finish ✔", "Готово ✔", "Dokončit ✔", "Zakończ ✔", "Fertig ✔", "Finalizar ✔", "Terminer ✔");
+                _btnInstall.Text = L("btn_finish");
                 _btnInstall.BackColor = AccentEmerald;
                 _btnInstall.Enabled = true;
                 _btnCancel.Visible = false;
@@ -1375,8 +1678,7 @@ namespace SoloVoiceSetup
 
         private void ExtractEmbeddedPayload(string targetDir)
         {
-            string prefix = T("Копирование: ", "Extracting: ", "Копіювання: ", "Kopírování: ",
-                              "Kopiowanie: ", "Kopiere: ", "Copiando: ", "Copie : ");
+            string prefix = L("st_copy_pfx");
             Program.ExtractPayloadToDirectory(targetDir, (name, p) =>
             {
                 SetStatus(prefix + name, p);

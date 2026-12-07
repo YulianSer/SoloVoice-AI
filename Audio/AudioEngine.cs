@@ -45,15 +45,7 @@ public sealed class AudioEngine : IDisposable
 
         if (string.IsNullOrWhiteSpace(_inputDeviceId))
         {
-            ActiveError = SoloVoice.Services.Loc.T(
-                "Микрофон не найден. Подключите микрофон и нажмите «Обновить».",
-                "Microphone not found. Connect a microphone and click 'Refresh'.",
-                "Мікрофон не знайдено. Підключіть мікрофон і натисніть «Оновити».",
-                "Mikrofon nebyl nalezen. Připojte mikrofon a klikněte na „Obnovit“.",
-                "Nie znaleziono mikrofonu. Podłącz mikrofon i kliknij „Odśwież”.",
-                "Kein Mikrofon gefunden. Mikrofon anschließen und auf „Aktualisieren“ klicken.",
-                "Micrófono no encontrado. Conecte un micrófono y pulse «Actualizar».",
-                "Microphone introuvable. Branchez un micro et cliquez sur « Actualiser ».");
+            ActiveError = SoloVoice.Services.Loc.Get("err_no_mic");
             return;
         }
 
@@ -232,15 +224,7 @@ public sealed class AudioEngine : IDisposable
             capDevice = AudioDeviceManager.GetNativeDeviceById(_inputDeviceId!);
             if (capDevice == null)
             {
-                ActiveError = SoloVoice.Services.Loc.T(
-                    "Не удалось открыть выбранный микрофон.",
-                    "Could not open the selected microphone.",
-                    "Не вдалося відкрити вибраний мікрофон.",
-                    "Nepodařilo se otevřít vybraný mikrofon.",
-                    "Nie udało się otworzyć wybranego mikrofonu.",
-                    "Ausgewähltes Mikrofon konnte nicht geöffnet werden.",
-                    "No se pudo abrir el micrófono seleccionado.",
-                    "Impossible d'ouvrir le microphone sélectionné.");
+                ActiveError = SoloVoice.Services.Loc.Get("err_open_mic");
                 _running = false;
                 return;
             }

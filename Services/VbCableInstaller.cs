@@ -85,15 +85,7 @@ public static class VbCableInstaller
             // 2. Download official package from vb-audio.com
             if (bytes == null || bytes.Length < 100_000)
             {
-                status?.Report(Loc.T(
-                    "Автоматическое скачивание драйвера VB-Cable (~1.3 МБ) с официального сервера...",
-                    "Downloading VB-Cable driver (~1.3 MB) from the official server...",
-                    "Автоматичне завантаження драйвера VB-Cable (~1.3 МБ) з офіційного сервера...",
-                    "Automatické stahování ovladače VB-Cable (~1,3 MB) z oficiálního serveru...",
-                    "Pobieranie sterownika VB-Cable (~1,3 MB) z oficjalnego serwera...",
-                    "VB-Cable-Treiber (~1,3 MB) wird vom offiziellen Server heruntergeladen...",
-                    "Descargando el controlador VB-Cable (~1,3 MB) desde el servidor oficial...",
-                    "Téléchargement du pilote VB-Cable (~1,3 Mo) depuis le serveur officiel..."));
+                status?.Report(Loc.Get("vb_dl_msg"));
 
                 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
                 http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) SoloVoice/1.1");
@@ -143,27 +135,11 @@ public static class VbCableInstaller
 
             if (bytes == null || bytes.Length < 100_000)
             {
-                return (false, Loc.T(
-                    "Не удалось скачать драйвер. Проверьте подключение к интернету или скачайте вручную с сайта vb-audio.com.",
-                    "Could not download the driver. Check your internet connection or download manually from vb-audio.com.",
-                    "Не вдалося завантажити драйвер. Перевірте інтернет або завантажте вручну з сайту vb-audio.com.",
-                    "Ovladač se nepodařilo stáhnout. Zkontrolujte připojení k internetu nebo jej stáhněte z vb-audio.com.",
-                    "Nie udało się pobrać sterownika. Sprawdź połączenie z internetem lub pobierz ręcznie z vb-audio.com.",
-                    "Treiber konnte nicht heruntergeladen werden. Prüfen Sie Ihre Internetverbindung oder laden Sie ihn von vb-audio.com.",
-                    "No se pudo descargar el controlador. Compruebe su conexión a internet o descárguelo de vb-audio.com.",
-                    "Impossible de télécharger le pilote. Vérifiez votre connexion ou téléchargez-le sur vb-audio.com."));
+                return (false, Loc.Get("vb_dl_err"));
             }
 
             await File.WriteAllBytesAsync(zipPath, bytes);
-            status?.Report(Loc.T(
-                "Распаковка драйвера виртуального аудиокабеля...",
-                "Extracting virtual audio driver...",
-                "Розпакування драйвера віртуального аудіокабелю...",
-                "Rozbalování ovladače virtuálního zvukového kabelu...",
-                "Rozpakowywanie sterownika wirtualnego kabla audio...",
-                "Virtueller Audiotreiber wird entpackt...",
-                "Extrayendo el controlador de audio virtual...",
-                "Extraction du pilote audio virtuel..."));
+            status?.Report(Loc.Get("vb_ext_msg"));
             ZipFile.ExtractToDirectory(zipPath, tempDir, overwriteFiles: true);
 
             string setupExe = Environment.Is64BitOperatingSystem
@@ -179,15 +155,7 @@ public static class VbCableInstaller
                 setupExe = found;
             }
 
-            status?.Report(Loc.T(
-                "Установка виртуального аудиокабеля... Подтвердите запрос прав администратора Windows.",
-                "Installing virtual audio driver... Please approve the Windows administrator prompt.",
-                "Встановлення віртуального аудіокабелю... Підтвердьте запит прав адміністратора Windows.",
-                "Instalace virtuálního zvukového kabelu... Potvrďte prosím výzvu správce Windows.",
-                "Instalowanie wirtualnego kabla audio... Zatwierdź monit administratora Windows.",
-                "Virtueller Audiotreiber wird installiert... Bitte bestätigen Sie die Windows-Administratorabfrage.",
-                "Instalando cable de audio virtual... Acepte el permiso de administrador de Windows.",
-                "Installation du câble audio virtuel... Veuillez accepter l'invite administrateur Windows."));
+            status?.Report(Loc.Get("vb_adm_msg"));
             await RunInstallerProcessAsync(setupExe, "-i -h");
             await Task.Delay(2000);
 
@@ -217,38 +185,14 @@ public static class VbCableInstaller
                     AudioDeviceManager.SetWindowsDefaultDevice(cableOutMic.Id);
                 }
 
-                return (true, Loc.T(
-                    "Виртуальный аудиокабель успешно установлен и подключён.",
-                    "Virtual audio cable installed and connected successfully.",
-                    "Віртуальний аудіокабель успішно встановлено та підключено.",
-                    "Virtuální zvukový kabel byl úspěšně nainstalován a připojen.",
-                    "Wirtualny kabel audio został pomyślnie zainstalowany i podłączony.",
-                    "Virtuelles Audiokabel erfolgreich installiert und verbunden.",
-                    "Cable de audio virtual instalado y conectado correctamente.",
-                    "Câble audio virtuel installé et connecté avec succès."));
+                return (true, Loc.Get("vb_done_ok"));
             }
 
-            return (true, Loc.T(
-                "Драйвер установлен. Если устройство ещё не появилось в списке, перезагрузите компьютер.",
-                "Driver installed. Please restart your computer if the virtual cable does not appear yet.",
-                "Драйвер встановлено. Якщо пристрій ще не з'явився у списку, перезавантажте комп'ютер.",
-                "Ovladač byl nainstalován. Pokud se zařízení ještě nezobrazuje, restartujte počítač.",
-                "Sterownik zainstalowany. Uruchom ponownie komputer, jeśli urządzenie jeszcze się nie pojawiło.",
-                "Treiber installiert. Starten Sie den PC neu, falls das Gerät noch nicht angezeigt wird.",
-                "Controlador instalado. Reinicie su PC si el dispositivo aún no aparece.",
-                "Pilote installé. Redémarrez l'ordinateur si le périphérique n'apparaît pas encore."));
+            return (true, Loc.Get("vb_done_reboot"));
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            return (false, Loc.T(
-                "Установка была отменена пользователем.",
-                "Installation was cancelled.",
-                "Встановлення було скасовано користувачем.",
-                "Instalace byla zrušena uživatelem.",
-                "Instalacja została anulowana.",
-                "Installation wurde abgebrochen.",
-                "La instalación fue cancelada.",
-                "L'installation a été annulée."));
+            return (false, Loc.Get("vb_cancelled"));
         }
         catch (Exception ex)
         {

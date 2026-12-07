@@ -52,7 +52,7 @@
                         </Border>
                         <TextBlock Text="SoloVoice AI" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="#FFFFFF"/>
                         <Border Background="#151E30" BorderBrush="#26344F" BorderThickness="1" CornerRadius="6" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="HeaderVersionText" Text="v1.0.5" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                            <TextBlock x:Name="HeaderVersionText" Text="v1.0.6" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
                         </Border>
                         <Border Background="#182235" CornerRadius="6" Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center">
                             <TextBlock x:Name="HeaderSubtitleText" Text="Real-Time AI Voice Isolation" FontSize="11" Foreground="#FFFFFF" Opacity="0.92"/>
@@ -462,14 +462,16 @@
 
                                     <!-- 5. Voice Tone & Dynamics Leveling (Studio EQ & De-Esser) -->
                                     <Border Background="#0E131E" BorderBrush="#232E45" BorderThickness="1" CornerRadius="10" Padding="13,8" Margin="0,0,0,7">
-                                        <StackPanel>
-                                            <CheckBox x:Name="StudioToneCheck" IsChecked="True" Foreground="#FFFFFF" FontSize="12" FontWeight="Bold"
-                                                      Checked="AnyToggle_Changed" Unchecked="AnyToggle_Changed"
-                                                      Content="Выравнивание голоса и тембра (Студийный EQ и де-эссер)"/>
-                                            <TextBlock x:Name="LblStudioToneDesc"
-                                                       Text="Выравнивает частотный баланс самого голоса под выбранный тип микрофона: добавляет плотность и чёткость речи, сглаживает слоги по динамике и смягчает свистящие звуки («с», «ц», «ш»)."
-                                                       FontSize="10.8" Foreground="#FFFFFF" Opacity="0.92" TextWrapping="Wrap" Margin="27,2,0,0"/>
-                                        </StackPanel>
+                                        <CheckBox x:Name="StudioToneCheck" IsChecked="True" VerticalContentAlignment="Top"
+                                                  Click="AnyToggle_Changed">
+                                            <StackPanel>
+                                                <TextBlock x:Name="LblStudioToneTitle" Text="Выравнивание голоса и тембра (Студийный EQ и де-эссер)"
+                                                           FontSize="12" FontWeight="Bold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                                <TextBlock x:Name="LblStudioToneDesc"
+                                                           Text="Выравнивает частотный баланс самого голоса под выбранный тип микрофона: добавляет плотность и чёткость речи, сглаживает слоги по динамике и смягчает свистящие звуки («с», «ц», «ш»)."
+                                                           FontSize="10.8" Foreground="#FFFFFF" Opacity="0.92" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                        </CheckBox>
                                     </Border>
 
                                     <!-- 6. Pause Attenuation & Output Gain -->
@@ -509,16 +511,20 @@
                                 </StackPanel>
                             </ScrollViewer>
 
-                            <!-- Tray & Auto-Switch Footer -->
-                            <Border Grid.Row="2" Background="#0D111A" BorderBrush="#1F293D" BorderThickness="1" CornerRadius="9" Padding="11,7" Margin="0,8,0,0">
-                                <StackPanel>
-                                    <CheckBox x:Name="CloseToTrayCheck" IsChecked="True" Foreground="#FFFFFF" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,0,2"
-                                              Checked="CloseToTrayCheck_Changed" Unchecked="CloseToTrayCheck_Changed"
-                                              Content="Сворачивать в область уведомлений при закрытии окна"/>
-                                    <TextBlock x:Name="LblAutoSwitchNote"
-                                               Text="При закрытии на крестик программа продолжает работать в трее у часов. Виртуальный микрофон включается в Windows автоматически при запуске и возвращается на обычный при выходе."
-                                               FontSize="10.7" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap" Margin="27,0,0,0"/>
-                                </StackPanel>
+                            <!-- Tray & Auto-Switch Footer (Rewritten Single Source of Truth, Full-Card Clickable CheckBox) -->
+                            <Border x:Name="CloseToTrayCard" Grid.Row="2" shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                                    Background="#0E131E" BorderBrush="#26344F" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,8,0,0">
+                                <CheckBox x:Name="CloseToTrayCheck" IsChecked="True" VerticalContentAlignment="Top"
+                                          Click="CloseToTrayCheck_Click">
+                                    <StackPanel>
+                                        <TextBlock x:Name="LblCloseToTrayTitle"
+                                                   Text="Сворачивать в область уведомлений при закрытии окна"
+                                                   FontSize="11.8" FontWeight="Bold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="LblAutoSwitchNote"
+                                                   Text="При закрытии на крестик программа продолжает работать в трее у часов. Виртуальный микрофон включается в Windows автоматически при запуске и возвращается на обычный при выходе."
+                                                   FontSize="10.7" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </CheckBox>
                             </Border>
                         </Grid>
                     </Border>
@@ -661,7 +667,7 @@
 
             <!-- MODAL 1: VOICE PROFILE ENROLLMENT -->
             <Grid x:Name="EnrollmentModal" Grid.Row="0" Grid.RowSpan="2" Background="#D906090F" Visibility="Collapsed">
-                <Border Width="610" VerticalAlignment="Center" HorizontalAlignment="Center"
+                <Border shell:WindowChrome.IsHitTestVisibleInChrome="True" Width="610" VerticalAlignment="Center" HorizontalAlignment="Center"
                         Background="#121722" BorderBrush="#4F46E5" BorderThickness="1.5" CornerRadius="16" Padding="26,24">
                     <StackPanel>
                         <TextBlock x:Name="EnrollModalTitle" Text="🎙 Создание голосового профиля (12 секунд)"
@@ -754,7 +760,7 @@
 
             <!-- MODAL 3: DARK THEME DIALOG -->
             <Grid x:Name="DarkDialogModal" Grid.Row="0" Grid.RowSpan="2" Background="#D906090F" Visibility="Collapsed">
-                <Border Width="440" VerticalAlignment="Center" HorizontalAlignment="Center"
+                <Border shell:WindowChrome.IsHitTestVisibleInChrome="True" Width="440" VerticalAlignment="Center" HorizontalAlignment="Center"
                         Background="#121722" BorderBrush="#3B4A6B" BorderThickness="1.5" CornerRadius="15" Padding="24,20">
                     <StackPanel>
                         <TextBlock x:Name="DarkDialogTitle" Text="SoloVoice AI"
@@ -825,16 +831,13 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- System Behavior Card -->
+                        <!-- System Behavior Card (No duplicate tray checkbox) -->
                         <Border Background="#0D121D" BorderBrush="#24314A" BorderThickness="1" CornerRadius="12" Padding="15,12" Margin="0,0,0,12">
                             <StackPanel>
                                 <TextBlock x:Name="LblSettingsSysHeader" Text="Системные параметры"
                                            FontSize="13" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,8"/>
-                                <CheckBox x:Name="SettingsCloseToTrayCheck" IsChecked="True" Foreground="#FFFFFF" FontSize="11.8" Margin="0,0,0,8"
-                                          Checked="SettingsCloseToTrayCheck_Changed" Unchecked="SettingsCloseToTrayCheck_Changed"
-                                          Content="Сворачивать в область уведомлений при закрытии окна (✕)"/>
                                 <CheckBox x:Name="SettingsAutoSwitchMicCheck" IsChecked="True" Foreground="#FFFFFF" FontSize="11.8"
-                                          Checked="SettingsAutoSwitchMicCheck_Changed" Unchecked="SettingsAutoSwitchMicCheck_Changed"
+                                          Click="SettingsAutoSwitchMicCheck_Changed"
                                           Content="Автоматически переключать микрофон Windows на виртуальный при запуске"/>
                             </StackPanel>
                         </Border>
@@ -850,7 +853,7 @@
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
                                         <TextBlock x:Name="LblSettingsUpdateHeader" Text="Обновления программы"
                                                    FontSize="13" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,2"/>
-                                        <TextBlock x:Name="SettingsUpdateStatusText" Text="Текущая версия: v1.0.5"
+                                        <TextBlock x:Name="SettingsUpdateStatusText" Text="Текущая версия: v1.0.6"
                                                    FontSize="11.2" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <Button x:Name="CheckUpdatesNowBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}"
@@ -858,12 +861,17 @@
                                             Content="Проверить обновления" Click="CheckUpdatesNowBtn_Click"/>
                                 </Grid>
 
-                                <CheckBox x:Name="SettingsAutoUpdateCheck" IsChecked="True" Foreground="#FFFFFF" FontSize="11.8" FontWeight="SemiBold"
-                                          Checked="SettingsAutoUpdateCheck_Changed" Unchecked="SettingsAutoUpdateCheck_Changed"
-                                          Content="Автоматическое обновление при запуске приложения"/>
-                                <TextBlock x:Name="LblSettingsAutoUpdateDesc"
-                                           Text="Если включено — новая версия с GitHub скачивается и ставится автоматически. Если выключено — программа спросит «Обновить сейчас» или «Обновить позже»."
-                                           FontSize="10.8" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" Margin="27,3,0,0"/>
+                                <CheckBox x:Name="SettingsAutoUpdateCheck" IsChecked="True" VerticalContentAlignment="Top"
+                                          Click="SettingsAutoUpdateCheck_Changed">
+                                    <StackPanel>
+                                        <TextBlock x:Name="LblSettingsAutoUpdateTitle"
+                                                   Text="Автоматическое обновление при запуске приложения"
+                                                   FontSize="11.8" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="LblSettingsAutoUpdateDesc"
+                                                   Text="Если включено — новая версия с GitHub скачивается и ставится автоматически. Если выключено — программа спросит «Обновить сейчас» или «Обновить позже»."
+                                                   FontSize="10.8" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </CheckBox>
                             </StackPanel>
                         </Border>
 

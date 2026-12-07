@@ -11,7 +11,7 @@ public sealed class AudioDeviceInfo
     public bool IsLikelyWebcamOrPhone { get; init; }
 
     public override string ToString() => IsDefault
-        ? $"{Name} ({SoloVoice.Services.Loc.T("По умолчанию", "Default", "За замовчуванням", "Výchozí", "Domyślne", "Standard", "Predeterminado", "Par défaut")})"
+        ? $"{Name} ({SoloVoice.Services.Loc.Get("def_tag")})"
         : Name;
 }
 

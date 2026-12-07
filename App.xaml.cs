@@ -45,18 +45,28 @@ public partial class App : System.Windows.Application
             var renders = AudioDeviceManager.GetRenderDevices();
             Log($"[SoloVoice v2 Check] Capture devices: {captures.Count}, Render devices: {renders.Count}");
 
-            GitHubAutoUpdater.TryParseTagVersion("v1.0.4", out var vOld, out _);
-            GitHubAutoUpdater.TryParseTagVersion("v1.0.6", out var vNew, out _);
+            GitHubAutoUpdater.TryParseTagVersion("v1.0.5", out var vOld, out _);
+            GitHubAutoUpdater.TryParseTagVersion("v1.0.7", out var vNew, out _);
             bool verOk = vOld < GitHubAutoUpdater.CurrentNormalizedVersion && vNew > GitHubAutoUpdater.CurrentNormalizedVersion;
 
-            // Verify all 8 localization languages resolve cleanly
+            // Verify all 26 EU + UA + RU localization languages resolve cleanly and have 100% key coverage
+            if (Loc.SupportedLanguages.Count != 26)
+            {
+                Log($"[SoloVoice v2 Check] Expected 26 languages, got {Loc.SupportedLanguages.Count}");
+                return 5;
+            }
+            if (!Loc.VerifyCatalogCompleteness(out string locDetails))
+            {
+                Log($"[SoloVoice v2 Check] Localization incomplete: {locDetails}");
+                return 6;
+            }
             foreach (var lang in Loc.SupportedLanguages)
             {
                 Loc.SetLanguage(lang.Code);
                 if (Loc.CurrentCode != lang.Code) return 5;
             }
             Loc.SetLanguage("ru");
-            Log($"[SoloVoice v2 Check] Version={GitHubAutoUpdater.CurrentDisplayVersion} | AutoUpdaterParserOK={verOk}");
+            Log($"[SoloVoice v2 Check] Version={GitHubAutoUpdater.CurrentDisplayVersion} | AutoUpdaterParserOK={verOk} | Loc={locDetails}");
             if (!verOk) return 4;
 
             using var proc = new VoiceIsolationProcessor();

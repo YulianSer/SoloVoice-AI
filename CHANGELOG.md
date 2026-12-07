@@ -1,3 +1,25 @@
+## What's New in v1.0.6 (EN)
+
+### Added
+* **26-Language Support (All EU Official Languages + Ukrainian + Russian):** Full localization across the **application**, **installer (`SoloVoice_AI_Setup.exe`)**, and **uninstaller (`Uninstall.exe`)** in **26 languages** (`English`, `Українська`, `Čeština`, `Slovenčina`, `Polski`, `Deutsch`, `Français`, `Español`, `Italiano`, `Português`, `Nederlands`, `Română`, `Magyar`, `Ελληνικά`, `Български`, `Hrvatski`, `Slovenščina`, `Lietuvių`, `Latviešu`, `Eesti`, `Suomi`, `Svenska`, `Dansk`, `Malti`, `Gaeilge`, `Русский`), including native 12-second voice enrollment reading passages for every language.
+
+### Changed & Fixed
+* **Rewritten Minimize-to-Tray Toggle Card:** Redesigned the *Minimize to system tray when closing the window* checkbox card beneath Pause Attenuation & Output Gain so the entire card and description row click and toggle reliably at any DPI scaling.
+* **Removed Duplicate Tray Setting from `⚙ Settings`:** Removed the duplicate *Minimize to system tray* checkbox from the Settings modal so the preference lives in a single clear place without duplication.
+
+---
+
+## Что нового в v1.0.6 (RU)
+
+### Добавлено
+* **Поддержка 26 языков (все официальные языки стран Евросоюза + украинский + русский):** Полный перевод **приложения**, **установщика (`SoloVoice_AI_Setup.exe`)** и **деинсталлятора (`Uninstall.exe`)** на **26 языков** (`English`, `Українська`, `Čeština`, `Slovenčina`, `Polski`, `Deutsch`, `Français`, `Español`, `Italiano`, `Português`, `Nederlands`, `Română`, `Magyar`, `Ελληνικά`, `Български`, `Hrvatski`, `Slovenščina`, `Lietuvių`, `Latviešu`, `Eesti`, `Suomi`, `Svenska`, `Dansk`, `Malti`, `Gaeilge`, `Русский`), включая примеры текста для 12-секундной калибровки голоса на каждом языке.
+
+### Изменено и исправлено
+* **Переписан блок галочки «Сворачивать в область уведомлений при закрытии окна»:** Карточка под регуляторами «Приглушение пауз» и «Усиление» переработана — теперь галочка чётко ставится и снимается при нажатии в любом месте строки и описания.
+* **Убрано дублирование настройки трея в «⚙ Настройки»:** Из окна настроек убрана дублирующая галочка сворачивания в область уведомлений при нажатии на крестик.
+
+---
+
 ## What's New in v1.0.5 (EN)
 
 ### Added

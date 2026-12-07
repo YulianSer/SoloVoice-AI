@@ -8,22 +8,42 @@ public sealed record LanguageItem(string Code, string NativeTitle)
 }
 
 /// <summary>
-/// Full 8-language localization engine for SoloVoice AI:
-/// English (en), Ukrainian (uk), Czech (cs), Russian (ru), Polish (pl), German (de), Spanish (es), French (fr).
+/// Full 26-language localization engine covering all 24 official European Union languages + Ukrainian + Russian.
 /// </summary>
-public static class Loc
+public static partial class Loc
 {
     public static readonly IReadOnlyList<LanguageItem> SupportedLanguages =
     [
         new("en", "English"),
         new("uk", "Українська (Ukrainian)"),
         new("cs", "Čeština (Czech)"),
-        new("ru", "Русский (Russian)"),
+        new("sk", "Slovenčina (Slovak)"),
         new("pl", "Polski (Polish)"),
         new("de", "Deutsch (German)"),
+        new("fr", "Français (French)"),
         new("es", "Español (Spanish)"),
-        new("fr", "Français (French)")
+        new("it", "Italiano (Italian)"),
+        new("pt", "Português (Portuguese)"),
+        new("nl", "Nederlands (Dutch)"),
+        new("ro", "Română (Romanian)"),
+        new("hu", "Magyar (Hungarian)"),
+        new("el", "Ελληνικά (Greek)"),
+        new("bg", "Български (Bulgarian)"),
+        new("hr", "Hrvatski (Croatian)"),
+        new("sl", "Slovenščina (Slovenian)"),
+        new("lt", "Lietuvių (Lithuanian)"),
+        new("lv", "Latviešu (Latvian)"),
+        new("et", "Eesti (Estonian)"),
+        new("fi", "Suomi (Finnish)"),
+        new("sv", "Svenska (Swedish)"),
+        new("da", "Dansk (Danish)"),
+        new("mt", "Malti (Maltese)"),
+        new("ga", "Gaeilge (Irish)"),
+        new("ru", "Русский (Russian)")
     ];
+
+    private static Dictionary<string, Dictionary<string, string>>? _catalog;
+    private static Dictionary<string, Dictionary<string, string>> Catalog => _catalog ??= BuildCatalog();
 
     public static string CurrentCode { get; private set; } = "en";
     public static bool IsEn => CurrentCode == "en";
@@ -40,35 +60,82 @@ public static class Loc
         CurrentCode = raw switch
         {
             "uk" or "ua" => "uk",
-            "cs" or "cz" or "sk" => "cs",
-            "ru" or "be" or "kk" => "ru",
+            "cs" or "cz" => "cs",
+            "sk" => "sk",
             "pl" => "pl",
             "de" => "de",
-            "es" => "es",
             "fr" => "fr",
+            "es" => "es",
+            "it" => "it",
+            "pt" => "pt",
+            "nl" => "nl",
+            "ro" => "ro",
+            "hu" => "hu",
+            "el" or "gr" => "el",
+            "bg" => "bg",
+            "hr" or "bs" => "hr",
+            "sl" => "sl",
+            "lt" => "lt",
+            "lv" => "lv",
+            "et" => "et",
+            "fi" => "fi",
+            "sv" => "sv",
+            "da" => "da",
+            "mt" => "mt",
+            "ga" => "ga",
+            "ru" or "be" or "kk" => "ru",
             _ => "en"
         };
     }
 
-    public static string T(
-        string ru,
-        string en,
-        string uk,
-        string cs,
-        string? pl = null,
-        string? de = null,
-        string? es = null,
-        string? fr = null) => CurrentCode switch
+    public static string Get(string key)
     {
-        "ru" => ru,
-        "uk" => uk,
-        "cs" => cs,
-        "pl" => pl ?? en,
-        "de" => de ?? en,
-        "es" => es ?? en,
-        "fr" => fr ?? en,
-        _ => en
-    };
+        if (Catalog.TryGetValue(CurrentCode, out var dict) && dict.TryGetValue(key, out var val))
+            return val;
+        if (Catalog.TryGetValue("en", out var enDict) && enDict.TryGetValue(key, out var enVal))
+            return enVal;
+        return key;
+    }
+
+    public static string Fmt(string key, params object[] args) =>
+        string.Format(CultureInfo.InvariantCulture, Get(key), args);
 
     public static string Pick(string ru, string en) => CurrentCode == "ru" ? ru : en;
+
+    public static bool VerifyCatalogCompleteness(out string details)
+    {
+        if (!Catalog.TryGetValue("en", out var enDict) || enDict.Count == 0)
+        {
+            details = "Missing 'en' dictionary";
+            return false;
+        }
+
+        foreach (var lang in SupportedLanguages)
+        {
+            if (!Catalog.TryGetValue(lang.Code, out var dict))
+            {
+                details = $"Missing language dictionary: {lang.Code}";
+                return false;
+            }
+            foreach (var kv in enDict)
+            {
+                if (!dict.TryGetValue(kv.Key, out var val) || string.IsNullOrWhiteSpace(val))
+                {
+                    details = $"Missing key '{kv.Key}' in language '{lang.Code}'";
+                    return false;
+                }
+            }
+        }
+
+        details = $"OK ({SupportedLanguages.Count} languages, {enDict.Count} keys each)";
+        return true;
+    }
+
+    private static Dictionary<string, Dictionary<string, string>> BuildCatalog()
+    {
+        var map = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+        RegisterGroupA(map);
+        RegisterGroupB(map);
+        return map;
+    }
 }
