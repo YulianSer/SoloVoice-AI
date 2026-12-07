@@ -45,8 +45,8 @@ public partial class App : System.Windows.Application
             var renders = AudioDeviceManager.GetRenderDevices();
             Log($"[SoloVoice v2 Check] Capture devices: {captures.Count}, Render devices: {renders.Count}");
 
-            GitHubAutoUpdater.TryParseTagVersion("v1.0.5", out var vOld, out _);
-            GitHubAutoUpdater.TryParseTagVersion("v1.0.7", out var vNew, out _);
+            GitHubAutoUpdater.TryParseTagVersion("v1.0.6", out var vOld, out _);
+            GitHubAutoUpdater.TryParseTagVersion("v1.0.8", out var vNew, out _);
             bool verOk = vOld < GitHubAutoUpdater.CurrentNormalizedVersion && vNew > GitHubAutoUpdater.CurrentNormalizedVersion;
 
             // Verify all 26 EU + UA + RU localization languages resolve cleanly and have 100% key coverage
@@ -74,7 +74,12 @@ public partial class App : System.Windows.Application
                 Log("[SoloVoice v2 Check] ReleaseNotes formatter check failed!");
                 return 7;
             }
-            Log($"[SoloVoice v2 Check] Version={GitHubAutoUpdater.CurrentDisplayVersion} | AutoUpdaterParserOK={verOk} | ReleaseNotesOK=True | Loc={locDetails}");
+            if (!GlobalHotkeyManager.TryParseCombo("Ctrl+Alt+D1", out uint hkMods, out uint hkVk, out string hkDisp) || hkMods == 0 || hkVk == 0 || hkDisp != "Ctrl + Alt + 1")
+            {
+                Log("[SoloVoice v2 Check] Hotkey parser check failed!");
+                return 8;
+            }
+            Log($"[SoloVoice v2 Check] Version={GitHubAutoUpdater.CurrentDisplayVersion} | AutoUpdaterParserOK={verOk} | ReleaseNotesOK=True | HotkeyParserOK=True | Loc={locDetails}");
             if (!verOk) return 4;
 
             using var proc = new VoiceIsolationProcessor();

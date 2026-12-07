@@ -1182,5 +1182,45 @@ public static partial class Loc
         AddB(m, "hdr_btn_inst", "⬇ Εγκατάσταση v{0}", "⬇ Инсталирай v{0}", "⬇ Instaliraj v{0}", "⬇ Namesti v{0}", "⬇ Įdiegti v{0}", "⬇ Instalēt v{0}", "⬇ Installi v{0}", "⬇ Asenna v{0}", "⬇ Installera v{0}", "⬇ Installer v{0}", "⬇ Installa v{0}", "⬇ Suiteáil v{0}", "⬇ Установить v{0}");
         AddB(m, "hdr_btn_upd", "⬇ Ενημέρωση σε v{0}", "⬇ Обнови до v{0}", "⬇ Ažuriraj na v{0}", "⬇ Posodobi na v{0}", "⬇ Atnaujinti į v{0}", "⬇ Atjaunināt uz v{0}", "⬇ Uuenda v{0}", "⬇ Päivitä v{0}", "⬇ Uppdatera till v{0}", "⬇ Opdater til v{0}", "⬇ Aġġorna għal v{0}", "⬇ Nuashonraigh go v{0}", "⬇ Обновить до v{0}");
         AddB(m, "upd_notes_hdr", "📋 Τι νέο υπάρχει στην v{0}:", "📋 Какво е новото във v{0}:", "📋 Što je novo u v{0}:", "📋 Kaj je novega v v{0}:", "📋 Kas naujo versijoje v{0}:", "📋 Kas jauns versijā v{0}:", "📋 Mis on uut versioonis v{0}:", "📋 Mitä uutta versiossa v{0}:", "📋 Nyheter i v{0}:", "📋 Nyheder i v{0}:", "📋 X'hemm ġdid f'v{0}:", "📋 Cad atá nua i v{0}:", "📋 Что нового в версии v{0}:");
+
+        // Global Hotkeys & On-Screen HUD Overlay
+        AddB(m, "hk_hdr", "⌨ Συντομεύσεις πληκτρολογίου", "⌨ Клавишни комбинации", "⌨ Tipkovni prečaci", "⌨ Tipkovne bližnjice", "⌨ Spartieji klavišai", "⌨ Karstie taustiņi", "⌨ Kiirklahvid", "⌨ Pikanäppäimet", "⌨ Kortkommandon", "⌨ Genvejstaster", "⌨ Shortcuts tat-Tastiera", "⌨ Aicearraí Méarchláir", "⌨ Комбинации клавиш (Горячие клавиши)");
+        AddB(m, "hk_desc",
+            "Κάντε κλικ σε ένα πεδίο και πατήστε οποιοδήποτε πλήκτρο ή συνδυασμό (λειτουργεί στο παρασκήνιο). Esc ή ✕ για εκκαθάριση:",
+            "Щракнете върху бутон и натиснете клавиш или комбинация (работи във фонов режим). Esc или ✕ за изчистване:",
+            "Kliknite na gumb i pritisnite bilo koju tipku ili prečac (radi u pozadini). Esc ili ✕ za brisanje:",
+            "Kliknite na gumb in pritisnite poljubno tipko ali bližnjico (deluje v ozadju). Esc ali ✕ za izbris:",
+            "Spustelėkite mygtuką ir paspauskite bet kurį klavišą ar derinį (veikia fone). Esc arba ✕ — išvalyti:",
+            "Noklikšķiniet uz pogas un nospiediet jebkuru taustiņu vai kombināciju (darbojas fonā). Esc vai ✕ — notīrīt:",
+            "Klõpsake nuppu ja vajutage suvalist klahvi või kombinatsiooni (töötab taustal). Esc või ✕ tühjendab:",
+            "Napsauta painiketta ja paina mitä tahansa näppäintä tai yhdistelmää (toimii taustalla). Esc tai ✕ tyhjentää:",
+            "Klicka på en ruta och tryck på valfri tangent eller kombination (fungerar i bakgrunden). Esc eller ✕ rensar:",
+            "Klik på et felt og tryk på en tast eller genvej (virker i baggrunden). Esc eller ✕ rydder:",
+            "Ikklikkja buttuna u agħfas kwalunkwe buttuna jew shortcut (taħdem fl-isfond). Esc jew ✕ biex tħassar:",
+            "Cliceáil cnaipe agus brúigh aon eochair nó aicearra (oibríonn sa chúlra). Esc nó ✕ chun glanadh:",
+            "Нажмите на кнопку и задайте любую клавишу или сочетание (работают в фоне поверх всех окон). Esc или ✕ — сбросить:");
+        AddB(m, "hk_toggle", "Εναλλαγή απομόνωσης φωνής:", "Вкл / Изкл изолация на глас:", "Uklj / Isklj izolaciju glasa:", "Vklop / Izklop izolacije glasu:", "Įj. / Išj. balso izoliavimą:", "Iesl. / Izsl. balss izolāciju:", "Hääleisolatsioon Sisse / Välja:", "Ääneneristys Päälle / Pois:", "Röstisolering På / Av:", "Stemmeisolering Til / Fra:", "Iżolament tal-Vuċi Mixgħul / Mitfi:", "Aonrú Gutha Ar Siúl / As:", "Вкл / Выкл изоляцию голоса:");
+        AddB(m, "hk_max", "Λειτουργία «Μέγιστο»:", "Режим „Максимум“:", "Način „Maksimum”:", "Način »Maksimum«:", "Režimas „Maksimumas“:", "Režīms “Maksimums”:", "Režiim „Maksimum”:", "Tila ”Maksimi”:", "Läge ”Maximum”:", "Tilstand 'Maksimum':", "Modalità 'Massimu':", "Mód 'Uasmhéid':", "Режим «Максимум»:");
+        AddB(m, "hk_bal", "Λειτουργία «Ισορροπημένο»:", "Режим „Балансиран“:", "Način „Uravnoteženo”:", "Način »Uravnoteženo«:", "Režimas „Subalansuotas“:", "Režīms “Līdzsvarots”:", "Režiim „Tasakaalustatud”:", "Tila ”Tasapainoinen”:", "Läge ”Balanserad”:", "Tilstand 'Balanceret':", "Modalità 'Bilanċjat':", "Mód 'Cothrom':", "Режим «Сбалансированный»:");
+        AddB(m, "hk_soft", "Λειτουργία «Απαλό»:", "Режим „Мек“:", "Način „Blago”:", "Način »Nežno«:", "Režimas „Švelnus“:", "Režīms “Maigs”:", "Režiim „Õrn”:", "Tila ”Pehmeä”:", "Läge ”Mjuk”:", "Tilstand 'Blid':", "Modalità 'Ġentili':", "Mód 'Séimh':", "Режим «Мягкий»:");
+        AddB(m, "hk_none", "Δεν ορίστηκε", "Не е зададено", "Nije postavljeno", "Ni nastavljeno", "Nenustatyta", "Nav iestatīts", "Pole määratud", "Ei asetettu", "Inte angiven", "Ikke angivet", "Mhux issettjat", "Gan socrú", "Не назначено");
+        AddB(m, "hk_press", "Πατήστε πλήκτρα...", "Натиснете клавиши...", "Pritisnite tipke...", "Pritisnite tipke...", "Spauskite klavišus...", "Nospiediet taustiņus...", "Vajutage klahve...", "Paina näppäimiä...", "Tryck på tangenter...", "Tryk på taster...", "Agħfas buttuni...", "Brúigh eochracha...", "Нажмите клавиши...");
+        AddB(m, "hk_osd_chk",
+            "Εμφάνιση ημιδιαφανούς ειδοποίησης στο κάτω μέρος της οθόνης",
+            "Показвай полупрозрачно прозорче в долната част на екрана при превключване",
+            "Prikaži poluprozirnu obavijest na dnu zaslona pri prebacivanju",
+            "Prikaži polprozorno obvestilo na dnu zaslona ob preklopu",
+            "Rodyti pusiau permatomą pranešimą ekrano apačioje perjungiant",
+            "Rādīt daļēji caurspīdīgu paziņojumu ekrāna apakšā pārslēdzot",
+            "Kuva poolläbipaistev teade ekraani allservas lülitamisel",
+            "Näytä läpikuultava ilmoitus näytön alareunassa vaihdettaessa",
+            "Visa halvgenomskinlig avisering längst ner på skärmen vid byte",
+            "Vis halvgennemsigtig besked nederst på skærmen ved skift",
+            "Uri tieqa trasparenti fin-naħa t'isfel tal-iskrin meta taqleb",
+            "Taispeáin fógra leath-thrédhearcach ag bun an scáileáin",
+            "Показывать полупрозрачную всплывающую табличку внизу экрана при переключении");
+        AddB(m, "osd_iso_on", "Απομόνωση φωνής: ΕΝΕΡΓΗ", "Изолация на глас: ВКЛ", "Izolacija glasa: UKLJ", "Izolacija glasu: VKLOP", "Balso izoliavimas: ĮJ.", "Balss izolācija: IESL.", "Hääleisolatsioon: SEES", "Ääneneristys: PÄÄLLÄ", "Röstisolering: PÅ", "Stemmeisolering: TIL", "Iżolament tal-Vuċi: ON", "Aonrú Gutha: AR SIÚL", "Изоляция голоса: ВКЛ");
+        AddB(m, "osd_iso_off", "Απομόνωση φωνής: ΑΝΕΝΕΡΓΗ", "Изолация на глас: ИЗКЛ", "Izolacija glasa: ISKLJ", "Izolacija glasu: IZKLOP", "Balso izoliavimas: IŠJ.", "Balss izolācija: IZSL.", "Hääleisolatsioon: VÄLJAS", "Ääneneristys: POIS", "Röstisolering: AV", "Stemmeisolering: FRA", "Iżolament tal-Vuċi: OFF", "Aonrú Gutha: AS", "Изоляция голоса: ВЫКЛ");
+        AddB(m, "osd_mode_fmt", "Λειτουργία: {0}", "Режим: {0}", "Način: {0}", "Način: {0}", "Režimas: {0}", "Režīms: {0}", "Režiim: {0}", "Tila: {0}", "Läge: {0}", "Tilstand: {0}", "Modalità: {0}", "Mód: {0}", "Режим: {0}");
     }
 }

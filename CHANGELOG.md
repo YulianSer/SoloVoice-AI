@@ -1,3 +1,19 @@
+## What's New in v1.0.7 (EN)
+
+### Added
+* **Global Keyboard Shortcuts (`⚙ Settings`):** Added customizable background hotkeys for instant **Toggle Voice Isolation ON / OFF** and direct one-key switching to **Maximum**, **Balanced**, or **Gentle** modes from anywhere in Windows.
+* **Translucent Bottom On-Screen HUD Overlay (OSD):** Switching isolation or modes via hotkeys displays a sleek, click-through translucent status pill at the bottom of the screen (gaming-laptop HUD style) without stealing focus from desktop apps or borderless games (can be toggled on/off in Settings).
+
+---
+
+## Что нового в v1.0.7 (RU)
+
+### Добавлено
+* **Глобальные горячие клавиши в настройках (`⚙ Настройки`):** Добавлена возможность задать свои клавиши или сочетания клавиш на быстрое **включение / выключение изоляции голоса**, а также на прямое переключение в режимы **«Максимум»**, **«Сбалансированный»** и **«Мягкий»** одной кнопкой в фоне.
+* **Полупрозрачная всплывающая табличка состояния внизу экрана (OSD):** При нажатии горячих клавиш поверх окон внизу экрана плавно появляется аккуратное полупрозрачное окошко (как индикация режимов на игровых ноутбуках), показывающее текущий включённый режим без перехвата фокуса и кликов мыши (при желании отключается галочкой в настройках).
+
+---
+
 ## What's New in v1.0.6 (EN)
 
 ### Added

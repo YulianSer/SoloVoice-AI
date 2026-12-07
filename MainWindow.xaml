@@ -7,6 +7,7 @@
         MinWidth="1180" MinHeight="940"
         WindowStartupLocation="CenterScreen"
         Loaded="Window_Loaded"
+        PreviewKeyDown="Window_PreviewKeyDown"
         StateChanged="Window_StateChanged"
         Background="#0A0D14"
         Foreground="#FFFFFF"
@@ -52,7 +53,7 @@
                         </Border>
                         <TextBlock Text="SoloVoice AI" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="#FFFFFF"/>
                         <Border Background="#151E30" BorderBrush="#26344F" BorderThickness="1" CornerRadius="6" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="HeaderVersionText" Text="v1.0.6" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                            <TextBlock x:Name="HeaderVersionText" Text="v1.0.7" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
                         </Border>
                         <Border Background="#182235" CornerRadius="6" Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center">
                             <TextBlock x:Name="HeaderSubtitleText" Text="Real-Time AI Voice Isolation" FontSize="11" Foreground="#FFFFFF" Opacity="0.92"/>
@@ -823,76 +824,161 @@
                 </Border>
             </Grid>
 
-            <!-- MODAL 5: APPLICATION SETTINGS & LANGUAGE SELECTOR -->
+            <!-- MODAL 5: APPLICATION SETTINGS, HOTKEYS & LANGUAGE SELECTOR -->
             <Grid x:Name="SettingsModal" Grid.Row="0" Grid.RowSpan="2" Background="#D906090F" Visibility="Collapsed">
-                <Border shell:WindowChrome.IsHitTestVisibleInChrome="True" Width="530" VerticalAlignment="Center" HorizontalAlignment="Center"
-                        Background="#121722" BorderBrush="#3B4A6B" BorderThickness="1.5" CornerRadius="16" Padding="24,20">
-                    <StackPanel>
-                        <Grid Margin="0,0,0,14">
+                <Border shell:WindowChrome.IsHitTestVisibleInChrome="True" Width="570" MaxHeight="840" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Background="#121722" BorderBrush="#3B4A6B" BorderThickness="1.5" CornerRadius="16" Padding="24,18">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0" Margin="0,0,0,12">
                             <TextBlock x:Name="SettingsModalTitle" Text="⚙ Настройки приложения"
                                        FontSize="17.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                             <Button Style="{StaticResource TitleBarButtonStyle}" HorizontalAlignment="Right" Content="✕" Click="CloseSettingsModalBtn_Click"/>
                         </Grid>
 
-                        <!-- Language Selection Card -->
-                        <Border Background="#0D121D" BorderBrush="#4F46E5" BorderThickness="1.2" CornerRadius="12" Padding="15,12" Margin="0,0,0,12">
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,5,0">
                             <StackPanel>
-                                <TextBlock x:Name="LblSettingsLangHeader" Text="🌐 Язык интерфейса / Language"
-                                           FontSize="13.2" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,4"/>
-                                <TextBlock x:Name="LblSettingsLangDesc" Text="Выберите язык приложения (применяется мгновенно без перезапуска):"
-                                           FontSize="11.3" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap" Margin="0,0,0,9"/>
-                                <ComboBox x:Name="SettingsLangCombo" Style="{StaticResource DarkComboBoxStyle}"
-                                          SelectionChanged="SettingsLangCombo_SelectionChanged"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- System Behavior Card (No duplicate tray checkbox) -->
-                        <Border Background="#0D121D" BorderBrush="#24314A" BorderThickness="1" CornerRadius="12" Padding="15,12" Margin="0,0,0,12">
-                            <StackPanel>
-                                <TextBlock x:Name="LblSettingsSysHeader" Text="Системные параметры"
-                                           FontSize="13" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,8"/>
-                                <CheckBox x:Name="SettingsAutoSwitchMicCheck" IsChecked="True" Foreground="#FFFFFF" FontSize="11.8"
-                                          Click="SettingsAutoSwitchMicCheck_Changed"
-                                          Content="Автоматически переключать микрофон Windows на виртуальный при запуске"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Updates & Auto-Update Toggle Card -->
-                        <Border Background="#0D121D" BorderBrush="#24314A" BorderThickness="1" CornerRadius="12" Padding="15,12" Margin="0,0,0,16">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,10">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
-                                        <TextBlock x:Name="LblSettingsUpdateHeader" Text="Обновления программы"
-                                                   FontSize="13" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,2"/>
-                                        <TextBlock x:Name="SettingsUpdateStatusText" Text="Текущая версия: v1.0.6"
-                                                   FontSize="11.2" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                    <Button x:Name="CheckUpdatesNowBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}"
-                                            Padding="12,7" FontSize="11.8" VerticalAlignment="Center"
-                                            Content="Проверить обновления" Click="CheckUpdatesNowBtn_Click"/>
-                                </Grid>
-
-                                <CheckBox x:Name="SettingsAutoUpdateCheck" IsChecked="True" VerticalContentAlignment="Top"
-                                          Click="SettingsAutoUpdateCheck_Changed">
+                                <!-- Language Selection Card -->
+                                <Border Background="#0D121D" BorderBrush="#4F46E5" BorderThickness="1.2" CornerRadius="12" Padding="15,11" Margin="0,0,0,10">
                                     <StackPanel>
-                                        <TextBlock x:Name="LblSettingsAutoUpdateTitle"
-                                                   Text="Автоматическое обновление при запуске приложения"
-                                                   FontSize="11.8" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
-                                        <TextBlock x:Name="LblSettingsAutoUpdateDesc"
-                                                   Text="Если включено — новая версия с GitHub скачивается и ставится автоматически. Если выключено — программа спросит «Обновить сейчас» или «Обновить позже»."
-                                                   FontSize="10.8" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                        <TextBlock x:Name="LblSettingsLangHeader" Text="🌐 Язык интерфейса / Language"
+                                                   FontSize="13.2" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,3"/>
+                                        <TextBlock x:Name="LblSettingsLangDesc" Text="Выберите язык приложения (применяется мгновенно без перезапуска):"
+                                                   FontSize="11.2" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                        <ComboBox x:Name="SettingsLangCombo" Style="{StaticResource DarkComboBoxStyle}"
+                                                  SelectionChanged="SettingsLangCombo_SelectionChanged"/>
                                     </StackPanel>
-                                </CheckBox>
-                            </StackPanel>
-                        </Border>
+                                </Border>
 
-                        <Button x:Name="CloseSettingsBtn" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Right" MinWidth="140" Padding="16,8"
+                                <!-- Global Hotkeys & Bottom HUD Overlay Card -->
+                                <Border Background="#0D121D" BorderBrush="#312E81" BorderThickness="1.2" CornerRadius="12" Padding="15,11" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock x:Name="LblHotkeysHeader" Text="⌨ Комбинации клавиш (Горячие клавиши)"
+                                                   FontSize="13.2" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,3"/>
+                                        <TextBlock x:Name="LblHotkeysDesc"
+                                                   Text="Нажмите на кнопку и задайте любую клавишу или сочетание (работают в фоне поверх всех окон). Esc или ✕ — сбросить:"
+                                                   FontSize="11" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap" Margin="0,0,0,9"/>
+
+                                        <!-- Row 1: Toggle Isolation -->
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="156"/>
+                                                <ColumnDefinition Width="32"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="LblHkToggle" Grid.Column="0" Text="Вкл / Выкл изоляцию голоса:"
+                                                       FontSize="11.8" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,8,0" TextWrapping="Wrap"/>
+                                            <Button x:Name="HkToggleBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}" Padding="10,6" FontSize="11.5"
+                                                    Tag="ToggleIsolation" Content="Не назначено" Click="HotkeyRecordBtn_Click"/>
+                                            <Button Grid.Column="2" Style="{StaticResource ModernButtonStyle}" Padding="0" Width="28" Height="28" FontSize="11" HorizontalAlignment="Right"
+                                                    Tag="ToggleIsolation" Content="✕" Click="HotkeyClearBtn_Click"/>
+                                        </Grid>
+
+                                        <!-- Row 2: Maximum Mode -->
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="156"/>
+                                                <ColumnDefinition Width="32"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="LblHkMax" Grid.Column="0" Text="Режим «Максимум»:"
+                                                       FontSize="11.8" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,8,0" TextWrapping="Wrap"/>
+                                            <Button x:Name="HkMaxBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}" Padding="10,6" FontSize="11.5"
+                                                    Tag="PresetMax" Content="Не назначено" Click="HotkeyRecordBtn_Click"/>
+                                            <Button Grid.Column="2" Style="{StaticResource ModernButtonStyle}" Padding="0" Width="28" Height="28" FontSize="11" HorizontalAlignment="Right"
+                                                    Tag="PresetMax" Content="✕" Click="HotkeyClearBtn_Click"/>
+                                        </Grid>
+
+                                        <!-- Row 3: Balanced Mode -->
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="156"/>
+                                                <ColumnDefinition Width="32"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="LblHkBal" Grid.Column="0" Text="Режим «Сбалансированный»:"
+                                                       FontSize="11.8" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,8,0" TextWrapping="Wrap"/>
+                                            <Button x:Name="HkBalBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}" Padding="10,6" FontSize="11.5"
+                                                    Tag="PresetBalanced" Content="Не назначено" Click="HotkeyRecordBtn_Click"/>
+                                            <Button Grid.Column="2" Style="{StaticResource ModernButtonStyle}" Padding="0" Width="28" Height="28" FontSize="11" HorizontalAlignment="Right"
+                                                    Tag="PresetBalanced" Content="✕" Click="HotkeyClearBtn_Click"/>
+                                        </Grid>
+
+                                        <!-- Row 4: Gentle Mode -->
+                                        <Grid Margin="0,0,0,9">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="156"/>
+                                                <ColumnDefinition Width="32"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="LblHkSoft" Grid.Column="0" Text="Режим «Мягкий»:"
+                                                       FontSize="11.8" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,8,0" TextWrapping="Wrap"/>
+                                            <Button x:Name="HkSoftBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}" Padding="10,6" FontSize="11.5"
+                                                    Tag="PresetSoft" Content="Не назначено" Click="HotkeyRecordBtn_Click"/>
+                                            <Button Grid.Column="2" Style="{StaticResource ModernButtonStyle}" Padding="0" Width="28" Height="28" FontSize="11" HorizontalAlignment="Right"
+                                                    Tag="PresetSoft" Content="✕" Click="HotkeyClearBtn_Click"/>
+                                        </Grid>
+
+                                        <CheckBox x:Name="SettingsOsdOverlayCheck" IsChecked="True" Foreground="#FFFFFF" FontSize="11.5"
+                                                  Click="SettingsOsdOverlayCheck_Click"
+                                                  Content="Показывать полупрозрачную всплывающую табличку внизу экрана при переключении"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- System Behavior Card (No duplicate tray checkbox) -->
+                                <Border Background="#0D121D" BorderBrush="#24314A" BorderThickness="1" CornerRadius="12" Padding="15,11" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock x:Name="LblSettingsSysHeader" Text="Системные параметры"
+                                                   FontSize="13" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,6"/>
+                                        <CheckBox x:Name="SettingsAutoSwitchMicCheck" IsChecked="True" Foreground="#FFFFFF" FontSize="11.8"
+                                                  Click="SettingsAutoSwitchMicCheck_Changed"
+                                                  Content="Автоматически переключать микрофон Windows на виртуальный при запуске"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Updates & Auto-Update Toggle Card -->
+                                <Border Background="#0D121D" BorderBrush="#24314A" BorderThickness="1" CornerRadius="12" Padding="15,11">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,9">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                <TextBlock x:Name="LblSettingsUpdateHeader" Text="Обновления программы"
+                                                           FontSize="13" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,2"/>
+                                                <TextBlock x:Name="SettingsUpdateStatusText" Text="Текущая версия: v1.0.7"
+                                                           FontSize="11.2" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                            <Button x:Name="CheckUpdatesNowBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}"
+                                                    Padding="12,7" FontSize="11.8" VerticalAlignment="Center"
+                                                    Content="Проверить обновления" Click="CheckUpdatesNowBtn_Click"/>
+                                        </Grid>
+
+                                        <CheckBox x:Name="SettingsAutoUpdateCheck" IsChecked="True" VerticalContentAlignment="Top"
+                                                  Click="SettingsAutoUpdateCheck_Changed">
+                                            <StackPanel>
+                                                <TextBlock x:Name="LblSettingsAutoUpdateTitle"
+                                                           Text="Автоматическое обновление при запуске приложения"
+                                                           FontSize="11.8" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                                <TextBlock x:Name="LblSettingsAutoUpdateDesc"
+                                                           Text="Если включено — новая версия с GitHub скачивается и ставится автоматически. Если выключено — программа спросит «Обновить сейчас» или «Обновить позже»."
+                                                           FontSize="10.8" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                            </StackPanel>
+                                        </CheckBox>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <Button x:Name="CloseSettingsBtn" Grid.Row="2" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Right" MinWidth="140" Padding="16,8" Margin="0,12,0,0"
                                 Content="Готово" Click="CloseSettingsModalBtn_Click"/>
-                    </StackPanel>
+                    </Grid>
                 </Border>
             </Grid>
         </Grid>

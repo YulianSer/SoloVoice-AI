@@ -51,6 +51,13 @@ public sealed class FilterSettings
     public bool AutoUpdateEnabled { get; set; } = true;
     public bool HasCompletedSetupGuide { get; set; } = false;
 
+    // --- Global Hotkeys & On-Screen HUD Overlay ---
+    public string HotkeyToggleIsolation { get; set; } = "";
+    public string HotkeyPresetMax { get; set; } = "";
+    public string HotkeyPresetBalanced { get; set; } = "";
+    public string HotkeyPresetSoft { get; set; } = "";
+    public bool ShowHotkeyOsdOverlay { get; set; } = true;
+
     // --- Voice Changer Settings (Preset-driven defaults) ---
     public bool VoiceChangerEnabled { get; set; } = false;
     public VoiceChangerPreset VoicePreset { get; set; } = VoiceChangerPreset.DeepToughGuy;

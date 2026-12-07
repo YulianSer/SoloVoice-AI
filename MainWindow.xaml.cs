@@ -41,6 +41,11 @@ public partial class MainWindow : Window
     private bool _userPostponedAutoUpdate;
     private bool _isDownloadingUpdate;
 
+    // Global Hotkeys & Gaming-Laptop Bottom HUD Overlay
+    private readonly GlobalHotkeyManager _hotkeyManager = new();
+    private OsdOverlayWindow? _osdWindow;
+    private HotkeyAction? _recordingHotkeyTarget;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -65,6 +70,9 @@ public partial class MainWindow : Window
         SetupSystemTray();
         ApplyLanguageStrings();
         PopulateDevicesAndStartEngine();
+
+        _hotkeyManager.HotkeyPressed += OnGlobalHotkeyPressed;
+        ApplyConfiguredHotkeys();
 
         _uiTimer = new DispatcherTimer(DispatcherPriority.Render)
         {
@@ -109,11 +117,15 @@ public partial class MainWindow : Window
 
     private void OpenSettingsBtn_Click(object sender, RoutedEventArgs e)
     {
+        _recordingHotkeyTarget = null;
         _suppressUiEvents = true;
         SettingsLangCombo.SelectedItem = Loc.SupportedLanguages.FirstOrDefault(l => l.Code == Loc.CurrentCode) ?? Loc.SupportedLanguages[0];
         SettingsAutoSwitchMicCheck.IsChecked = _settings.AutoSwitchWindowsMic;
         SettingsAutoUpdateCheck.IsChecked = _settings.AutoUpdateEnabled;
+        SettingsOsdOverlayCheck.IsChecked = _settings.ShowHotkeyOsdOverlay;
         _suppressUiEvents = false;
+
+        RefreshHotkeyButtonsUi();
 
         SettingsUpdateStatusText.Text = _pendingUpdateInfo != null
             ? Loc.Fmt("set_upd_avail", _pendingUpdateInfo.DisplayVersion)
@@ -124,7 +136,188 @@ public partial class MainWindow : Window
 
     private void CloseSettingsModalBtn_Click(object sender, RoutedEventArgs e)
     {
+        if (_recordingHotkeyTarget != null)
+        {
+            _recordingHotkeyTarget = null;
+            ApplyConfiguredHotkeys();
+            RefreshHotkeyButtonsUi();
+        }
         SettingsModal.Visibility = Visibility.Collapsed;
+    }
+
+    // --- Global Hotkey Recording, Registration & Bottom OSD Toast ---
+
+    private void ApplyConfiguredHotkeys()
+    {
+        _hotkeyManager.ApplyBindings(
+            _settings.HotkeyToggleIsolation,
+            _settings.HotkeyPresetMax,
+            _settings.HotkeyPresetBalanced,
+            _settings.HotkeyPresetSoft);
+    }
+
+    private void RefreshHotkeyButtonsUi()
+    {
+        string noneTxt = Loc.Get("hk_none");
+        string pressTxt = Loc.Get("hk_press");
+
+        StyleHotkeyButton(HkToggleBtn, _recordingHotkeyTarget == HotkeyAction.ToggleIsolation, _settings.HotkeyToggleIsolation, noneTxt, pressTxt);
+        StyleHotkeyButton(HkMaxBtn, _recordingHotkeyTarget == HotkeyAction.PresetMax, _settings.HotkeyPresetMax, noneTxt, pressTxt);
+        StyleHotkeyButton(HkBalBtn, _recordingHotkeyTarget == HotkeyAction.PresetBalanced, _settings.HotkeyPresetBalanced, noneTxt, pressTxt);
+        StyleHotkeyButton(HkSoftBtn, _recordingHotkeyTarget == HotkeyAction.PresetSoft, _settings.HotkeyPresetSoft, noneTxt, pressTxt);
+    }
+
+    private static void StyleHotkeyButton(System.Windows.Controls.Button btn, bool isRecording, string? boundSpec, string noneTxt, string pressTxt)
+    {
+        if (isRecording)
+        {
+            btn.Content = pressTxt;
+            btn.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(55, 48, 163));
+            btn.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(129, 140, 248));
+            return;
+        }
+
+        bool hasBinding = GlobalHotkeyManager.TryParseCombo(boundSpec, out _, out _, out string pretty);
+        btn.Content = hasBinding ? pretty : noneTxt;
+        btn.Background = new SolidColorBrush(hasBinding
+            ? System.Windows.Media.Color.FromRgb(23, 35, 58)
+            : System.Windows.Media.Color.FromRgb(27, 35, 52));
+        btn.BorderBrush = new SolidColorBrush(hasBinding
+            ? System.Windows.Media.Color.FromRgb(99, 102, 241)
+            : System.Windows.Media.Color.FromRgb(35, 45, 66));
+    }
+
+    private void HotkeyRecordBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button btn || btn.Tag is not string tagStr || !Enum.TryParse<HotkeyAction>(tagStr, out var action))
+            return;
+
+        if (_recordingHotkeyTarget == action)
+        {
+            _recordingHotkeyTarget = null;
+            ApplyConfiguredHotkeys();
+            RefreshHotkeyButtonsUi();
+            return;
+        }
+
+        _recordingHotkeyTarget = action;
+        _hotkeyManager.UnregisterAll();
+        RefreshHotkeyButtonsUi();
+    }
+
+    private void HotkeyClearBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button btn || btn.Tag is not string tagStr || !Enum.TryParse<HotkeyAction>(tagStr, out var action))
+            return;
+
+        _recordingHotkeyTarget = null;
+        SetHotkeySlotValue(action, "");
+        ApplyConfiguredHotkeys();
+        RefreshHotkeyButtonsUi();
+        SaveConfiguration();
+    }
+
+    private void SettingsOsdOverlayCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (_suppressUiEvents) return;
+        _settings.ShowHotkeyOsdOverlay = SettingsOsdOverlayCheck.IsChecked == true;
+        SaveConfiguration();
+    }
+
+    private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (_recordingHotkeyTarget == null || SettingsModal.Visibility != Visibility.Visible)
+            return;
+
+        e.Handled = true;
+        if (!GlobalHotkeyManager.TryCaptureFromKeyEvent(e, out bool shouldClear, out string? combo))
+            return;
+
+        var target = _recordingHotkeyTarget.Value;
+        _recordingHotkeyTarget = null;
+
+        if (shouldClear || string.IsNullOrWhiteSpace(combo))
+        {
+            SetHotkeySlotValue(target, "");
+        }
+        else
+        {
+            // Prevent duplicate keybindings across the 4 actions
+            if (string.Equals(_settings.HotkeyToggleIsolation, combo, StringComparison.OrdinalIgnoreCase)) _settings.HotkeyToggleIsolation = "";
+            if (string.Equals(_settings.HotkeyPresetMax, combo, StringComparison.OrdinalIgnoreCase)) _settings.HotkeyPresetMax = "";
+            if (string.Equals(_settings.HotkeyPresetBalanced, combo, StringComparison.OrdinalIgnoreCase)) _settings.HotkeyPresetBalanced = "";
+            if (string.Equals(_settings.HotkeyPresetSoft, combo, StringComparison.OrdinalIgnoreCase)) _settings.HotkeyPresetSoft = "";
+
+            SetHotkeySlotValue(target, combo);
+        }
+
+        ApplyConfiguredHotkeys();
+        RefreshHotkeyButtonsUi();
+        SaveConfiguration();
+    }
+
+    private void SetHotkeySlotValue(HotkeyAction action, string val)
+    {
+        switch (action)
+        {
+            case HotkeyAction.ToggleIsolation: _settings.HotkeyToggleIsolation = val; break;
+            case HotkeyAction.PresetMax: _settings.HotkeyPresetMax = val; break;
+            case HotkeyAction.PresetBalanced: _settings.HotkeyPresetBalanced = val; break;
+            case HotkeyAction.PresetSoft: _settings.HotkeyPresetSoft = val; break;
+        }
+    }
+
+    private void OnGlobalHotkeyPressed(HotkeyAction action)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_recordingHotkeyTarget != null)
+                return;
+
+            switch (action)
+            {
+                case HotkeyAction.ToggleIsolation:
+                    ToggleMasterFilter();
+                    ShowHotkeyOsdIfEnabled(
+                        _settings.FilterEnabled ? "🎙" : "⏸",
+                        _settings.FilterEnabled ? Loc.Get("osd_iso_on") : Loc.Get("osd_iso_off"),
+                        _settings.FilterEnabled
+                            ? System.Windows.Media.Color.FromRgb(16, 185, 129)
+                            : System.Windows.Media.Color.FromRgb(244, 63, 94));
+                    break;
+
+                case HotkeyAction.PresetMax:
+                    ApplyPresetViaHotkey(FilterPreset.MaxIsolation, "⚡", Loc.Get("pre_max"), System.Windows.Media.Color.FromRgb(245, 158, 11));
+                    break;
+
+                case HotkeyAction.PresetBalanced:
+                    ApplyPresetViaHotkey(FilterPreset.Balanced, "🎙", Loc.Get("pre_bal"), System.Windows.Media.Color.FromRgb(99, 102, 241));
+                    break;
+
+                case HotkeyAction.PresetSoft:
+                    ApplyPresetViaHotkey(FilterPreset.SoftStudio, "🍃", Loc.Get("pre_soft"), System.Windows.Media.Color.FromRgb(56, 189, 248));
+                    break;
+            }
+        });
+    }
+
+    private void ApplyPresetViaHotkey(FilterPreset preset, string icon, string modeLabel, System.Windows.Media.Color accent)
+    {
+        _settings.FilterEnabled = true;
+        _settings.ApplyPreset(preset);
+        _audioEngine.Processor.UpdateSettings(_settings);
+        SyncUiFromSettings();
+        SaveConfiguration();
+        ShowHotkeyOsdIfEnabled(icon, Loc.Fmt("osd_mode_fmt", modeLabel), accent);
+    }
+
+    private void ShowHotkeyOsdIfEnabled(string icon, string statusText, System.Windows.Media.Color accentColor)
+    {
+        if (!_settings.ShowHotkeyOsdOverlay)
+            return;
+
+        _osdWindow ??= new OsdOverlayWindow();
+        _osdWindow.ShowToast(icon, statusText, accentColor);
     }
 
     private void SettingsLangCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -201,6 +394,16 @@ public partial class MainWindow : Window
         SettingsModalTitle.Text = Loc.Get("set_title");
         LblSettingsLangHeader.Text = Loc.Get("set_lang_hdr");
         LblSettingsLangDesc.Text = Loc.Get("set_lang_desc");
+
+        LblHotkeysHeader.Text = Loc.Get("hk_hdr");
+        LblHotkeysDesc.Text = Loc.Get("hk_desc");
+        LblHkToggle.Text = Loc.Get("hk_toggle");
+        LblHkMax.Text = Loc.Get("hk_max");
+        LblHkBal.Text = Loc.Get("hk_bal");
+        LblHkSoft.Text = Loc.Get("hk_soft");
+        SettingsOsdOverlayCheck.Content = Loc.Get("hk_osd_chk");
+        RefreshHotkeyButtonsUi();
+
         LblSettingsSysHeader.Text = Loc.Get("set_sys_hdr");
         SettingsAutoSwitchMicCheck.Content = Loc.Get("set_automic_chk");
 
@@ -520,6 +723,7 @@ public partial class MainWindow : Window
             CloseToTrayCheck.IsChecked = _settings.MinimizeToTrayOnClose;
             SettingsAutoSwitchMicCheck.IsChecked = _settings.AutoSwitchWindowsMic;
             SettingsAutoUpdateCheck.IsChecked = _settings.AutoUpdateEnabled;
+            SettingsOsdOverlayCheck.IsChecked = _settings.ShowHotkeyOsdOverlay;
             SettingsLangCombo.SelectedItem = Loc.SupportedLanguages.FirstOrDefault(l => l.Code == Loc.CurrentCode) ?? Loc.SupportedLanguages[0];
 
             PresetMaxRadio.IsChecked = _settings.ActivePreset == FilterPreset.MaxIsolation;
@@ -913,6 +1117,8 @@ public partial class MainWindow : Window
         _forceExit = true;
         _uiTimer.Stop();
         SaveConfiguration();
+        _hotkeyManager.Dispose();
+        _osdWindow?.DisposeClose();
         _audioEngine.Dispose();
         RestoreRealMicInWindowsSafe();
 

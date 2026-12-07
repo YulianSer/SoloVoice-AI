@@ -1124,5 +1124,45 @@ public static partial class Loc
         AddA(m, "hdr_btn_inst", "⬇ Install v{0}", "⬇ Встановити v{0}", "⬇ Nainstalovat v{0}", "⬇ Nainštalovať v{0}", "⬇ Zainstaluj v{0}", "⬇ Installieren v{0}", "⬇ Installer v{0}", "⬇ Instalar v{0}", "⬇ Installa v{0}", "⬇ Instalar v{0}", "⬇ Installeer v{0}", "⬇ Instalează v{0}", "⬇ Telepítés v{0}");
         AddA(m, "hdr_btn_upd", "⬇ Update to v{0}", "⬇ Оновити до v{0}", "⬇ Aktualizovat na v{0}", "⬇ Aktualizovať na v{0}", "⬇ Aktualizuj do v{0}", "⬇ Update auf v{0}", "⬇ Mettre à jour v{0}", "⬇ Actualizar a v{0}", "⬇ Aggiorna a v{0}", "⬇ Atualizar para v{0}", "⬇ Bijwerken naar v{0}", "⬇ Actualizare v{0}", "⬇ Frissítés v{0}");
         AddA(m, "upd_notes_hdr", "📋 What's new in v{0}:", "📋 Що нового у версії v{0}:", "📋 Co je nového ve verzi v{0}:", "📋 Čo je nové vo verzii v{0}:", "📋 Co nowego w wersji v{0}:", "📋 Neu in Version v{0}:", "📋 Nouveautés de la version v{0} :", "📋 Novedades en la versión v{0}:", "📋 Novità nella versione v{0}:", "📋 Novidades na versão v{0}:", "📋 Nieuw in versie v{0}:", "📋 Noutăți în versiunea v{0}:", "📋 Újdonságok a(z) v{0} verzióban:");
+
+        // Global Hotkeys & On-Screen HUD Overlay
+        AddA(m, "hk_hdr", "⌨ Keyboard Shortcuts (Hotkeys)", "⌨ Комбінації клавіш (Гарячі клавіші)", "⌨ Klávesové zkratky", "⌨ Klávesové skratky", "⌨ Skróty klawiszowe", "⌨ Tastenkombinationen (Hotkeys)", "⌨ Raccourcis clavier", "⌨ Atajos de teclado", "⌨ Scorciatoie da tastiera", "⌨ Atalhos de teclado", "⌨ Sneltoetsen", "⌨ Scurtături de tastatură", "⌨ Gyorsbillentyűk");
+        AddA(m, "hk_desc",
+            "Click a button and press any key or shortcut (works globally in the background). Press Esc or ✕ to clear:",
+            "Натисніть кнопку та введіть будь-яку клавішу або комбінацію (працює у фоні). Esc або ✕ — очистити:",
+            "Klikněte na tlačítko a stiskněte libovolnou klávesu či zkratku (funguje i na pozadí). Esc nebo ✕ vymaže:",
+            "Kliknite na tlačidlo a stlačte ľubovoľnú klávesu či skratku (funguje aj na pozadí). Esc alebo ✕ vymaže:",
+            "Kliknij przycisk i naciśnij dowolny klawisz lub skrót (działa w tle). Esc lub ✕ czyści:",
+            "Auf ein Feld klicken und beliebige Taste/Kombination drücken (funktioniert im Hintergrund). Esc oder ✕ löscht:",
+            "Cliquez et appuyez sur une touche ou combinaison (actif en arrière-plan). Échap ou ✕ pour effacer :",
+            "Haga clic y pulse cualquier tecla o combinación (funciona en segundo plano). Esc o ✕ para borrar:",
+            "Clicca e premi un tasto o una combinazione (attiva in background). Esc o ✕ per cancellare:",
+            "Clique num botão e prima qualquer tecla ou atalho (funciona em segundo plano). Esc ou ✕ para limpar:",
+            "Klik op een vak en druk op een toets of combinatie (werkt op de achtergrond). Esc of ✕ om te wissen:",
+            "Apăsați pe un câmp și tastați orice tastă sau combinație (funcționează în fundal). Esc sau ✕ șterge:",
+            "Kattintson egy gombra, és nyomjon le bármilyen billentyűt (háttérben is működik). Esc vagy ✕: törlés:");
+        AddA(m, "hk_toggle", "Toggle Voice Isolation ON / OFF:", "Увімк / Вимк ізоляцію голосу:", "Zap / Vyp izolaci hlasu:", "Zap / Vyp izoláciu hlasu:", "Wł. / Wył. izolację głosu:", "Stimmisolierung Ein / Aus:", "Activer / Désactiver l'isolation :", "Activar / Desactivar aislamiento:", "Attiva / Disattiva isolamento:", "Ativar / Desativar isolamento:", "Stemisolatie Aan / Uit:", "Activare / Dezactivare izolare:", "Hangizoláció Be / Ki:");
+        AddA(m, "hk_max", "Mode 'Maximum':", "Режим «Максимум»:", "Režim „Maximum“:", "Režim „Maximum“:", "Tryb „Maksimum”:", "Modus „Maximum“:", "Mode « Maximum » :", "Modo «Máximo»:", "Modalità «Massimo»:", "Modo «Máximo»:", "Modus 'Maximum':", "Mod «Maxim»:", "„Maximum” mód:");
+        AddA(m, "hk_bal", "Mode 'Balanced':", "Режим «Збалансований»:", "Režim „Vyvážený“:", "Režim „Vyvážený“:", "Tryb „Zbalansowany”:", "Modus „Ausgewogen“:", "Mode « Équilibré » :", "Modo «Equilibrado»:", "Modalità «Bilanciato»:", "Modo «Equilibrado»:", "Modus 'Gebalanceerd':", "Mod «Echilibrat»:", "„Kiegyensúlyozott” mód:");
+        AddA(m, "hk_soft", "Mode 'Gentle':", "Режим «М'який»:", "Režim „Jemný“:", "Režim „Jemný“:", "Tryb „Łagodny”:", "Modus „Sanft“:", "Mode « Doux » :", "Modo «Suave»:", "Modalità «Delicato»:", "Modo «Suave»:", "Modus 'Zacht':", "Mod «Blând»:", "„Lágy” mód:");
+        AddA(m, "hk_none", "Not set", "Не призначено", "Nenastaveno", "Nenastavené", "Nie przypisano", "Nicht belegt", "Non défini", "Sin asignar", "Non assegnato", "Não definido", "Niet ingesteld", "Nesetat", "Nincs megadva");
+        AddA(m, "hk_press", "Press keys...", "Натисніть клавіші...", "Stiskněte klávesy...", "Stlačte klávesy...", "Naciśnij klawisze...", "Tasten drücken...", "Appuyez...", "Pulse teclas...", "Premi i tasti...", "Prima teclas...", "Druk op toetsen...", "Apăsați tastele...", "Nyomjon gombot...");
+        AddA(m, "hk_osd_chk",
+            "Show translucent on-screen popup at the bottom when switching",
+            "Показувати напівпрозоре віконце стану внизу екрана під час перемикання",
+            "Zobrazovat poloprůhledné oznámení dole na obrazovce při přepnutí",
+            "Zobrazovať polopriehľadné oznámenie dole na obrazovke pri prepnutí",
+            "Pokazuj półprzezroczyste powiadomienie u dołu ekranu przy przełączaniu",
+            "Halbtransparente Statusanzeige unten auf dem Bildschirm einblenden",
+            "Afficher une notification semi-transparente en bas de l'écran",
+            "Mostrar aviso semitransparente en la parte inferior de la pantalla",
+            "Mostra avviso semitrasparente in basso sullo schermo",
+            "Mostrar aviso semitransparente na parte inferior do ecrã",
+            "Halftransparante melding onderaan het scherm tonen bij schakelen",
+            "Afișează o casetă semitransparentă în partea de jos a ecranului",
+            "Félig átlátszó állapotjelző megjelenítése a képernyő alján");
+        AddA(m, "osd_iso_on", "Voice Isolation: ON", "Ізоляція голосу: УВІМК", "Izolace hlasu: ZAP", "Izolácia hlasu: ZAP", "Izolacja głosu: WŁ.", "Stimmisolierung: EIN", "Isolation vocale : ON", "Aislamiento de voz: ON", "Isolamento vocale: ON", "Isolamento de voz: ON", "Stemisolatie: AAN", "Izolare vocală: PORNIT", "Hangizoláció: BE");
+        AddA(m, "osd_iso_off", "Voice Isolation: OFF", "Ізоляція голосу: ВИМК", "Izolace hlasu: VYP", "Izolácia hlasu: VYP", "Izolacja głosu: WYŁ.", "Stimmisolierung: AUS", "Isolation vocale : OFF", "Aislamiento de voz: OFF", "Isolamento vocale: OFF", "Isolamento de voz: OFF", "Stemisolatie: UIT", "Izolare vocală: OPRIT", "Hangizoláció: KI");
+        AddA(m, "osd_mode_fmt", "Mode: {0}", "Режим: {0}", "Režim: {0}", "Režim: {0}", "Tryb: {0}", "Modus: {0}", "Mode : {0}", "Modo: {0}", "Modalità: {0}", "Modo: {0}", "Modus: {0}", "Mod: {0}", "Mód: {0}");
     }
 }

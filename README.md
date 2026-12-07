@@ -29,6 +29,7 @@ Built for daily calls, streaming, and gaming, it runs locally on CPU at **~2% us
   * Checks GitHub Releases on launch, downloads new versions automatically with live progress, silently updates binaries in-place, and restarts without losing your voice profile or settings (with a *Later* option).
   * Automatically checks for **.NET Desktop Runtime 9.0 (x64)** and downloads/configures the **VB-Cable** virtual audio driver on first launch.
   * Running `SoloVoice_AI_Setup.exe` manually over an existing installation also triggers **Update Mode** without wiping your data.
+* **Global Hotkeys & Bottom HUD Overlay:** Bind custom background shortcuts in **⚙ Settings** to toggle Voice Isolation ON/OFF or jump straight to *Maximum*, *Balanced*, or *Gentle* mode, complete with a non-intrusive, click-through translucent OSD pill at the bottom of the screen.
 * **26-Language Support & In-App Settings (`⚙ Settings`):** Full localization across **all 24 official European Union languages + Ukrainian + Russian (26 languages total)** in the installer, app, and uninstaller—choose your language during setup or switch anytime instantly inside **⚙ Settings** (which also includes an **Auto-Update on Launch** toggle and manual update checker).
 * **Smart Windows Mic Auto-Switching & Tray Controls:** Automatically sets `CABLE Output` as your default Windows recording device on launch and restores your physical mic on exit. Runs quietly in the system tray with a dark UI.
 
@@ -87,6 +88,7 @@ Once **VB-Cable** is installed, three virtual devices appear in Windows Sound se
   * При запуске программа сама проверяет выход новых релизов на GitHub, скачивает свежий `SoloVoice_AI_Setup.exe` с индикатором загрузки, тихо обновляет файлы на месте и перезапускается с сохранением вашего голосового профиля и настроек (есть кнопка «Позже»).
   * Установщик сам проверяет наличие **.NET Desktop Runtime 9.0 (x64)**, а при первом запуске программа автоматически скачивает и настраивает драйвер **VB-Cable**.
   * Ручной запуск `SoloVoice_AI_Setup.exe` поверх установленной программы также включает **режим обновления** без потери данных.
+* **Глобальные горячие клавиши и всплывающий индикатор (OSD):** В окне **«⚙ Настройки»** можно назначить комбинации клавиш на быстрое включение/выключение фильтра и прямое переключение режимов (*Максимум*, *Сбалансированный*, *Мягкий*) с полупрозрачным уведомлением внизу экрана поверх окон без потери фокуса.
 * **Поддержка 26 языков (все языки ЕС + украинский + русский) и окно настроек (`⚙ Настройки`):** Полный перевод установщика, приложения и деинсталлятора на **все 24 официальных языка Европейского союза, а также украинский и русский (всего 26 языков)** — с выбором языка при установке и мгновенной сменой в любой момент через кнопку **«⚙ Настройки»** (где также находятся переключатель автообновления при запуске и ручная проверка обновлений).
 * **Умное автопереключение микрофона в Windows и управление из трея:** При запуске автоматически делает `CABLE Output` микрофоном по умолчанию, а при выходе возвращает ваш физический микрофон обратно.
 
