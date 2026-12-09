@@ -1,3 +1,6 @@
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/yuliansersolovoice)
+
+
 <img width="1180" height="940" alt="Screenshot 2026-12-07 170502" src="https://github.com/user-attachments/assets/5a0f537b-3cec-43c6-b032-8f5906f5fc6e" />
 <img width="1180" height="940" alt="Screenshot 2026-12-07 170516" src="https://github.com/user-attachments/assets/0aaf9fb4-4290-4243-96a7-9d932d8ceaad" />
 <img width="1180" height="940" alt="Screenshot 2026-12-07 172335" src="https://github.com/user-attachments/assets/76e5f533-34e6-4f63-b33f-1df6f09fd657" />
@@ -7,7 +10,6 @@
 
 # SoloVoice AI
 
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/yuliansersolovoice)
 
 [English](#english) | [Русский](#русский)
 
