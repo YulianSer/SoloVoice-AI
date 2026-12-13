@@ -7,6 +7,14 @@ namespace SoloVoice;
 
 public partial class App : System.Windows.Application
 {
+    private const string SingleInstanceMutexName = @"Local\SoloVoiceAI_SingleInstance_Mutex";
+    private const string ActivateWindowEventName = @"Local\SoloVoiceAI_ActivateWindow_Event";
+
+    private Mutex? _instanceMutex;
+    private bool _ownsMutex;
+    private EventWaitHandle? _activateEvent;
+    private RegisteredWaitHandle? _activateWaitRegistration;
+
     protected override void OnStartup(System.Windows.StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -18,16 +26,75 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        var mainWin = new MainWindow();
+        bool isAutostart = IsAutostartLaunch(e.Args);
+
+        // Enforce single running instance so duplicate startup triggers never spawn a second window or fight over WASAPI
+        try
+        {
+            _instanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out bool createdNew);
+            if (createdNew)
+            {
+                _ownsMutex = true;
+            }
+            else
+            {
+                try
+                {
+                    _ownsMutex = _instanceMutex.WaitOne(500, exitContext: false);
+                }
+                catch (AbandonedMutexException)
+                {
+                    _ownsMutex = true;
+                }
+            }
+
+            if (!_ownsMutex)
+            {
+                if (!isAutostart)
+                {
+                    try
+                    {
+                        using var evt = EventWaitHandle.OpenExisting(ActivateWindowEventName);
+                        evt.Set();
+                    }
+                    catch { }
+                }
+                _instanceMutex.Dispose();
+                _instanceMutex = null;
+                Shutdown(0);
+                return;
+            }
+        }
+        catch
+        {
+            // Proceed normally if mutex creation fails in restricted sandbox
+        }
+
+        var mainWin = new MainWindow(startInTray: isAutostart);
         MainWindow = mainWin;
 
-        SessionEnding += (_, _) => mainWin.RestoreRealMicInWindowsSafe();
-        Exit += (_, _) => mainWin.RestoreRealMicInWindowsSafe();
+        try
+        {
+            _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateWindowEventName);
+            _activateWaitRegistration = ThreadPool.RegisterWaitForSingleObject(
+                _activateEvent,
+                (_, _) => Dispatcher.BeginInvoke(() => mainWin.BringToFrontFromExternalLaunch()),
+                null,
+                Timeout.Infinite,
+                executeOnlyOnce: false);
+        }
+        catch { }
+
+        SessionEnding += (_, _) => mainWin.PrepareForWindowsShutdown();
+        Exit += (_, _) =>
+        {
+            mainWin.RestoreRealMicInWindowsSafe();
+            ReleaseSingleInstanceHandles();
+        };
         AppDomain.CurrentDomain.ProcessExit += (_, _) => mainWin.RestoreRealMicInWindowsSafe();
         DispatcherUnhandledException += (_, _) => mainWin.RestoreRealMicInWindowsSafe();
 
-        bool isAutostart = e.Args.Any(a => string.Equals(a, "--autostart", StringComparison.OrdinalIgnoreCase));
-        if (isAutostart && mainWin.ShouldHideToTrayOnAutostart)
+        if (isAutostart)
         {
             mainWin.StartHiddenInSystemTray();
         }
@@ -36,6 +103,34 @@ public partial class App : System.Windows.Application
             mainWin.Show();
         }
     }
+
+    private void ReleaseSingleInstanceHandles()
+    {
+        try { _activateWaitRegistration?.Unregister(null); } catch { }
+        _activateWaitRegistration = null;
+
+        try { _activateEvent?.Dispose(); } catch { }
+        _activateEvent = null;
+
+        if (_instanceMutex != null)
+        {
+            if (_ownsMutex)
+            {
+                try { _instanceMutex.ReleaseMutex(); } catch { }
+                _ownsMutex = false;
+            }
+            try { _instanceMutex.Dispose(); } catch { }
+            _instanceMutex = null;
+        }
+    }
+
+    public static bool IsAutostartLaunch(string[]? args) =>
+        args != null && args.Any(a =>
+            string.Equals(a, "--autostart", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(a, "/autostart", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(a, "-autostart", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase));
 
     private static int RunSelfCheck()
     {
@@ -51,9 +146,25 @@ public partial class App : System.Windows.Application
         {
             var captures = AudioDeviceManager.GetCaptureDevices();
             var renders = AudioDeviceManager.GetRenderDevices();
-            Log($"[SoloVoice v2 Check] Capture devices: {captures.Count}, Render devices: {renders.Count}");
+            using var watcher = new AudioEndpointWatcher();
+            if (!IsAutostartLaunch(["--autostart"]) || !IsAutostartLaunch(["/autostart"]) || IsAutostartLaunch([]))
+            {
+                Log("[SoloVoice v2 Check] Autostart CLI flag check failed!");
+                return 14;
+            }
+            // Verify SelectBestInputMicrophone never selects a virtual cable when no hardware mic is present yet
+            var onlyVirtual = new List<AudioDeviceInfo>
+            {
+                new() { Id = "virt-1", Name = "CABLE Output (VB-Audio Virtual Cable)", IsVirtualCable = true }
+            };
+            if (AudioDeviceManager.SelectBestInputMicrophone(onlyVirtual, null) != null)
+            {
+                Log("[SoloVoice v2 Check] SelectBestInputMicrophone must never pick a virtual cable!");
+                return 15;
+            }
+            Log($"[SoloVoice v2 Check] Capture devices: {captures.Count}, Render devices: {renders.Count}, WatcherRegistered={watcher.IsRegistered}");
 
-            GitHubAutoUpdater.TryParseTagVersion("v1.0.8", out var vOld, out _);
+            GitHubAutoUpdater.TryParseTagVersion("v1.0.9", out var vOld, out _);
             GitHubAutoUpdater.TryParseTagVersion("v1.0.99", out var vNew, out _);
             bool verOk = vOld < GitHubAutoUpdater.CurrentNormalizedVersion && vNew > GitHubAutoUpdater.CurrentNormalizedVersion;
 

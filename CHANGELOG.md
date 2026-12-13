@@ -1,3 +1,19 @@
+## What's New in v1.0.10 (EN)
+
+### Fixed
+* **Reliable Virtual Cable & Microphone Auto-Switching on Windows Startup:** Added real-time WASAPI endpoint & default-device monitoring (`IMMNotificationClient`), delayed post-boot stabilization, and sleep/wake recovery so late-initializing USB microphones or Windows Plug-and-Play no longer revert the default recording device back to the raw unprocessed microphone.
+* **Strict Silent Tray Launch on Autostart:** Autostart (`--autostart`) now always launches quietly into the system tray without opening the main window or taskbar button (including across Windows 11 app-restart policies, single-instance protection, and silent background auto-updates).
+
+---
+
+## Что нового в v1.0.10 (RU)
+
+### Исправлено
+* **Надёжное автопереключение на виртуальный кабель при автозапуске Windows:** Добавлен WASAPI-мониторинг аудиоустройств в реальном времени (`IMMNotificationClient`), серия фоновых проверок после загрузки системы и восстановление после сна — теперь поздняя инициализация USB-микрофона больше не сбрасывает микрофон Windows обратно на необработанный физический вход.
+* **Строгий запуск только в системный трей при автозапуске:** При старте вместе с Windows (`--autostart`) программа всегда запускается тихо в системный трей без открытия окна на экране (включая защиту от повторного запуска второй копии, перезапуска окном в Windows 11 и фоновых автообновлений).
+
+---
+
 ## What's New in v1.0.9 (EN)
 
 ### Fixed

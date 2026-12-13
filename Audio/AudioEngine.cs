@@ -34,6 +34,9 @@ public sealed class AudioEngine : IDisposable
     public VoicemeeterSdkBridge VoicemeeterBridge => _vmBridge;
     public bool IsVoicemeeterModeActive => _vmBridge.IsActive;
     public bool IsRunning => _running || _vmBridge.IsActive;
+    public string? CurrentInputDeviceId => _inputDeviceId;
+    public string? CurrentOutputCableDeviceId => _outputCableDeviceId;
+    public void UpdateMonitorDevice(string? monitorHeadphonesId) => _monitorDeviceId = monitorHeadphonesId;
     public bool MonitorEnabled
     {
         get => _monitorEnabled;
@@ -274,26 +277,30 @@ public sealed class AudioEngine : IDisposable
             };
         }
 
-        public unsafe void WriteMonoSamples(ReadOnlySpan<float> mono)
+        public unsafe bool WriteMonoSamples(ReadOnlySpan<float> mono)
         {
-            if (Client == null || Render == null || mono.IsEmpty)
-                return;
+            if (Client == null || Render == null)
+                return false;
+            if (mono.IsEmpty)
+                return true;
 
-            if (Client.GetCurrentPadding(out uint padding) != 0)
-                return;
+            int hrPad = Client.GetCurrentPadding(out uint padding);
+            if (hrPad != 0)
+                return hrPad >= 0;
 
             // Prevent latency buildup if output clock runs slightly slower than input clock (~24ms cap)
             int availableSpace = (int)BufferFrames - (int)padding;
             int maxAllowedPadding = TargetSampleRate * 28 / 1000; // 28 ms
             if ((int)padding > maxAllowedPadding)
-                return;
+                return true;
 
             int toWrite = Math.Min(mono.Length, availableSpace);
             if (toWrite <= 0)
-                return;
+                return true;
 
-            if (Render.GetBuffer((uint)toWrite, out IntPtr ptr) != 0 || ptr == IntPtr.Zero)
-                return;
+            int hrBuf = Render.GetBuffer((uint)toWrite, out IntPtr ptr);
+            if (hrBuf != 0 || ptr == IntPtr.Zero)
+                return hrBuf >= 0;
 
             float* dst = (float*)ptr;
             if (Channels == 1)
@@ -311,7 +318,8 @@ public sealed class AudioEngine : IDisposable
                 }
             }
 
-            Render.ReleaseBuffer((uint)toWrite, 0);
+            int hrRel = Render.ReleaseBuffer((uint)toWrite, 0);
+            return hrRel >= 0;
         }
 
         public void Dispose()
@@ -454,7 +462,8 @@ public sealed class AudioEngine : IDisposable
                     monitorEndpointActive = false;
                 }
 
-                while (capService.GetNextPacketSize(out uint packetFrames) == 0 && packetFrames > 0)
+                int hrPacket;
+                while ((hrPacket = capService.GetNextPacketSize(out uint packetFrames)) == 0 && packetFrames > 0)
                 {
                     if (capService.GetBuffer(out IntPtr dataPtr, out uint framesRead, out uint bufferFlags, out _, out _) != 0)
                         break;
@@ -502,8 +511,14 @@ public sealed class AudioEngine : IDisposable
                         windowStartStamp = t1;
                     }
 
-                    // Send isolated microphone audio to Virtual Cable (for Discord & Games)
-                    cableEndpoint?.WriteMonoSamples(monoOut.AsSpan(0, frames));
+                    // Send isolated microphone audio to Virtual Cable (for Discord & Games) with auto-reopen on endpoint reset
+                    if (cableEndpoint != null && !cableEndpoint.WriteMonoSamples(monoOut.AsSpan(0, frames)))
+                    {
+                        cableEndpoint.Dispose();
+                        cableEndpoint = !string.IsNullOrWhiteSpace(_outputCableDeviceId)
+                            ? WasapiRenderEndpoint.Open(_outputCableDeviceId)
+                            : null;
+                    }
 
                     // Handle Headphone Monitoring or A/B Test Playback
                     var activeClip = _clipSamples;
@@ -526,16 +541,35 @@ public sealed class AudioEngine : IDisposable
                                 _clipSamples = null;
 
                             if (monitorEndpoint != null)
-                                monitorEndpoint.WriteMonoSamples(clipMix.AsSpan(0, frames));
+                            {
+                                if (!monitorEndpoint.WriteMonoSamples(clipMix.AsSpan(0, frames)))
+                                {
+                                    monitorEndpoint.Dispose();
+                                    monitorEndpoint = null;
+                                    monitorEndpointActive = false;
+                                }
+                            }
                             else if (_monitorDeviceId == _outputCableDeviceId)
+                            {
                                 cableEndpoint?.WriteMonoSamples(clipMix.AsSpan(0, frames));
+                            }
                         }
                     }
                     else if (_monitorEnabled)
                     {
-                        if (monitorEndpoint != null)
-                            monitorEndpoint.WriteMonoSamples(monoOut.AsSpan(0, frames));
+                        if (monitorEndpoint != null && !monitorEndpoint.WriteMonoSamples(monoOut.AsSpan(0, frames)))
+                        {
+                            monitorEndpoint.Dispose();
+                            monitorEndpoint = null;
+                            monitorEndpointActive = false;
+                        }
                     }
+                }
+
+                if (hrPacket < 0)
+                {
+                    ActiveError = SoloVoice.Services.Loc.Get("err_open_mic");
+                    break;
                 }
             }
         }

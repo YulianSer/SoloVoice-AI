@@ -259,7 +259,7 @@ public static class GitHubAutoUpdater
         return finalPath;
     }
 
-    public static bool LaunchSilentUpdater(string downloadedSetupExePath)
+    public static bool LaunchSilentUpdater(string downloadedSetupExePath, bool relaunchInTray = false)
     {
         if (!File.Exists(downloadedSetupExePath))
             return false;
@@ -268,7 +268,8 @@ public static class GitHubAutoUpdater
         bool needsAdmin = !IsDirectoryWritable(appDir);
         int myPid = Environment.ProcessId;
 
-        string args = $"--silent-update \"{appDir}\" --wait-pid {myPid} --relaunch";
+        string relaunchArg = relaunchInTray ? "--relaunch-tray" : "--relaunch";
+        string args = $"--silent-update \"{appDir}\" --wait-pid {myPid} {relaunchArg}";
         var psi = new ProcessStartInfo
         {
             FileName = downloadedSetupExePath,

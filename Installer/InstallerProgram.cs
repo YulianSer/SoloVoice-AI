@@ -18,8 +18,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("SoloVoice AI Setup")]
 [assembly: AssemblyProduct("SoloVoice AI")]
 [assembly: AssemblyDescription("SoloVoice AI Multilingual Installer & Updater (26 Languages)")]
-[assembly: AssemblyVersion("1.0.9.0")]
-[assembly: AssemblyFileVersion("1.0.9.0")]
+[assembly: AssemblyVersion("1.0.10.0")]
+[assembly: AssemblyFileVersion("1.0.10.0")]
 
 namespace SoloVoiceSetup
 {
@@ -542,7 +542,7 @@ namespace SoloVoiceSetup
 
     internal static class Program
     {
-        public const string AppVersion = "1.0.9";
+        public const string AppVersion = "1.0.10";
 
         [DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();
@@ -674,6 +674,7 @@ namespace SoloVoiceSetup
                 string targetDir = null;
                 int waitPid = 0;
                 bool relaunch = false;
+                bool relaunchInTray = false;
 
                 for (int i = 0; i < args.Length; i++)
                 {
@@ -684,6 +685,11 @@ namespace SoloVoiceSetup
                     else if (string.Equals(args[i], "--wait-pid", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                     {
                         int.TryParse(args[++i], out waitPid);
+                    }
+                    else if (string.Equals(args[i], "--relaunch-tray", StringComparison.OrdinalIgnoreCase))
+                    {
+                        relaunch = true;
+                        relaunchInTray = true;
                     }
                     else if (string.Equals(args[i], "--relaunch", StringComparison.OrdinalIgnoreCase))
                     {
@@ -750,6 +756,7 @@ namespace SoloVoiceSetup
                         Process.Start(new ProcessStartInfo
                         {
                             FileName = exePath,
+                            Arguments = relaunchInTray ? "--autostart" : "",
                             WorkingDirectory = targetDir,
                             UseShellExecute = true
                         });

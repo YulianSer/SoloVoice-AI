@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
 namespace SoloVoice.Services;
@@ -11,6 +12,28 @@ public static class WindowsStartupManager
 {
     private const string RunSubKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     public const string ValueName = "SoloVoiceAI";
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern int RegisterApplicationRestart(string? pwzCommandline, uint dwFlags);
+
+    [DllImport("kernel32.dll")]
+    private static extern int UnregisterApplicationRestart();
+
+    /// <summary>
+    /// Ensures Windows 10/11 "Restartable Apps" Session Manager either passes --autostart (tray mode)
+    /// when autostart is enabled, or does not auto-relaunch SoloVoice as a visible window after reboot.
+    /// </summary>
+    public static void SyncWindowsRestartPolicy(bool startWithWindows)
+    {
+        try
+        {
+            if (startWithWindows)
+                RegisterApplicationRestart("--autostart", 0);
+            else
+                UnregisterApplicationRestart();
+        }
+        catch { }
+    }
 
     public static bool IsRegistered()
     {
@@ -49,6 +72,8 @@ public static class WindowsStartupManager
             {
                 key.DeleteValue(ValueName, throwOnMissingValue: false);
             }
+
+            SyncWindowsRestartPolicy(enabled);
         }
         catch { }
     }

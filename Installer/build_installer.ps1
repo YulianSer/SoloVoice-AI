@@ -4,8 +4,13 @@ $instDir = $PSScriptRoot
 $stageDir = Join-Path $root 'InstallerStage'
 $ico = Join-Path $root 'SoloVoice.ico'
 
+$dotnetExe = 'dotnet'
+if (Test-Path "$env:USERPROFILE\.dotnet\dotnet.exe") {
+    $dotnetExe = "$env:USERPROFILE\.dotnet\dotnet.exe"
+}
+
 Write-Host "1. Building SoloVoice AI (Release win-x64)..."
-dotnet build "$root\SoloVoice.csproj" -c Release
+& $dotnetExe build "$root\SoloVoice.csproj" -c Release
 
 Remove-Item $stageDir -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $stageDir | Out-Null

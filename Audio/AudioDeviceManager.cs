@@ -57,7 +57,7 @@ public static class AudioDeviceManager
         var anyReal = captureDevices.FirstOrDefault(d => !d.IsVirtualCable && !d.IsLikelyWebcamOrPhone);
         if (anyReal != null) return anyReal;
 
-        return captureDevices.FirstOrDefault(d => !d.IsVirtualCable) ?? captureDevices.FirstOrDefault();
+        return captureDevices.FirstOrDefault(d => !d.IsVirtualCable);
     }
 
     public static AudioDeviceInfo? FindVirtualCableCaptureEndpoint(IReadOnlyList<AudioDeviceInfo> captureDevices)
@@ -89,7 +89,7 @@ public static class AudioDeviceManager
                 int r1 = policy.SetDefaultEndpoint(deviceId, ERole.eConsole);
                 int r2 = policy.SetDefaultEndpoint(deviceId, ERole.eMultimedia);
                 int r3 = policy.SetDefaultEndpoint(deviceId, ERole.eCommunications);
-                return r1 == 0 || r2 == 0 || r3 == 0;
+                return r1 == 0 && r2 == 0 && r3 == 0;
             }
             finally
             {
@@ -100,6 +100,55 @@ public static class AudioDeviceManager
         {
             return false;
         }
+    }
+
+    internal static string? GetDefaultDeviceId(EDataFlow flow, ERole role)
+    {
+        try
+        {
+            Guid clsid = WasapiGuids.CLSID_MMDeviceEnumerator;
+            Guid iid = WasapiGuids.IID_IMMDeviceEnumerator;
+            int hr = NativeMethods.CoCreateInstance(ref clsid, IntPtr.Zero, NativeMethods.CLSCTX_ALL, ref iid, out object enumObj);
+            if (hr != 0 || enumObj is not IMMDeviceEnumerator enumerator)
+                return null;
+
+            try
+            {
+                if (enumerator.GetDefaultAudioEndpoint(flow, role, out IMMDevice dev) == 0 && dev != null)
+                {
+                    try
+                    {
+                        if (dev.GetId(out string id) == 0)
+                            return id;
+                    }
+                    finally
+                    {
+                        Marshal.ReleaseComObject(dev);
+                    }
+                }
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(enumerator);
+            }
+        }
+        catch { }
+
+        return null;
+    }
+
+    internal static bool IsDeviceDefaultForAllRoles(EDataFlow flow, string? expectedDeviceId)
+    {
+        if (string.IsNullOrWhiteSpace(expectedDeviceId))
+            return false;
+
+        string? consoleId = GetDefaultDeviceId(flow, ERole.eConsole);
+        string? mediaId = GetDefaultDeviceId(flow, ERole.eMultimedia);
+        string? commId = GetDefaultDeviceId(flow, ERole.eCommunications);
+
+        return string.Equals(consoleId, expectedDeviceId, StringComparison.OrdinalIgnoreCase)
+               && string.Equals(mediaId, expectedDeviceId, StringComparison.OrdinalIgnoreCase)
+               && string.Equals(commId, expectedDeviceId, StringComparison.OrdinalIgnoreCase);
     }
 
     public static AudioDeviceInfo? SelectBestVirtualCableOutput(IReadOnlyList<AudioDeviceInfo> renderDevices, string? preferredId)
@@ -140,17 +189,17 @@ public static class AudioDeviceManager
             return list;
 
         string? defaultId = null;
-        if (enumerator.GetDefaultAudioEndpoint(flow, ERole.eCommunications, out IMMDevice defComm) == 0 && defComm != null)
-        {
-            if (defComm.GetId(out string id) == 0)
-                defaultId = id;
-            Marshal.ReleaseComObject(defComm);
-        }
-        else if (enumerator.GetDefaultAudioEndpoint(flow, ERole.eConsole, out IMMDevice defConsole) == 0 && defConsole != null)
+        if (enumerator.GetDefaultAudioEndpoint(flow, ERole.eConsole, out IMMDevice defConsole) == 0 && defConsole != null)
         {
             if (defConsole.GetId(out string id) == 0)
                 defaultId = id;
             Marshal.ReleaseComObject(defConsole);
+        }
+        else if (enumerator.GetDefaultAudioEndpoint(flow, ERole.eCommunications, out IMMDevice defComm) == 0 && defComm != null)
+        {
+            if (defComm.GetId(out string id) == 0)
+                defaultId = id;
+            Marshal.ReleaseComObject(defComm);
         }
 
         if (enumerator.EnumAudioEndpoints(flow, NativeMethods.DEVICE_STATE_ACTIVE, out IMMDeviceCollection collection) == 0 && collection != null)
@@ -238,6 +287,95 @@ public static class AudioDeviceManager
         finally
         {
             Marshal.ReleaseComObject(enumerator);
+        }
+    }
+}
+
+/// <summary>
+/// Listens for real-time WASAPI audio endpoint hotplug, state transitions, and default endpoint changes.
+/// Used to recover from late USB/VB-Cable initialization during Windows autostart and USB mic reconnects.
+/// </summary>
+public sealed class AudioEndpointWatcher : IMMNotificationClient, IDisposable
+{
+    private IMMDeviceEnumerator? _enumerator;
+    private bool _registered;
+    private bool _disposed;
+
+    public event Action? DevicesChanged;
+    public event Action<string?>? DefaultCaptureDeviceChanged;
+    public event Action<string?>? DefaultRenderDeviceChanged;
+
+    public AudioEndpointWatcher()
+    {
+        try
+        {
+            Guid clsid = WasapiGuids.CLSID_MMDeviceEnumerator;
+            Guid iid = WasapiGuids.IID_IMMDeviceEnumerator;
+            int hr = NativeMethods.CoCreateInstance(ref clsid, IntPtr.Zero, NativeMethods.CLSCTX_ALL, ref iid, out object enumObj);
+            if (hr == 0 && enumObj is IMMDeviceEnumerator enumerator)
+            {
+                _enumerator = enumerator;
+                if (_enumerator.RegisterEndpointNotificationCallback(this) == 0)
+                {
+                    _registered = true;
+                }
+            }
+        }
+        catch
+        {
+            _registered = false;
+        }
+    }
+
+    public bool IsRegistered => _registered;
+
+    int IMMNotificationClient.OnDeviceStateChanged(string pwstrDeviceId, uint dwNewState)
+    {
+        try { DevicesChanged?.Invoke(); } catch { }
+        return 0;
+    }
+
+    int IMMNotificationClient.OnDeviceAdded(string pwstrDeviceId)
+    {
+        try { DevicesChanged?.Invoke(); } catch { }
+        return 0;
+    }
+
+    int IMMNotificationClient.OnDeviceRemoved(string pwstrDeviceId)
+    {
+        try { DevicesChanged?.Invoke(); } catch { }
+        return 0;
+    }
+
+    int IMMNotificationClient.OnDefaultDeviceChanged(EDataFlow flow, ERole role, string? pwstrDefaultDeviceId)
+    {
+        try
+        {
+            if (flow == EDataFlow.eCapture)
+                DefaultCaptureDeviceChanged?.Invoke(pwstrDefaultDeviceId);
+            else if (flow == EDataFlow.eRender)
+                DefaultRenderDeviceChanged?.Invoke(pwstrDefaultDeviceId);
+        }
+        catch { }
+        return 0;
+    }
+
+    int IMMNotificationClient.OnPropertyValueChanged(string pwstrDeviceId, PropertyKey key) => 0;
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+
+        if (_enumerator != null)
+        {
+            if (_registered)
+            {
+                try { _enumerator.UnregisterEndpointNotificationCallback(this); } catch { }
+                _registered = false;
+            }
+            try { Marshal.ReleaseComObject(_enumerator); } catch { }
+            _enumerator = null;
         }
     }
 }

@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using SoloVoice.Audio;
 using SoloVoice.Dsp;
 using SoloVoice.Services;
@@ -33,7 +34,20 @@ public partial class MainWindow : Window
     private bool _suppressUiEvents;
     private bool _isInstallingVbCable;
     private bool _windowsMicRestoredOnExit;
+    private bool _manualRealMicOverride;
+    private bool _userSelectedNonCableOutput;
+    private bool _hasStartedInitialUpdateCheck;
+    private bool _isCleanedUp;
     private Action? _darkDialogPrimaryAction;
+
+    // Autostart & WASAPI Endpoint Stabilization / Hotplug Guard
+    private readonly bool _launchedInTray;
+    private readonly AudioEndpointWatcher _endpointWatcher = new();
+    private readonly CancellationTokenSource _lifecycleCts = new();
+    private long _virtualMicGuardUntilTick;
+    private int _deviceSyncGeneration;
+    private int _defaultCapGuardCount;
+    private long _defaultCapGuardWindowTick;
 
     // GitHub Automatic Update state
     private GitHubUpdateInfo? _pendingUpdateInfo;
@@ -46,9 +60,18 @@ public partial class MainWindow : Window
     private OsdOverlayWindow? _osdWindow;
     private HotkeyAction? _recordingHotkeyTarget;
 
-    public MainWindow()
+    public MainWindow(bool startInTray = false)
     {
+        _launchedInTray = startInTray;
+        _virtualMicGuardUntilTick = Environment.TickCount64 + (startInTray ? 180_000L : 45_000L);
+
         InitializeComponent();
+
+        if (startInTray)
+        {
+            ShowInTaskbar = false;
+            Visibility = Visibility.Hidden;
+        }
 
         double workW = SystemParameters.WorkArea.Width;
         double workH = SystemParameters.WorkArea.Height;
@@ -82,12 +105,29 @@ public partial class MainWindow : Window
         _hotkeyManager.HotkeyPressed += OnGlobalHotkeyPressed;
         ApplyConfiguredHotkeys();
 
+        _endpointWatcher.DevicesChanged += OnSystemAudioDevicesChanged;
+        _endpointWatcher.DefaultCaptureDeviceChanged += OnSystemDefaultCaptureDeviceChanged;
+        _endpointWatcher.DefaultRenderDeviceChanged += OnSystemDefaultRenderDeviceChanged;
+        SystemEvents.PowerModeChanged += OnSystemPowerModeChanged;
+
         _uiTimer = new DispatcherTimer(DispatcherPriority.Render)
         {
             Interval = TimeSpan.FromMilliseconds(33)
         };
         _uiTimer.Tick += UiTimer_Tick;
-        _uiTimer.Start();
+        if (!startInTray)
+        {
+            _uiTimer.Start();
+        }
+
+        _ = RunStartupAudioStabilizationLoopAsync(_lifecycleCts.Token);
+
+        if (startInTray)
+        {
+            GitHubAutoUpdater.CleanupOldTempDownloads();
+            _hasStartedInitialUpdateCheck = true;
+            _ = CheckGitHubUpdateOnStartupAsync();
+        }
     }
 
     private void LoadSavedConfiguration()
@@ -106,6 +146,16 @@ public partial class MainWindow : Window
             _settings.ApplyVoiceChangerPreset(_settings.VoicePreset);
         }
 
+        if (_settings.StartWithWindows)
+        {
+            // Keep HKCU\...\Run pointing to current exe with --autostart flag
+            WindowsStartupManager.SetEnabled(true);
+        }
+        else
+        {
+            WindowsStartupManager.SyncWindowsRestartPolicy(false);
+        }
+
         Loc.SetLanguage(_settings.Language);
         _settings.Language = Loc.CurrentCode;
 
@@ -116,12 +166,19 @@ public partial class MainWindow : Window
         RefreshEnrollmentSummary();
     }
 
-    public bool ShouldHideToTrayOnAutostart => _settings.MinimizeToTrayOnClose;
-
     public void StartHiddenInSystemTray()
     {
         _uiTimer.Stop();
+        ShowInTaskbar = false;
         Hide();
+    }
+
+    public void BringToFrontFromExternalLaunch() => RestoreFromTray();
+
+    public void PrepareForWindowsShutdown()
+    {
+        _forceExit = true;
+        RestoreRealMicInWindowsSafe();
     }
 
     private void SaveConfiguration()
@@ -436,6 +493,7 @@ public partial class MainWindow : Window
         _settings.AutoSwitchWindowsMic = SettingsAutoSwitchMicCheck.IsChecked == true;
         if (_settings.AutoSwitchWindowsMic)
         {
+            _manualRealMicOverride = false;
             ActivateVirtualMicInWindows();
         }
         else
@@ -753,13 +811,297 @@ public partial class MainWindow : Window
                 ? outputOptions.FirstOrDefault(o => o.Id == bestCable.Id) ?? noneOption
                 : noneOption;
 
-            RestartAudioStream();
+            RestartAudioStream(persistUserChoice: false);
             UpdateCableBannerState(OutputCableCombo.SelectedItem as AudioDeviceInfo);
 
-            if (!_audioEngine.IsVoicemeeterModeActive && _settings.AutoSwitchWindowsMic && bestCable != null)
+            if (!_audioEngine.IsVoicemeeterModeActive && _settings.AutoSwitchWindowsMic && !_manualRealMicOverride && bestCable != null)
             {
                 ActivateVirtualMicInWindows();
             }
+        }
+        finally
+        {
+            _suppressUiEvents = false;
+        }
+    }
+
+    private async Task RunStartupAudioStabilizationLoopAsync(CancellationToken ct)
+    {
+        // Re-verify audio devices & default virtual cable across delayed Windows boot / USB PnP enumeration
+        int[] delaysMs = _launchedInTray
+            ? [1000, 1500, 2500, 4000, 6000, 10000, 15000, 20000, 30000, 30000, 60000]
+            : [1200, 2500, 5000, 10000, 20000];
+
+        foreach (int delay in delaysMs)
+        {
+            try
+            {
+                await Task.Delay(delay, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            if (ct.IsCancellationRequested || _forceExit || _isCleanedUp)
+                return;
+
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (!_forceExit && !_isCleanedUp)
+                {
+                    SyncAudioRoutingAndVirtualMic(enforceVirtualMicDefault: true);
+                }
+            });
+        }
+    }
+
+    private void OnSystemPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode != PowerModes.Resume || _forceExit || _isCleanedUp)
+            return;
+
+        _virtualMicGuardUntilTick = Math.Max(_virtualMicGuardUntilTick, Environment.TickCount64 + 45_000L);
+        ScheduleDebouncedDeviceSync(1500, alsoFollowUpLatePnP: true);
+    }
+
+    private void OnSystemAudioDevicesChanged()
+    {
+        if (_forceExit || _isCleanedUp)
+            return;
+
+        // Extend default-mic guard whenever USB mics / headsets / virtual cables appear or wake up
+        _virtualMicGuardUntilTick = Math.Max(_virtualMicGuardUntilTick, Environment.TickCount64 + 25_000L);
+        ScheduleDebouncedDeviceSync(450, alsoFollowUpLatePnP: true);
+    }
+
+    private void OnSystemDefaultCaptureDeviceChanged(string? newDefaultDeviceId)
+    {
+        if (_forceExit || _isCleanedUp || _windowsMicRestoredOnExit || _isInstallingVbCable)
+            return;
+
+        if (Environment.TickCount64 > _virtualMicGuardUntilTick)
+            return;
+
+        _ = Dispatcher.InvokeAsync(async () =>
+        {
+            try
+            {
+                await Task.Delay(320, _lifecycleCts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            if (_forceExit || _isCleanedUp || _windowsMicRestoredOnExit || _isInstallingVbCable)
+                return;
+            if (!_settings.AutoSwitchWindowsMic || _manualRealMicOverride || _settings.UseVoicemeeterSdk || _audioEngine.IsVoicemeeterModeActive)
+                return;
+
+            long now = Environment.TickCount64;
+            if (now > _virtualMicGuardUntilTick)
+                return;
+
+            if (now - _defaultCapGuardWindowTick > 4000)
+            {
+                _defaultCapGuardWindowTick = now;
+                _defaultCapGuardCount = 0;
+            }
+            if (_defaultCapGuardCount >= 4)
+                return;
+
+            var captures = AudioDeviceManager.GetCaptureDevices();
+            var renders = AudioDeviceManager.GetRenderDevices();
+            var cableIn = AudioDeviceManager.SelectBestVirtualCableOutput(renders, _settings.PreferredOutputDeviceId);
+            var cableOutMic = AudioDeviceManager.FindVirtualCableCaptureEndpoint(captures);
+
+            if (cableIn != null && cableOutMic != null && !AudioDeviceManager.IsDeviceDefaultForAllRoles(EDataFlow.eCapture, cableOutMic.Id))
+            {
+                _defaultCapGuardCount++;
+                _captureDevices = captures;
+                _renderDevices = renders;
+                ActivateVirtualMicInWindows();
+            }
+        });
+    }
+
+    private void OnSystemDefaultRenderDeviceChanged(string? newDefaultRenderId)
+    {
+        if (_forceExit || _isCleanedUp || _isInstallingVbCable)
+            return;
+
+        _ = Dispatcher.InvokeAsync(() =>
+        {
+            if (_forceExit || _isCleanedUp) return;
+            var renders = AudioDeviceManager.GetRenderDevices();
+            _renderDevices = renders;
+            _defaultHeadphones = AudioDeviceManager.GetDefaultHeadphones(renders);
+            _audioEngine.UpdateMonitorDevice(_defaultHeadphones?.Id);
+
+            // Rescue user's audio output if Windows PnP accidentally set CABLE Input as default playback device
+            if (Environment.TickCount64 <= _virtualMicGuardUntilTick && _defaultHeadphones is { IsVirtualCable: false })
+            {
+                RescueWindowsRenderDefaultIfVirtualCable(renders, _defaultHeadphones.Id);
+            }
+        });
+    }
+
+    private void ScheduleDebouncedDeviceSync(int delayMs, bool alsoFollowUpLatePnP)
+    {
+        int gen = Interlocked.Increment(ref _deviceSyncGeneration);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(delayMs, _lifecycleCts.Token);
+                if (gen != Volatile.Read(ref _deviceSyncGeneration))
+                    return;
+
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    if (!_forceExit && !_isCleanedUp)
+                        SyncAudioRoutingAndVirtualMic(enforceVirtualMicDefault: true);
+                });
+
+                if (alsoFollowUpLatePnP)
+                {
+                    await Task.Delay(1800, _lifecycleCts.Token);
+                    if (gen != Volatile.Read(ref _deviceSyncGeneration))
+                        return;
+
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        if (!_forceExit && !_isCleanedUp)
+                            SyncAudioRoutingAndVirtualMic(enforceVirtualMicDefault: true);
+                    });
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch { }
+        });
+    }
+
+    private void SyncAudioRoutingAndVirtualMic(bool enforceVirtualMicDefault)
+    {
+        if (_forceExit || _isCleanedUp || _isInstallingVbCable)
+            return;
+
+        var freshCaptures = AudioDeviceManager.GetCaptureDevices();
+        var freshRenders = AudioDeviceManager.GetRenderDevices();
+        var freshHeadphones = AudioDeviceManager.GetDefaultHeadphones(freshRenders);
+
+        _captureDevices = freshCaptures;
+        _renderDevices = freshRenders;
+        _defaultHeadphones = freshHeadphones;
+        _audioEngine.UpdateMonitorDevice(freshHeadphones?.Id);
+
+        if (_settings.UseVoicemeeterSdk)
+        {
+            if (!_audioEngine.IsVoicemeeterModeActive && VoicemeeterSdkBridge.IsVoicemeeterInstalled())
+            {
+                PopulateDevicesAndStartEngine();
+                RefreshVoicemeeterSettingsUi();
+            }
+            return;
+        }
+
+        var desiredMic = AudioDeviceManager.SelectBestInputMicrophone(freshCaptures, _settings.PreferredInputDeviceId ?? _settings.LastRealMicDeviceId);
+        var desiredCable = AudioDeviceManager.SelectBestVirtualCableOutput(freshRenders, _settings.PreferredOutputDeviceId);
+
+        if (desiredMic is { IsVirtualCable: false } && string.IsNullOrWhiteSpace(_settings.LastRealMicDeviceId))
+        {
+            _settings.LastRealMicDeviceId = desiredMic.Id;
+        }
+
+        string desiredInId = desiredMic?.Id ?? "";
+        string desiredOutId = _userSelectedNonCableOutput
+            ? (_audioEngine.CurrentOutputCableDeviceId ?? "")
+            : (desiredCable?.Id ?? "");
+
+        string currentInId = _audioEngine.CurrentInputDeviceId ?? "";
+        string currentOutId = _audioEngine.CurrentOutputCableDeviceId ?? "";
+
+        bool engineUnhealthy = !_audioEngine.IsRunning || !string.IsNullOrEmpty(_audioEngine.ActiveError);
+        bool inputNeedsSwitch = !string.IsNullOrEmpty(desiredInId) && !string.Equals(desiredInId, currentInId, StringComparison.OrdinalIgnoreCase);
+        bool outputNeedsSwitch = !_userSelectedNonCableOutput && !string.IsNullOrEmpty(desiredOutId) && !string.Equals(desiredOutId, currentOutId, StringComparison.OrdinalIgnoreCase);
+
+        if ((engineUnhealthy && !string.IsNullOrEmpty(desiredInId)) || inputNeedsSwitch || outputNeedsSwitch)
+        {
+            PopulateDevicesAndStartEngine();
+            return;
+        }
+
+        RefreshDeviceDropdownsSilently(desiredMic, desiredCable);
+
+        // Stream is already healthy on the target devices — enforce Windows default virtual mic without interrupting audio!
+        if (enforceVirtualMicDefault && _settings.AutoSwitchWindowsMic && !_manualRealMicOverride && !_windowsMicRestoredOnExit && desiredCable != null)
+        {
+            var cableOutMic = AudioDeviceManager.FindVirtualCableCaptureEndpoint(freshCaptures);
+            if (cableOutMic != null && !AudioDeviceManager.IsDeviceDefaultForAllRoles(EDataFlow.eCapture, cableOutMic.Id))
+            {
+                ActivateVirtualMicInWindows();
+            }
+            else if (freshHeadphones is { IsVirtualCable: false })
+            {
+                RescueWindowsRenderDefaultIfVirtualCable(freshRenders, freshHeadphones.Id);
+            }
+        }
+    }
+
+    private static void RescueWindowsRenderDefaultIfVirtualCable(IReadOnlyList<AudioDeviceInfo> renders, string realHeadphonesId)
+    {
+        string? curRenderConsole = AudioDeviceManager.GetDefaultDeviceId(EDataFlow.eRender, ERole.eConsole);
+        string? curRenderComm = AudioDeviceManager.GetDefaultDeviceId(EDataFlow.eRender, ERole.eCommunications);
+
+        bool consoleIsCable = !string.IsNullOrWhiteSpace(curRenderConsole) &&
+                              renders.Any(d => d.IsVirtualCable && string.Equals(d.Id, curRenderConsole, StringComparison.OrdinalIgnoreCase));
+        bool commIsCable = !string.IsNullOrWhiteSpace(curRenderComm) &&
+                           renders.Any(d => d.IsVirtualCable && string.Equals(d.Id, curRenderComm, StringComparison.OrdinalIgnoreCase));
+
+        if (consoleIsCable || commIsCable)
+        {
+            AudioDeviceManager.SetWindowsDefaultDevice(realHeadphonesId);
+        }
+    }
+
+    private void RefreshDeviceDropdownsSilently(AudioDeviceInfo? desiredMic, AudioDeviceInfo? desiredCable)
+    {
+        _suppressUiEvents = true;
+        try
+        {
+            var realMics = _captureDevices.Where(d => !d.IsVirtualCable).ToList();
+            InputMicCombo.ItemsSource = realMics;
+            InputMicCombo.SelectedItem = desiredMic != null
+                ? realMics.FirstOrDefault(d => d.Id == desiredMic.Id)
+                : null;
+
+            var noneOption = new AudioDeviceInfo
+            {
+                Id = "",
+                Name = Loc.Get("test_mode_opt"),
+                IsVirtualCable = false
+            };
+            string spkTag = Loc.Get("spk_tag");
+            var outputOptions = new List<AudioDeviceInfo> { noneOption };
+            outputOptions.AddRange(_renderDevices.Where(d => d.IsVirtualCable));
+            outputOptions.AddRange(_renderDevices.Where(d => !d.IsVirtualCable).Select(d => new AudioDeviceInfo
+            {
+                Id = d.Id,
+                Name = $"{d.Name} [{spkTag}]",
+                IsDefault = false,
+                IsVirtualCable = false
+            }));
+
+            string curOutId = _audioEngine.CurrentOutputCableDeviceId ?? "";
+            OutputCableCombo.ItemsSource = outputOptions;
+            OutputCableCombo.SelectedItem = !string.IsNullOrEmpty(curOutId)
+                ? outputOptions.FirstOrDefault(o => o.Id == curOutId) ?? noneOption
+                : (desiredCable != null && !_userSelectedNonCableOutput
+                    ? outputOptions.FirstOrDefault(o => o.Id == desiredCable.Id) ?? noneOption
+                    : noneOption);
+
+            UpdateCableBannerState(OutputCableCombo.SelectedItem as AudioDeviceInfo);
         }
         finally
         {
@@ -812,14 +1154,25 @@ public partial class MainWindow : Window
         }
     }
 
-    private void RestartAudioStream()
+    private void RestartAudioStream(bool persistUserChoice = false)
     {
         var mic = InputMicCombo.SelectedItem as AudioDeviceInfo;
         var outDev = OutputCableCombo.SelectedItem as AudioDeviceInfo;
-
-        _settings.PreferredInputDeviceId = mic?.Id;
         string? outId = outDev?.Id;
-        _settings.PreferredOutputDeviceId = outDev is { IsVirtualCable: true } ? outDev.Id : null;
+
+        if (persistUserChoice)
+        {
+            _settings.PreferredInputDeviceId = mic?.Id;
+            _settings.PreferredOutputDeviceId = outDev is { IsVirtualCable: true } ? outDev.Id : null;
+        }
+        else
+        {
+            // Never wipe saved user device preferences if USB mic or VB-Cable is still initializing during Windows boot
+            if (string.IsNullOrWhiteSpace(_settings.PreferredInputDeviceId) && mic is { IsVirtualCable: false })
+                _settings.PreferredInputDeviceId = mic.Id;
+            if (string.IsNullOrWhiteSpace(_settings.PreferredOutputDeviceId) && outDev is { IsVirtualCable: true })
+                _settings.PreferredOutputDeviceId = outDev.Id;
+        }
 
         if (_settings.UseVoicemeeterSdk && VoicemeeterSdkBridge.IsVoicemeeterInstalled())
         {
@@ -1184,7 +1537,7 @@ public partial class MainWindow : Window
             HideToSystemTray();
             return;
         }
-        RestoreRealMicInWindowsSafe();
+        CleanupResourcesBeforeExit();
         base.OnClosing(e);
     }
 
@@ -1192,8 +1545,20 @@ public partial class MainWindow : Window
     {
         try
         {
+            string? curDefCaptureId = AudioDeviceManager.GetDefaultDeviceId(EDataFlow.eCapture, ERole.eConsole);
+            if (!string.IsNullOrWhiteSpace(curDefCaptureId))
+            {
+                var curCapDev = _captureDevices.FirstOrDefault(d => string.Equals(d.Id, curDefCaptureId, StringComparison.OrdinalIgnoreCase));
+                if (curCapDev is { IsVirtualCable: false } && string.IsNullOrWhiteSpace(_settings.LastRealMicDeviceId))
+                {
+                    _settings.LastRealMicDeviceId = curCapDev.Id;
+                }
+            }
+
             if (_defaultHeadphones is { IsVirtualCable: false })
-                AudioDeviceManager.SetWindowsDefaultDevice(_defaultHeadphones.Id);
+            {
+                RescueWindowsRenderDefaultIfVirtualCable(_renderDevices, _defaultHeadphones.Id);
+            }
 
             var cableOutMic = AudioDeviceManager.FindVirtualCableCaptureEndpoint(_captureDevices);
             if (cableOutMic != null)
@@ -1217,7 +1582,9 @@ public partial class MainWindow : Window
 
             var realHeadphones = AudioDeviceManager.GetDefaultHeadphones(freshRenders) ?? _defaultHeadphones;
             if (realHeadphones is { IsVirtualCable: false })
-                AudioDeviceManager.SetWindowsDefaultDevice(realHeadphones.Id);
+            {
+                RescueWindowsRenderDefaultIfVirtualCable(freshRenders, realHeadphones.Id);
+            }
 
             string? preferredRealId = _settings.LastRealMicDeviceId ?? _settings.PreferredInputDeviceId;
             var realMic = AudioDeviceManager.SelectBestInputMicrophone(freshCaptures, preferredRealId);
@@ -1230,21 +1597,31 @@ public partial class MainWindow : Window
     private void HideToSystemTray()
     {
         _uiTimer.Stop();
+        ShowInTaskbar = false;
         Hide();
     }
 
     private void RestoreFromTray()
     {
+        ShowInTaskbar = true;
         Show();
-        WindowState = WindowState.Normal;
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
         Activate();
         _uiTimer.Start();
     }
 
-    private void ExitApplication()
+    private void CleanupResourcesBeforeExit()
     {
-        _forceExit = true;
+        if (_isCleanedUp)
+            return;
+        _isCleanedUp = true;
+
         _uiTimer.Stop();
+        try { _lifecycleCts.Cancel(); } catch { }
+        SystemEvents.PowerModeChanged -= OnSystemPowerModeChanged;
+        _endpointWatcher.Dispose();
+
         SaveConfiguration();
         _hotkeyManager.Dispose();
         _osdWindow?.DisposeClose();
@@ -1255,9 +1632,17 @@ public partial class MainWindow : Window
         {
             _trayIcon.Visible = false;
             _trayIcon.Dispose();
+            _trayIcon = null;
         }
         _iconActive?.Dispose();
         _iconPaused?.Dispose();
+        try { _lifecycleCts.Dispose(); } catch { }
+    }
+
+    private void ExitApplication()
+    {
+        _forceExit = true;
+        CleanupResourcesBeforeExit();
         System.Windows.Application.Current.Shutdown();
     }
 
@@ -1280,15 +1665,17 @@ public partial class MainWindow : Window
         if (_suppressUiEvents) return;
         if (InputMicCombo.SelectedItem is AudioDeviceInfo { IsVirtualCable: false } mic)
             _settings.LastRealMicDeviceId = mic.Id;
-        RestartAudioStream();
+        RestartAudioStream(persistUserChoice: true);
         SaveConfiguration();
     }
 
     private void OutputCableCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressUiEvents) return;
-        UpdateCableBannerState(OutputCableCombo.SelectedItem as AudioDeviceInfo);
-        RestartAudioStream();
+        var selected = OutputCableCombo.SelectedItem as AudioDeviceInfo;
+        _userSelectedNonCableOutput = selected is { IsVirtualCable: false };
+        UpdateCableBannerState(selected);
+        RestartAudioStream(persistUserChoice: true);
         SaveConfiguration();
     }
 
@@ -1572,7 +1959,11 @@ public partial class MainWindow : Window
     {
         GitHubAutoUpdater.CleanupOldTempDownloads();
 
-        _ = CheckGitHubUpdateOnStartupAsync();
+        if (!_hasStartedInitialUpdateCheck)
+        {
+            _hasStartedInitialUpdateCheck = true;
+            _ = CheckGitHubUpdateOnStartupAsync();
+        }
 
         if (_audioEngine.IsVoicemeeterModeActive)
             return;
@@ -1637,7 +2028,7 @@ public partial class MainWindow : Window
             AutoUpdateProgressPanel.Visibility = Visibility.Collapsed;
             UpdateNowBtn.Visibility = Visibility.Visible;
 
-            if (CableModal.Visibility != Visibility.Visible)
+            if (IsVisible && CableModal.Visibility != Visibility.Visible)
             {
                 AutoUpdateModal.Visibility = Visibility.Visible;
             }
@@ -1682,9 +2073,14 @@ public partial class MainWindow : Window
         AutoUpdatePercentText.Text = "0%";
         AutoUpdateProgressBar.Value = 0;
 
-        if (CableModal.Visibility != Visibility.Visible)
+        if (IsVisible && CableModal.Visibility != Visibility.Visible)
         {
             AutoUpdateModal.Visibility = Visibility.Visible;
+        }
+        else if (!IsVisible)
+        {
+            // Running silently in system tray (--autostart): do not show modal, update quietly in tray!
+            HeaderUpdateBtn.Visibility = Visibility.Visible;
         }
         else
         {
@@ -1776,8 +2172,9 @@ public partial class MainWindow : Window
 
     private void ApplyDownloadedUpdateAndExit(string installerExePath)
     {
+        bool relaunchInTray = !IsVisible;
         RestoreRealMicInWindowsSafe();
-        if (GitHubAutoUpdater.LaunchSilentUpdater(installerExePath))
+        if (GitHubAutoUpdater.LaunchSilentUpdater(installerExePath, relaunchInTray))
         {
             ExitApplication();
         }
@@ -1849,6 +2246,7 @@ public partial class MainWindow : Window
 
     private void ApplyWindowsDefaultsBtn_Click(object sender, RoutedEventArgs e)
     {
+        _manualRealMicOverride = false;
         PopulateDevicesAndStartEngine();
         ActivateVirtualMicInWindows();
         VbInstallStatusText.Text = Loc.Get("vb_win_ok");
@@ -1856,6 +2254,7 @@ public partial class MainWindow : Window
 
     private void RestoreRealMicDefaultBtn_Click(object sender, RoutedEventArgs e)
     {
+        _manualRealMicOverride = true;
         _windowsMicRestoredOnExit = false;
         RestoreRealMicInWindowsSafe();
         _windowsMicRestoredOnExit = false;
