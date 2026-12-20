@@ -1,0 +1,61 @@
+name: Build & Package SoloVoice AI
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Windows x64 Setup
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9.0 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Build application and single-file Setup
+        shell: pwsh
+        run: |
+          & .\Installer\build_installer.ps1
+
+      - name: Run self-checks (--check and --verify)
+        shell: pwsh
+        run: |
+          .\bin\Release\net9.0-windows\win-x64\SoloVoice.exe --check
+          .\Installer\SoloVoice_AI_Setup.exe --verify
+
+      - name: Compute SHA-256 checksums
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_REF_NAME -match '^v') { $env:GITHUB_REF_NAME } else { 'v1.0.12' }
+          $setupVersioned = "SoloVoice_AI_Setup_$tag.exe"
+          Copy-Item ".\Installer\SoloVoice_AI_Setup.exe" $setupVersioned -Force
+          Get-FileHash $setupVersioned -Algorithm SHA256 | Format-List
+
+      - name: Upload Build Artifact (for SignPath / Verification)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoloVoice-AI-Setup
+          path: |
+            Installer\SoloVoice_AI_Setup.exe
+            SoloVoice_AI_Setup_*.exe
+          retention-days: 30
+
+      - name: Create Draft GitHub Release on Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: false
+          files: |
+            SoloVoice_AI_Setup_${{ github.ref_name }}.exe
