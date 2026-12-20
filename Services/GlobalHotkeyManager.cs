@@ -280,7 +280,9 @@ public sealed class GlobalHotkeyManager : IDisposable
         if ((GetAsyncKeyState(modVk) & 0x8000) != 0)
             return true;
 
-        if (_vkDown[modVk] && (now - _lastMakeTick[modVk] <= 45))
+        // Keep Raw Input modifier state alive across rapid multi-press sequences (e.g. holding Ctrl across
+        // repeated toggles or elevated fullscreen apps where GetAsyncKeyState returns 0), cleared immediately on key-up.
+        if (_vkDown[modVk] && (now - _lastMakeTick[modVk] <= 10_000))
             return true;
 
         _vkDown[modVk] = false;

@@ -1,3 +1,37 @@
+## What's New in v1.0.12 (EN)
+
+### Added & Fixed
+* **Instant Race-Free OSD Popup Replacement & 4-Second Display Duration:** Fixed a WPF animation race in `OsdOverlayWindow` where rapidly toggling Voice Isolation ON/OFF or switching modes (*Maximum*, *Balanced*, *Gentle*) while a previous popup was still visible or fading out could freeze on the old state or hide the new popup prematurely. Status popups now stay readable for **4 seconds**, and any new popup immediately replaces the previous one and resets the timer.
+* **Persistent On-Screen Virtual Cable Warnings:** Warnings when an application (`Discord`, games, browsers) bypasses the virtual cable directly—or when SoloVoice AI itself is running without a virtual cable selected/connected—now appear reliably (including during short Push-To-Talk / VAD speech bursts and regardless of hotkey OSD preferences) with multi-line wrapping and stay visible for **6.5 seconds** so they can be comfortably read.
+* **Reliable Rapid Modifier Hotkey Combinations:** Extended Raw Input modifier tracking so holding `Ctrl`/`Alt`/`Shift` across rapid back-to-back shortcut presses (including inside elevated fullscreen games) never drops repeated toggles.
+
+---
+
+## Что нового в v1.0.12 (RU)
+
+### Добавлено и исправлено
+* **Мгновенная замена всплывающих плашек (OSD) без залипаний и показ 4 секунды:** Устранена гонка анимаций в `OsdOverlayWindow`, из-за которой при быстром переключении режимов (*Максимум*, *Сбалансированный*, *Мягкий*) или быстром выключении и повторном включении изоляции голоса на экране могла оставаться старая надпись либо не появлялась новая плашка. Теперь плашки состояний отображаются **4 секунды**, а любое новое действие мгновенно заменяет текущую плашку на экране и перезапускает таймер.
+* **Надёжные и читаемые предупреждения об обходе или отсутствии виртуального кабеля:** Всплывающие предупреждения о том, что сторонняя программа (`Discord`, игра, браузер) берёт микрофон напрямую мимо виртуального кабеля — либо что сам `SoloVoice AI` работает без выбранного виртуального кабеля (`CABLE Input`) — теперь надёжно срабатывают даже на коротких репликах Push-To-Talk / активации по голосу и удерживаются на экране **6.5 секунды** с аккуратным переносом строк (и так же мгновенно уступают место новой плашке при нажатии горячих клавиш).
+* **Стабильные серии быстрых нажатий горячих клавиш с модификаторами:** Улучшено удержание состояния `Ctrl`/`Alt`/`Shift` в Raw Input, чтобы при быстром повторном нажатии комбинаций (в том числе поверх игр, запущенных от имени администратора) переключения никогда не пропускались.
+
+---
+
+## What's New in v1.0.11 (EN)
+
+### Added & Fixed
+* **Automatic Per-Application Virtual Microphone Routing (`Discord`, Games, Browsers & All Apps):** Added a continuous background WASAPI session & Windows `AudioPolicyConfig` router (`AppMicrophoneRouter`) that automatically binds `Discord` and all microphone-using applications directly to `CABLE Output` across `Console`, `Multimedia`, and `Communications` roles—preventing apps from unexpectedly switching back to the raw physical microphone and cleanly restoring system defaults on exit.
+* **24/7 Background Audio Pipeline & Virtual Cable Watchdog:** Added continuous background health checks (every ~2.8s, including while minimized to the system tray) verifying that SoloVoice's DSP stream is actively delivering processed audio to `CABLE Input`, keeping all Windows default recording roles locked to `CABLE Output`, displaying active apps receiving processed voice, and warning via HUD overlay if an app explicitly hardcodes the raw hardware mic in its own settings.
+
+---
+
+## Что нового в v1.0.11 (RU)
+
+### Добавлено и исправлено
+* **Автоматическое переключение микрофона на виртуальный кабель для всех приложений (`Discord`, игры, браузеры и мессенджеры):** Добавлен фоновый маршрутизатор аудиосессий WASAPI и системной политики Windows `AudioPolicyConfig` (`AppMicrophoneRouter`), который автоматически привязывает `Discord` и любые использующие микрофон программы напрямую к `CABLE Output` во всех ролях (`Console`, `Multimedia`, `Communications`), не давая им сбрасываться на физический микрофон без обработки (при выходе из SoloVoice привязки чисто возвращаются в исходное состояние).
+* **Постоянный фоновый контроль виртуального кабеля и потока обработки (24/7 Watchdog):** Каждые ~2.8 секунды (даже в свёрнутом в трей состоянии) программа проверяет, что обработанный звук стабильно подаётся в виртуальный кабель, удерживает `CABLE Output` микрофоном по умолчанию в Windows без ограничения по времени, отображает получающие очищенный голос приложения и предупреждает всплывающим OSD-уведомлением, если в настройках какой-либо программы жёстко выбран физический микрофон вместо `Default` / `CABLE Output`.
+
+---
+
 ## What's New in v1.0.10 (EN)
 
 ### Fixed

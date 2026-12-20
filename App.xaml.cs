@@ -162,9 +162,17 @@ public partial class App : System.Windows.Application
                 Log("[SoloVoice v2 Check] SelectBestInputMicrophone must never pick a virtual cable!");
                 return 15;
             }
-            Log($"[SoloVoice v2 Check] Capture devices: {captures.Count}, Render devices: {renders.Count}, WatcherRegistered={watcher.IsRegistered}");
+            bool perAppPolicyOk = AppMicrophoneRouter.IsAudioPolicySupported();
+            string swdSample = AppMicrophoneRouter.BuildCaptureInterfaceId("{0.0.1.00000000}.{test}");
+            if (!swdSample.StartsWith(@"\\?\SWD#MMDEVAPI#", StringComparison.Ordinal) ||
+                !swdSample.Contains("2eef81be-33fa-4800-9670-1cd474972c3f", StringComparison.OrdinalIgnoreCase))
+            {
+                Log("[SoloVoice v2 Check] Capture SWD interface ID builder check failed!");
+                return 16;
+            }
+            Log($"[SoloVoice v2 Check] Capture devices: {captures.Count}, Render devices: {renders.Count}, WatcherRegistered={watcher.IsRegistered}, PerAppPolicySupported={perAppPolicyOk}");
 
-            GitHubAutoUpdater.TryParseTagVersion("v1.0.9", out var vOld, out _);
+            GitHubAutoUpdater.TryParseTagVersion("v1.0.11", out var vOld, out _);
             GitHubAutoUpdater.TryParseTagVersion("v1.0.99", out var vNew, out _);
             bool verOk = vOld < GitHubAutoUpdater.CurrentNormalizedVersion && vNew > GitHubAutoUpdater.CurrentNormalizedVersion;
 
@@ -232,6 +240,69 @@ public partial class App : System.Windows.Application
                     Log($"[SoloVoice v2 Check] Pass-through hotkey simulation mismatch (count={fired.Count})!");
                     return 13;
                 }
+            }
+
+            // Test rapid OSD toast replacement (Max -> OFF -> fade-out race -> ON -> Virtual Cable Warning -> Soft)
+            var osd = new OsdOverlayWindow();
+            try
+            {
+                osd.ShowToast("⚡", "Mode: Maximum", System.Windows.Media.Color.FromRgb(245, 158, 11));
+                if (!osd.IsVisible || osd.CurrentStatusText != "Mode: Maximum" || osd.CurrentHoldDurationMs != 4000)
+                {
+                    Log("[SoloVoice v2 Check] OSD initial 4000ms status toast check failed!");
+                    return 17;
+                }
+
+                osd.ShowToast("⏸", "Voice Isolation: OFF", System.Windows.Media.Color.FromRgb(244, 63, 94));
+                if (!osd.IsVisible || osd.CurrentStatusText != "Voice Isolation: OFF" || osd.ToastGeneration != 2)
+                {
+                    Log("[SoloVoice v2 Check] OSD rapid replacement #1 failed!");
+                    return 18;
+                }
+
+                // Trigger fade-out and immediately interrupt with a new ON toast, then pump WPF dispatcher > 260ms
+                // to prove the cancelled fadeOut.Completed callback NEVER hides or reverts the new ON toast!
+                osd.SimulateFadeOutForSelfCheck();
+                osd.ShowToast("🎙", "Voice Isolation: ON", System.Windows.Media.Color.FromRgb(16, 185, 129));
+                var frame = new System.Windows.Threading.DispatcherFrame();
+                var pumpTimer = new System.Windows.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(280)
+                };
+                pumpTimer.Tick += (_, _) =>
+                {
+                    pumpTimer.Stop();
+                    frame.Continue = false;
+                };
+                pumpTimer.Start();
+                System.Windows.Threading.Dispatcher.PushFrame(frame);
+
+                if (!osd.IsVisible || osd.CurrentStatusText != "Voice Isolation: ON")
+                {
+                    Log($"[SoloVoice v2 Check] OSD mid-fadeout race failed (IsVisible={osd.IsVisible}, Text='{osd.CurrentStatusText}')!");
+                    return 19;
+                }
+
+                // Verify persistent virtual-cable warning hold (6500ms) and instant replacement by subsequent action
+                string warnText = Loc.Fmt("cbl_app_direct_warn", "Discord");
+                osd.ShowToast("⚠️", warnText, System.Windows.Media.Color.FromRgb(245, 158, 11), OsdOverlayWindow.WarningHoldDurationMs);
+                if (!osd.IsVisible || osd.CurrentHoldDurationMs != 6500 || !osd.CurrentStatusText.Contains("Discord"))
+                {
+                    Log("[SoloVoice v2 Check] OSD virtual cable warning hold check failed!");
+                    return 20;
+                }
+
+                osd.ShowToast("🍃", "Mode: Soft", System.Windows.Media.Color.FromRgb(56, 189, 248));
+                if (!osd.IsVisible || osd.CurrentStatusText != "Mode: Soft" || osd.CurrentHoldDurationMs != 4000)
+                {
+                    Log("[SoloVoice v2 Check] OSD replacement after warning failed!");
+                    return 21;
+                }
+                Log("[SoloVoice v2 Check] OSD Rapid-Replacement & 4000ms/6500ms Hold Verification=OK");
+            }
+            finally
+            {
+                osd.DisposeClose();
             }
             string noticesFile = System.IO.Path.Combine(AppContext.BaseDirectory, "THIRD_PARTY_NOTICES.txt");
             if (!System.IO.File.Exists(noticesFile))

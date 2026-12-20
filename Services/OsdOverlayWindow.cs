@@ -12,9 +12,14 @@ namespace SoloVoice.Services;
 /// <summary>
 /// Translucent gaming-laptop style HUD popup near the bottom of the screen.
 /// Click-through, non-activating (never steals focus from games or desktop apps), and topmost.
+/// Supports instant race-free replacement when rapid actions occur, 4s default status hold,
+/// and extended hold duration for readable multi-line virtual cable warnings.
 /// </summary>
 public sealed class OsdOverlayWindow : Window
 {
+    public const int DefaultHoldDurationMs = 4000;
+    public const int WarningHoldDurationMs = 6500;
+
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_TRANSPARENT = 0x00000020;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
@@ -43,7 +48,13 @@ public sealed class OsdOverlayWindow : Window
     private readonly TextBlock _statusText;
     private readonly TranslateTransform _slideTransform;
     private readonly DispatcherTimer _hideTimer;
+    private int _toastGeneration;
+    private bool _isFadingOut;
     private bool _allowClose;
+
+    public int ToastGeneration => _toastGeneration;
+    public string CurrentStatusText => _statusText.Text;
+    public int CurrentHoldDurationMs { get; private set; } = DefaultHoldDurationMs;
 
     public OsdOverlayWindow()
     {
@@ -51,6 +62,7 @@ public sealed class OsdOverlayWindow : Window
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;
         Background = System.Windows.Media.Brushes.Transparent;
+        Opacity = 1.0; // Always keep base Window.Opacity = 1.0; animate _pillBorder instead to prevent animation-cancel races!
         Topmost = true;
         ShowInTaskbar = false;
         ShowActivated = false;
@@ -88,15 +100,18 @@ public sealed class OsdOverlayWindow : Window
             FontSize = 10,
             FontWeight = FontWeights.Bold,
             Foreground = new SolidColorBrush(System.Windows.Media.Color.FromArgb(205, 255, 255, 255)),
-            Margin = new Thickness(0, 0, 0, 1)
+            Margin = new Thickness(0, 0, 0, 2)
         };
 
         _statusText = new TextBlock
         {
             Text = "",
-            FontSize = 14,
+            FontSize = 13.8,
             FontWeight = FontWeights.Bold,
-            Foreground = System.Windows.Media.Brushes.White
+            Foreground = System.Windows.Media.Brushes.White,
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 540,
+            LineHeight = 19
         };
 
         var textStack = new StackPanel
@@ -116,13 +131,15 @@ public sealed class OsdOverlayWindow : Window
 
         _pillBorder = new Border
         {
-            // ~86% opacity deep obsidian card (translucent gaming-laptop HUD look)
-            Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(220, 11, 16, 27)),
-            BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(230, 16, 185, 129)),
-            BorderThickness = new Thickness(1.5),
+            // ~88% opacity deep obsidian card (translucent gaming-laptop HUD look)
+            Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(226, 11, 16, 27)),
+            BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(235, 16, 185, 129)),
+            BorderThickness = new Thickness(1.6),
             CornerRadius = new CornerRadius(16),
             Padding = new Thickness(16, 11, 22, 11),
             MinWidth = 250,
+            MaxWidth = 640,
+            Opacity = 1.0,
             RenderTransform = _slideTransform,
             Effect = new DropShadowEffect
             {
@@ -143,7 +160,7 @@ public sealed class OsdOverlayWindow : Window
 
         _hideTimer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromMilliseconds(1850)
+            Interval = TimeSpan.FromMilliseconds(DefaultHoldDurationMs)
         };
         _hideTimer.Tick += (_, _) => BeginFadeOut();
     }
@@ -168,48 +185,87 @@ public sealed class OsdOverlayWindow : Window
         catch { }
     }
 
-    public void ShowToast(string icon, string statusLine, System.Windows.Media.Color accentColor)
+    public void ShowToast(
+        string icon,
+        string statusLine,
+        System.Windows.Media.Color accentColor,
+        int durationMs = DefaultHoldDurationMs,
+        bool headlessTestMode = false)
     {
+        // Increment generation FIRST so any cancelled fade-out Completed callback becomes a guaranteed no-op!
+        _toastGeneration++;
+        _isFadingOut = false;
         _hideTimer.Stop();
+
+        int clampedDuration = Math.Max(1000, durationMs);
+        CurrentHoldDurationMs = clampedDuration;
+        _hideTimer.Interval = TimeSpan.FromMilliseconds(clampedDuration);
+
+        // Stop any running animations on the pill before setting fresh content
+        _pillBorder.BeginAnimation(OpacityProperty, null);
+        _slideTransform.BeginAnimation(TranslateTransform.YProperty, null);
+        _pillBorder.Opacity = 1.0;
+        _slideTransform.Y = 0.0;
 
         _iconText.Text = icon;
         _statusText.Text = statusLine;
         _iconCircle.Background = new SolidColorBrush(accentColor);
-        _pillBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(235, accentColor.R, accentColor.G, accentColor.B));
+        _pillBorder.BorderBrush = new SolidColorBrush(
+            System.Windows.Media.Color.FromArgb(240, accentColor.R, accentColor.G, accentColor.B));
 
-        BeginAnimation(OpacityProperty, null);
-        _slideTransform.BeginAnimation(TranslateTransform.YProperty, null);
-
-        if (!IsVisible)
+        if (headlessTestMode)
         {
-            Opacity = 0;
+            _hideTimer.Start();
+            return;
+        }
+
+        bool wasAlreadyShowing = IsVisible;
+        if (!wasAlreadyShowing)
+        {
+            Opacity = 1.0;
+            _pillBorder.Opacity = 0.0;
             Show();
         }
 
+        InvalidateMeasure();
         UpdateLayout();
         PositionBottomCenter();
         ApplyClickThroughTopmostStyles();
 
-        var fadeIn = new DoubleAnimation(1.0, new Duration(TimeSpan.FromMilliseconds(130)))
+        if (!wasAlreadyShowing)
         {
-            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
-        };
-        var slideUp = new DoubleAnimation(10, 0, new Duration(TimeSpan.FromMilliseconds(150)))
+            var fadeIn = new DoubleAnimation(0.0, 1.0, new Duration(TimeSpan.FromMilliseconds(120)))
+            {
+                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+            };
+            var slideUp = new DoubleAnimation(10.0, 0.0, new Duration(TimeSpan.FromMilliseconds(140)))
+            {
+                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+            };
+            _pillBorder.BeginAnimation(OpacityProperty, fadeIn);
+            _slideTransform.BeginAnimation(TranslateTransform.YProperty, slideUp);
+        }
+        else
         {
-            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
-        };
-
-        BeginAnimation(OpacityProperty, fadeIn);
-        _slideTransform.BeginAnimation(TranslateTransform.YProperty, slideUp);
+            // Instant visual replacement: snap full opacity immediately + crisp 90ms micro-bounce so every change is unmistakable
+            _pillBorder.Opacity = 1.0;
+            var popSlide = new DoubleAnimation(5.0, 0.0, new Duration(TimeSpan.FromMilliseconds(95)))
+            {
+                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+            };
+            _slideTransform.BeginAnimation(TranslateTransform.YProperty, popSlide);
+        }
 
         _hideTimer.Start();
     }
 
+    internal void SimulateFadeOutForSelfCheck() => BeginFadeOut();
+
     private void PositionBottomCenter()
     {
         Rect workArea = SystemParameters.WorkArea;
-        double w = ActualWidth > 10 ? ActualWidth : 310;
-        double h = ActualHeight > 10 ? ActualHeight : 84;
+        double w = ActualWidth > 10 ? ActualWidth : 320;
+        double h = ActualHeight > 10 ? ActualHeight : 86;
 
         Left = workArea.Left + (workArea.Width - w) / 2.0;
         Top = workArea.Bottom - h - 42.0;
@@ -218,18 +274,24 @@ public sealed class OsdOverlayWindow : Window
     private void BeginFadeOut()
     {
         _hideTimer.Stop();
-        var fadeOut = new DoubleAnimation(0.0, new Duration(TimeSpan.FromMilliseconds(240)))
+        int fadeGen = _toastGeneration;
+        _isFadingOut = true;
+
+        double startOpacity = _pillBorder.Opacity > 0.05 ? _pillBorder.Opacity : 1.0;
+        var fadeOut = new DoubleAnimation(startOpacity, 0.0, new Duration(TimeSpan.FromMilliseconds(220)))
         {
             EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn }
         };
         fadeOut.Completed += (_, _) =>
         {
-            if (!_hideTimer.IsEnabled && Opacity <= 0.05)
-            {
-                Hide();
-            }
+            // Never hide the window if a newer toast replaced this one while fading out!
+            if (fadeGen != _toastGeneration || !_isFadingOut || _hideTimer.IsEnabled)
+                return;
+
+            _isFadingOut = false;
+            Hide();
         };
-        BeginAnimation(OpacityProperty, fadeOut);
+        _pillBorder.BeginAnimation(OpacityProperty, fadeOut);
     }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
@@ -246,6 +308,8 @@ public sealed class OsdOverlayWindow : Window
     public void DisposeClose()
     {
         _allowClose = true;
+        _toastGeneration++;
+        _isFadingOut = false;
         _hideTimer.Stop();
         try { Close(); } catch { }
     }

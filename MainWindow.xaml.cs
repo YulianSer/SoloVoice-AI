@@ -40,11 +40,16 @@ public partial class MainWindow : Window
     private bool _isCleanedUp;
     private Action? _darkDialogPrimaryAction;
 
-    // Autostart & WASAPI Endpoint Stabilization / Hotplug Guard
+    // Autostart, 24/7 Per-App Virtual Cable Router & WASAPI Endpoint Watchdog
     private readonly bool _launchedInTray;
     private readonly AudioEndpointWatcher _endpointWatcher = new();
+    private readonly AppMicrophoneRouter _appMicRouter = new();
     private readonly CancellationTokenSource _lifecycleCts = new();
-    private long _virtualMicGuardUntilTick;
+    private readonly Dictionary<string, long> _notifiedDirectBypassAppTicks = new(StringComparer.OrdinalIgnoreCase);
+    private AppMicRoutingSnapshot _latestAppRouting = AppMicRoutingSnapshot.Empty;
+    private long _lastNoVirtualCableWarningTick;
+    private bool _wasUsingVirtualCableOutput;
+    private int _watchdogBusyFlag;
     private int _deviceSyncGeneration;
     private int _defaultCapGuardCount;
     private long _defaultCapGuardWindowTick;
@@ -63,7 +68,6 @@ public partial class MainWindow : Window
     public MainWindow(bool startInTray = false)
     {
         _launchedInTray = startInTray;
-        _virtualMicGuardUntilTick = Environment.TickCount64 + (startInTray ? 180_000L : 45_000L);
 
         InitializeComponent();
 
@@ -120,7 +124,7 @@ public partial class MainWindow : Window
             _uiTimer.Start();
         }
 
-        _ = RunStartupAudioStabilizationLoopAsync(_lifecycleCts.Token);
+        _ = RunContinuousAudioRoutingWatchdogAsync(_lifecycleCts.Token);
 
         if (startInTray)
         {
@@ -346,7 +350,7 @@ public partial class MainWindow : Window
 
     private void OnGlobalHotkeyPressed(HotkeyAction action)
     {
-        Dispatcher.BeginInvoke(() =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Send, () =>
         {
             if (_recordingHotkeyTarget != null)
                 return;
@@ -355,12 +359,7 @@ public partial class MainWindow : Window
             {
                 case HotkeyAction.ToggleIsolation:
                     ToggleMasterFilter();
-                    ShowHotkeyOsdIfEnabled(
-                        _settings.FilterEnabled ? "🎙" : "⏸",
-                        _settings.FilterEnabled ? Loc.Get("osd_iso_on") : Loc.Get("osd_iso_off"),
-                        _settings.FilterEnabled
-                            ? System.Windows.Media.Color.FromRgb(16, 185, 129)
-                            : System.Windows.Media.Color.FromRgb(244, 63, 94));
+                    ShowIsolationToggleOsd();
                     break;
 
                 case HotkeyAction.PresetMax:
@@ -378,6 +377,29 @@ public partial class MainWindow : Window
         });
     }
 
+    private void ShowIsolationToggleOsd()
+    {
+        ShowHotkeyOsdIfEnabled(
+            _settings.FilterEnabled ? "🎙" : "⏸",
+            _settings.FilterEnabled ? Loc.Get("osd_iso_on") : Loc.Get("osd_iso_off"),
+            _settings.FilterEnabled
+                ? System.Windows.Media.Color.FromRgb(16, 185, 129)
+                : System.Windows.Media.Color.FromRgb(244, 63, 94));
+    }
+
+    private void ShowVoiceChangerToggleOsd()
+    {
+        if (_settings.VoiceChangerEnabled)
+        {
+            string presetName = GetActiveVoicePresetDisplayName();
+            ShowHotkeyOsdIfEnabled("🎭", Loc.Fmt("osd_vc_on_fmt", presetName), System.Windows.Media.Color.FromRgb(139, 92, 246));
+        }
+        else
+        {
+            ShowHotkeyOsdIfEnabled("🎭", Loc.Get("osd_vc_off"), System.Windows.Media.Color.FromRgb(148, 163, 184));
+        }
+    }
+
     private void ApplyPresetViaHotkey(FilterPreset preset, string icon, string modeLabel, System.Windows.Media.Color accent)
     {
         _settings.FilterEnabled = true;
@@ -390,11 +412,20 @@ public partial class MainWindow : Window
 
     private void ShowHotkeyOsdIfEnabled(string icon, string statusText, System.Windows.Media.Color accentColor)
     {
-        if (!_settings.ShowHotkeyOsdOverlay)
+        if (!_settings.ShowHotkeyOsdOverlay || _forceExit || _isCleanedUp)
             return;
 
         _osdWindow ??= new OsdOverlayWindow();
-        _osdWindow.ShowToast(icon, statusText, accentColor);
+        _osdWindow.ShowToast(icon, statusText, accentColor, OsdOverlayWindow.DefaultHoldDurationMs);
+    }
+
+    private void ShowCableWarningOsd(string warningText, System.Windows.Media.Color accentColor)
+    {
+        if (_forceExit || _isCleanedUp || _isInstallingVbCable)
+            return;
+
+        _osdWindow ??= new OsdOverlayWindow();
+        _osdWindow.ShowToast("⚠️", warningText, accentColor, OsdOverlayWindow.WarningHoldDurationMs);
     }
 
     private void SettingsLangCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -748,10 +779,18 @@ public partial class MainWindow : Window
         _trayOpenItem.Click += (_, _) => Dispatcher.Invoke(RestoreFromTray);
 
         _trayToggleItem = new Forms.ToolStripMenuItem("Toggle Voice Isolation") { ForeColor = System.Drawing.Color.White, Padding = new Forms.Padding(8, 4, 8, 4) };
-        _trayToggleItem.Click += (_, _) => Dispatcher.Invoke(ToggleMasterFilter);
+        _trayToggleItem.Click += (_, _) => Dispatcher.Invoke(() =>
+        {
+            ToggleMasterFilter();
+            ShowIsolationToggleOsd();
+        });
 
         _trayVcItem = new Forms.ToolStripMenuItem("Toggle Voice Changer") { ForeColor = System.Drawing.Color.White, Padding = new Forms.Padding(8, 4, 8, 4) };
-        _trayVcItem.Click += (_, _) => Dispatcher.Invoke(ToggleVoiceChangerMaster);
+        _trayVcItem.Click += (_, _) => Dispatcher.Invoke(() =>
+        {
+            ToggleVoiceChangerMaster();
+            ShowVoiceChangerToggleOsd();
+        });
 
         _trayExitItem = new Forms.ToolStripMenuItem("Exit") { ForeColor = System.Drawing.Color.White, Padding = new Forms.Padding(8, 4, 8, 4) };
         _trayExitItem.Click += (_, _) => Dispatcher.Invoke(ExitApplication);
@@ -825,18 +864,22 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task RunStartupAudioStabilizationLoopAsync(CancellationToken ct)
+    private async Task RunContinuousAudioRoutingWatchdogAsync(CancellationToken ct)
     {
-        // Re-verify audio devices & default virtual cable across delayed Windows boot / USB PnP enumeration
-        int[] delaysMs = _launchedInTray
-            ? [1000, 1500, 2500, 4000, 6000, 10000, 15000, 20000, 30000, 30000, 60000]
-            : [1200, 2500, 5000, 10000, 20000];
-
-        foreach (int delay in delaysMs)
+        int tickIndex = 0;
+        while (!ct.IsCancellationRequested && !_forceExit && !_isCleanedUp)
         {
+            int delayMs = tickIndex switch
+            {
+                0 => 1000,
+                1 => 1800,
+                _ => 2800
+            };
+            tickIndex++;
+
             try
             {
-                await Task.Delay(delay, ct);
+                await Task.Delay(delayMs, ct);
             }
             catch (OperationCanceledException)
             {
@@ -846,13 +889,204 @@ public partial class MainWindow : Window
             if (ct.IsCancellationRequested || _forceExit || _isCleanedUp)
                 return;
 
-            await Dispatcher.InvokeAsync(() =>
+            await RunSingleWatchdogCheckAsync(allowOwnCableWarning: tickIndex >= 2);
+        }
+    }
+
+    private async Task RunSingleWatchdogCheckAsync(bool allowOwnCableWarning)
+    {
+        if (_forceExit || _isCleanedUp || _isInstallingVbCable)
+            return;
+        if (Interlocked.CompareExchange(ref _watchdogBusyFlag, 1, 0) != 0)
+            return;
+
+        try
+        {
+            bool useVm = _settings.UseVoicemeeterSdk;
+            bool autoSwitch = _settings.AutoSwitchWindowsMic && !_manualRealMicOverride && !_windowsMicRestoredOnExit;
+            bool nonCableManual = _userSelectedNonCableOutput;
+            string? prefIn = _settings.PreferredInputDeviceId ?? _settings.LastRealMicDeviceId;
+            string? prefOut = _settings.PreferredOutputDeviceId;
+
+            await Task.Run(async () =>
             {
-                if (!_forceExit && !_isCleanedUp)
+                if (_forceExit || _isCleanedUp || _isInstallingVbCable)
+                    return;
+
+                var freshCaptures = AudioDeviceManager.GetCaptureDevices();
+                var freshRenders = AudioDeviceManager.GetRenderDevices();
+
+                bool needSync;
+                if (useVm)
                 {
-                    SyncAudioRoutingAndVirtualMic(enforceVirtualMicDefault: true);
+                    needSync = !_audioEngine.IsVoicemeeterModeActive && VoicemeeterSdkBridge.IsVoicemeeterInstalled();
+                }
+                else
+                {
+                    var desiredMic = AudioDeviceManager.SelectBestInputMicrophone(freshCaptures, prefIn);
+                    var desiredCable = AudioDeviceManager.SelectBestVirtualCableOutput(freshRenders, prefOut);
+                    bool requireVirtualCableOutput = !nonCableManual && desiredCable != null;
+                    bool streamHealthy = _audioEngine.IsStreamHealthyAndDelivering(requireVirtualCableOutput);
+                    bool inputMismatch = desiredMic != null && !string.Equals(desiredMic.Id, _audioEngine.CurrentInputDeviceId, StringComparison.OrdinalIgnoreCase);
+                    bool outputMismatch = !nonCableManual && desiredCable != null && !string.Equals(desiredCable.Id, _audioEngine.CurrentOutputCableDeviceId, StringComparison.OrdinalIgnoreCase);
+                    needSync = (!streamHealthy && desiredMic != null) || inputMismatch || outputMismatch;
+                }
+
+                if (needSync)
+                {
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        if (!_forceExit && !_isCleanedUp)
+                            SyncAudioRoutingAndVirtualMic(enforceVirtualMicDefault: true);
+                    });
+                }
+
+                if (!useVm && !_audioEngine.IsVoicemeeterModeActive && !_forceExit && !_isCleanedUp)
+                {
+                    var cableIn = AudioDeviceManager.SelectBestVirtualCableOutput(freshRenders, prefOut);
+                    var cableOutMic = AudioDeviceManager.FindVirtualCableCaptureEndpoint(freshCaptures);
+
+                    if (autoSwitch && !nonCableManual && cableIn != null && cableOutMic != null)
+                    {
+                        if (!AudioDeviceManager.IsDeviceDefaultForAllRoles(EDataFlow.eCapture, cableOutMic.Id))
+                        {
+                            AudioDeviceManager.SetWindowsDefaultDevice(cableOutMic.Id);
+                        }
+
+                        var realHp = AudioDeviceManager.GetDefaultHeadphones(freshRenders);
+                        if (realHp is { IsVirtualCable: false })
+                        {
+                            RescueWindowsRenderDefaultIfVirtualCable(freshRenders, realHp.Id);
+                        }
+
+                        var report = _appMicRouter.EnforceVirtualCableForAllApps(cableOutMic.Id);
+                        await Dispatcher.InvokeAsync(() =>
+                        {
+                            if (!_forceExit && !_isCleanedUp)
+                            {
+                                ApplyAppRoutingReportOnUi(report);
+                                if (allowOwnCableWarning)
+                                    EvaluateOwnVirtualCableWarningOnUi(forceImmediate: false);
+                            }
+                        });
+                    }
+                    else if (!nonCableManual && cableIn != null && cableOutMic != null)
+                    {
+                        var report = _appMicRouter.InspectCaptureSessionsOnly(cableOutMic.Id);
+                        await Dispatcher.InvokeAsync(() =>
+                        {
+                            if (!_forceExit && !_isCleanedUp)
+                            {
+                                ApplyAppRoutingReportOnUi(report);
+                                if (allowOwnCableWarning)
+                                    EvaluateOwnVirtualCableWarningOnUi(forceImmediate: false);
+                            }
+                        });
+                    }
+                    else if (allowOwnCableWarning)
+                    {
+                        await Dispatcher.InvokeAsync(() =>
+                        {
+                            if (!_forceExit && !_isCleanedUp)
+                                EvaluateOwnVirtualCableWarningOnUi(forceImmediate: false);
+                        });
+                    }
                 }
             });
+        }
+        catch
+        {
+        }
+        finally
+        {
+            Volatile.Write(ref _watchdogBusyFlag, 0);
+        }
+    }
+
+    private void ApplyAppRoutingReportOnUi(AppMicRoutingSnapshot report)
+    {
+        foreach (string tracked in _notifiedDirectBypassAppTicks.Keys
+                     .Where(app => !report.DirectRawBypassAppNames.Contains(app, StringComparer.OrdinalIgnoreCase))
+                     .ToList())
+        {
+            _notifiedDirectBypassAppTicks.Remove(tracked);
+        }
+
+        if (_settings.FilterEnabled && report.DirectRawBypassAppNames.Count > 0)
+        {
+            long now = Environment.TickCount64;
+            var dueApps = new List<string>();
+            foreach (string appName in report.DirectRawBypassAppNames)
+            {
+                if (!_notifiedDirectBypassAppTicks.TryGetValue(appName, out long lastTick) ||
+                    now - lastTick >= 45_000)
+                {
+                    _notifiedDirectBypassAppTicks[appName] = now;
+                    dueApps.Add(appName);
+                }
+            }
+
+            if (dueApps.Count > 0)
+            {
+                string joinedApps = string.Join(", ", dueApps);
+                ShowCableWarningOsd(
+                    Loc.Fmt("cbl_app_direct_warn", joinedApps),
+                    System.Windows.Media.Color.FromRgb(245, 158, 11));
+            }
+        }
+
+        bool changed = !report.ActiveFilteredAppNames.SequenceEqual(_latestAppRouting.ActiveFilteredAppNames, StringComparer.OrdinalIgnoreCase)
+                       || !report.DirectRawBypassAppNames.SequenceEqual(_latestAppRouting.DirectRawBypassAppNames, StringComparer.OrdinalIgnoreCase);
+        _latestAppRouting = report;
+        if (changed)
+        {
+            UpdateCableBannerState(OutputCableCombo.SelectedItem as AudioDeviceInfo);
+        }
+    }
+
+    private void EvaluateOwnVirtualCableWarningOnUi(bool forceImmediate)
+    {
+        if (_forceExit || _isCleanedUp || _isInstallingVbCable)
+            return;
+
+        if (_settings.UseVoicemeeterSdk || _audioEngine.IsVoicemeeterModeActive || !_settings.FilterEnabled)
+            return;
+
+        if (CableModal.Visibility == Visibility.Visible)
+            return;
+
+        var selectedOut = OutputCableCombo.SelectedItem as AudioDeviceInfo;
+        bool usingVirtualCable = selectedOut is { IsVirtualCable: true }
+                                 && !string.IsNullOrEmpty(selectedOut.Id)
+                                 && _audioEngine.IsCableEndpointConnected;
+
+        if (usingVirtualCable)
+        {
+            _wasUsingVirtualCableOutput = true;
+            _lastNoVirtualCableWarningTick = 0;
+            return;
+        }
+
+        bool transitionedOffCable = _wasUsingVirtualCableOutput;
+        _wasUsingVirtualCableOutput = false;
+
+        long now = Environment.TickCount64;
+        if (forceImmediate || transitionedOffCable || _lastNoVirtualCableWarningTick == 0 || (now - _lastNoVirtualCableWarningTick >= 60_000))
+        {
+            _lastNoVirtualCableWarningTick = now;
+
+            if (!string.IsNullOrEmpty(selectedOut?.Id) && selectedOut is { IsVirtualCable: false })
+            {
+                ShowCableWarningOsd(
+                    $"⚠️ {Loc.Get("cbl_spk_warn")}",
+                    System.Windows.Media.Color.FromRgb(244, 63, 94));
+            }
+            else
+            {
+                ShowCableWarningOsd(
+                    Loc.Get("osd_warn_no_cable"),
+                    System.Windows.Media.Color.FromRgb(245, 158, 11));
+            }
         }
     }
 
@@ -861,7 +1095,6 @@ public partial class MainWindow : Window
         if (e.Mode != PowerModes.Resume || _forceExit || _isCleanedUp)
             return;
 
-        _virtualMicGuardUntilTick = Math.Max(_virtualMicGuardUntilTick, Environment.TickCount64 + 45_000L);
         ScheduleDebouncedDeviceSync(1500, alsoFollowUpLatePnP: true);
     }
 
@@ -870,8 +1103,6 @@ public partial class MainWindow : Window
         if (_forceExit || _isCleanedUp)
             return;
 
-        // Extend default-mic guard whenever USB mics / headsets / virtual cables appear or wake up
-        _virtualMicGuardUntilTick = Math.Max(_virtualMicGuardUntilTick, Environment.TickCount64 + 25_000L);
         ScheduleDebouncedDeviceSync(450, alsoFollowUpLatePnP: true);
     }
 
@@ -880,14 +1111,11 @@ public partial class MainWindow : Window
         if (_forceExit || _isCleanedUp || _windowsMicRestoredOnExit || _isInstallingVbCable)
             return;
 
-        if (Environment.TickCount64 > _virtualMicGuardUntilTick)
-            return;
-
         _ = Dispatcher.InvokeAsync(async () =>
         {
             try
             {
-                await Task.Delay(320, _lifecycleCts.Token);
+                await Task.Delay(260, _lifecycleCts.Token);
             }
             catch (OperationCanceledException)
             {
@@ -900,9 +1128,6 @@ public partial class MainWindow : Window
                 return;
 
             long now = Environment.TickCount64;
-            if (now > _virtualMicGuardUntilTick)
-                return;
-
             if (now - _defaultCapGuardWindowTick > 4000)
             {
                 _defaultCapGuardWindowTick = now;
@@ -940,7 +1165,7 @@ public partial class MainWindow : Window
             _audioEngine.UpdateMonitorDevice(_defaultHeadphones?.Id);
 
             // Rescue user's audio output if Windows PnP accidentally set CABLE Input as default playback device
-            if (Environment.TickCount64 <= _virtualMicGuardUntilTick && _defaultHeadphones is { IsVirtualCable: false })
+            if (_settings.AutoSwitchWindowsMic && !_manualRealMicOverride && _defaultHeadphones is { IsVirtualCable: false })
             {
                 RescueWindowsRenderDefaultIfVirtualCable(renders, _defaultHeadphones.Id);
             }
@@ -1022,7 +1247,8 @@ public partial class MainWindow : Window
         string currentInId = _audioEngine.CurrentInputDeviceId ?? "";
         string currentOutId = _audioEngine.CurrentOutputCableDeviceId ?? "";
 
-        bool engineUnhealthy = !_audioEngine.IsRunning || !string.IsNullOrEmpty(_audioEngine.ActiveError);
+        bool requireVirtualCableOutput = !_userSelectedNonCableOutput && desiredCable != null;
+        bool engineUnhealthy = !_audioEngine.IsStreamHealthyAndDelivering(requireVirtualCableOutput);
         bool inputNeedsSwitch = !string.IsNullOrEmpty(desiredInId) && !string.Equals(desiredInId, currentInId, StringComparison.OrdinalIgnoreCase);
         bool outputNeedsSwitch = !_userSelectedNonCableOutput && !string.IsNullOrEmpty(desiredOutId) && !string.Equals(desiredOutId, currentOutId, StringComparison.OrdinalIgnoreCase);
 
@@ -1126,10 +1352,22 @@ public partial class MainWindow : Window
         bool hasAnyVirtual = _renderDevices.Any(d => d.IsVirtualCable);
         if (selectedOut is { IsVirtualCable: true } && !string.IsNullOrEmpty(selectedOut.Id))
         {
-            CableStatusCard.Background = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#0F2922"));
-            CableStatusCard.BorderBrush = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#10B981"));
-            CableStatusText.Text = Loc.Get("cbl_ok");
-            OpenCableWizardBtn.Content = Loc.Get("cbl_guide");
+            if (_latestAppRouting.DirectRawBypassAppNames.Count > 0)
+            {
+                CableStatusCard.Background = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#292112"));
+                CableStatusCard.BorderBrush = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#F59E0B"));
+                CableStatusText.Text = Loc.Fmt("cbl_app_direct_warn", string.Join(", ", _latestAppRouting.DirectRawBypassAppNames));
+                OpenCableWizardBtn.Content = Loc.Get("cbl_guide");
+            }
+            else
+            {
+                CableStatusCard.Background = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#0F2922"));
+                CableStatusCard.BorderBrush = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#10B981"));
+                CableStatusText.Text = _latestAppRouting.ActiveFilteredAppNames.Count > 0
+                    ? Loc.Fmt("cbl_apps_ok", Loc.Get("cbl_ok"), string.Join(", ", _latestAppRouting.ActiveFilteredAppNames))
+                    : Loc.Get("cbl_ok");
+                OpenCableWizardBtn.Content = Loc.Get("cbl_guide");
+            }
         }
         else if (!string.IsNullOrEmpty(selectedOut?.Id) && selectedOut is { IsVirtualCable: false })
         {
@@ -1565,6 +1803,11 @@ public partial class MainWindow : Window
             {
                 AudioDeviceManager.SetWindowsDefaultDevice(cableOutMic.Id);
                 _windowsMicRestoredOnExit = false;
+                string cableOutId = cableOutMic.Id;
+                _ = Task.Run(() =>
+                {
+                    try { _appMicRouter.EnforceVirtualCableForAllApps(cableOutId); } catch { }
+                });
             }
         }
         catch { }
@@ -1579,6 +1822,10 @@ public partial class MainWindow : Window
         {
             var freshCaptures = AudioDeviceManager.GetCaptureDevices();
             var freshRenders = AudioDeviceManager.GetRenderDevices();
+            var cableOutMic = AudioDeviceManager.FindVirtualCableCaptureEndpoint(freshCaptures);
+            _appMicRouter.RestoreAllAppsToSystemDefault(cableOutMic?.Id);
+            _latestAppRouting = AppMicRoutingSnapshot.Empty;
+            _notifiedDirectBypassAppTicks.Clear();
 
             var realHeadphones = AudioDeviceManager.GetDefaultHeadphones(freshRenders) ?? _defaultHeadphones;
             if (realHeadphones is { IsVirtualCable: false })
@@ -1677,6 +1924,16 @@ public partial class MainWindow : Window
         UpdateCableBannerState(selected);
         RestartAudioStream(persistUserChoice: true);
         SaveConfiguration();
+
+        if (_userSelectedNonCableOutput)
+        {
+            EvaluateOwnVirtualCableWarningOnUi(forceImmediate: true);
+        }
+        else
+        {
+            _wasUsingVirtualCableOutput = true;
+            _lastNoVirtualCableWarningTick = 0;
+        }
     }
 
     private void PresetRadio_Click(object sender, RoutedEventArgs e)

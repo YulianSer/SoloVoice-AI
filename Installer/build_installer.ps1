@@ -39,4 +39,6 @@ Write-Host "3. Compiling single-file SoloVoice_AI_Setup.exe..."
     "$instDir\InstallerProgram.cs"
 
 Remove-Item $zipPath -Force -ErrorAction SilentlyContinue
-Write-Host "Done! Output: $setupOut"
+$versionedOut = Join-Path $root 'SoloVoice_AI_Setup_v1.0.12.exe'
+Copy-Item $setupOut -Destination $versionedOut -Force
+Write-Host "Done! Output: $setupOut and $versionedOut"

@@ -20,6 +20,8 @@ public sealed class AudioEngine : IDisposable
     private string? _outputCableDeviceId;
     private string? _monitorDeviceId;
     private volatile bool _monitorEnabled;
+    private volatile bool _isCableEndpointConnected;
+    private long _lastCapturePacketTick;
 
     // Lock-free 48kHz ring buffer for headphone sidetone when Voicemeeter SDK mode is active
     private readonly float[] _vmMonRing = new float[16384];
@@ -36,7 +38,9 @@ public sealed class AudioEngine : IDisposable
     public bool IsRunning => _running || _vmBridge.IsActive;
     public string? CurrentInputDeviceId => _inputDeviceId;
     public string? CurrentOutputCableDeviceId => _outputCableDeviceId;
+    public bool IsCableEndpointConnected => _isCableEndpointConnected;
     public void UpdateMonitorDevice(string? monitorHeadphonesId) => _monitorDeviceId = monitorHeadphonesId;
+
     public bool MonitorEnabled
     {
         get => _monitorEnabled;
@@ -44,6 +48,24 @@ public sealed class AudioEngine : IDisposable
     }
 
     public string? ActiveError { get; private set; }
+
+    public bool IsStreamHealthyAndDelivering(bool requireVirtualCableOutput)
+    {
+        if (_vmBridge.IsActive)
+            return true;
+
+        if (!_running || !string.IsNullOrEmpty(ActiveError))
+            return false;
+
+        if (requireVirtualCableOutput && !_isCableEndpointConnected)
+            return false;
+
+        long lastTick = Volatile.Read(ref _lastCapturePacketTick);
+        if (lastTick > 0 && Environment.TickCount64 - lastTick > 8000)
+            return false;
+
+        return true;
+    }
 
     public bool StartVoicemeeterSdk(int stripNumber, string? monitorHeadphonesId)
     {
@@ -422,11 +444,14 @@ public sealed class AudioEngine : IDisposable
             }
             capService = cService;
 
-            // Open Virtual Cable output if configured and distinct from monitor
+            // Open Virtual Cable output if configured
             if (!string.IsNullOrWhiteSpace(_outputCableDeviceId))
             {
                 cableEndpoint = WasapiRenderEndpoint.Open(_outputCableDeviceId);
             }
+            _isCableEndpointConnected = cableEndpoint != null;
+            Volatile.Write(ref _lastCapturePacketTick, Environment.TickCount64);
+            long lastCableRetryTick = Environment.TickCount64;
 
             capClient.Start();
 
@@ -462,9 +487,23 @@ public sealed class AudioEngine : IDisposable
                     monitorEndpointActive = false;
                 }
 
+                // Auto-retry opening virtual cable render endpoint if it wasn't ready at startup
+                if (cableEndpoint == null && !string.IsNullOrWhiteSpace(_outputCableDeviceId))
+                {
+                    long nowTick = Environment.TickCount64;
+                    if (nowTick - lastCableRetryTick >= 1500)
+                    {
+                        lastCableRetryTick = nowTick;
+                        cableEndpoint = WasapiRenderEndpoint.Open(_outputCableDeviceId);
+                        _isCableEndpointConnected = cableEndpoint != null;
+                    }
+                }
+
                 int hrPacket;
                 while ((hrPacket = capService.GetNextPacketSize(out uint packetFrames)) == 0 && packetFrames > 0)
                 {
+                    Volatile.Write(ref _lastCapturePacketTick, Environment.TickCount64);
+
                     if (capService.GetBuffer(out IntPtr dataPtr, out uint framesRead, out uint bufferFlags, out _, out _) != 0)
                         break;
 
@@ -518,6 +557,7 @@ public sealed class AudioEngine : IDisposable
                         cableEndpoint = !string.IsNullOrWhiteSpace(_outputCableDeviceId)
                             ? WasapiRenderEndpoint.Open(_outputCableDeviceId)
                             : null;
+                        _isCableEndpointConnected = cableEndpoint != null;
                     }
 
                     // Handle Headphone Monitoring or A/B Test Playback
@@ -586,6 +626,7 @@ public sealed class AudioEngine : IDisposable
             if (capService != null) Marshal.ReleaseComObject(capService);
             if (capClient != null) Marshal.ReleaseComObject(capClient);
             if (capDevice != null) Marshal.ReleaseComObject(capDevice);
+            _isCableEndpointConnected = false;
             _running = false;
         }
     }

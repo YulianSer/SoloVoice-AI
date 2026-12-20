@@ -1309,5 +1309,60 @@ public static partial class Loc
             "Insert wejściowy Voicemeeter jest już używany przez: {0}", "Voicemeeter-Eingangs-Insert wird bereits verwendet von: {0}", "L'insert d'entrée Voicemeeter est déjà utilisé par : {0}", "El insert de entrada de Voicemeeter ya está en uso por: {0}",
             "L'insert di ingresso Voicemeeter è già usato da: {0}", "O insert de entrada do Voicemeeter já está a ser usado por: {0}", "Voicemeeter Input Insert is al in gebruik door: {0}", "Insertul de intrare Voicemeeter este deja folosit de: {0}",
             "A Voicemeeter bemeneti inzert már használatban van: {0}");
+
+        AddA(m, "cbl_apps_ok",
+            "{0}  •  Receiving processed voice: {1}",
+            "{0}  •  Оброблений звук отримують: {1}",
+            "{0}  •  Zpracovaný hlas přijímá: {1}",
+            "{0}  •  Spracovaný hlas prijíma: {1}",
+            "{0}  •  Przetworzony głos odbiera: {1}",
+            "{0}  •  Verarbeitete Stimme aktiv in: {1}",
+            "{0}  •  Voix traitée reçue par : {1}",
+            "{0}  •  Recibiendo voz procesada: {1}",
+            "{0}  •  Voce elaborata attiva in: {1}",
+            "{0}  •  A receber voz processada: {1}",
+            "{0}  •  Verwerkte stem actief in: {1}",
+            "{0}  •  Voce procesată activă în: {1}",
+            "{0}  •  Szűrt hangot használ: {1}");
+
+        AddA(m, "cbl_app_direct_warn",
+            "⚠️ {0} is using the raw mic directly — select 'Default' or 'CABLE Output' in {0} audio settings.",
+            "⚠️ {0} бере мікрофон напряму без обробки — оберіть «Default» або «CABLE Output» у налаштуваннях {0}.",
+            "⚠️ {0} čte fyzický mikrofon napřímo — zvolte v nastavení {0} vstup „Default“ nebo „CABLE Output“.",
+            "⚠️ {0} číta fyzický mikrofón napriamo — zvoľte v nastaveniach {0} vstup „Default“ alebo „CABLE Output“.",
+            "⚠️ {0} używa surowego mikrofonu bezpośrednio — wybierz „Default” lub „CABLE Output” w ustawieniach {0}.",
+            "⚠️ {0} greift direkt auf das Rohmikrofon zu — bitte in {0} „Standard“ oder „CABLE Output“ wählen.",
+            "⚠️ {0} utilise le micro brut directement — sélectionnez « Par défaut » ou « CABLE Output » dans {0}.",
+            "⚠️ {0} usa el micrófono sin procesar directamente — elija «Predeterminado» o «CABLE Output» en {0}.",
+            "⚠️ {0} usa il microfono grezzo direttamente — seleziona «Predefinito» o «CABLE Output» in {0}.",
+            "⚠️ {0} usa o microfone bruto diretamente — selecione «Padrão» ou «CABLE Output» nas definições de {0}.",
+            "⚠️ {0} gebruikt de ruwe microfoon rechtstreeks — kies 'Standaard' of 'CABLE Output' in {0}.",
+            "⚠️ {0} folosește microfonul brut direct — selectați „Default” sau „CABLE Output” în setările {0}.",
+            "⚠️ A(z) {0} közvetlenül a nyers mikrofont használja — válassza a „Default” vagy „CABLE Output” bemenetet.");
+
+        AddA(m, "osd_warn_no_cable",
+            "⚠️ Virtual cable is not used — processed voice is not routed to apps. Select 'CABLE Input' in SoloVoice AI.",
+            "⚠️ Віртуальний кабель не використовується — оброблений голос не передається в програми. Оберіть «CABLE Input» у SoloVoice AI.",
+            "⚠️ Virtuální kabel se nepoužívá — upravený hlas nejde do aplikací. Vyberte „CABLE Input“ v SoloVoice AI.",
+            "⚠️ Virtuálny kábel sa nepoužíva — upravený hlas nejde do aplikácií. Vyberte „CABLE Input“ v SoloVoice AI.",
+            "⚠️ Wirtualny kabel nie jest używany — oczyszczony głos nie trafia do aplikacji. Wybierz „CABLE Input” w SoloVoice AI.",
+            "⚠️ Virtuelles Kabel wird nicht verwendet — gefilterte Stimme geht nicht an Apps. „CABLE Input“ in SoloVoice AI wählen.",
+            "⚠️ Câble virtuel non utilisé — la voix traitée n'est pas envoyée aux applications. Choisissez « CABLE Input ».",
+            "⚠️ No se usa el cable virtual — la voz procesada no llega a las apps. Seleccione «CABLE Input» en SoloVoice AI.",
+            "⚠️ Cavo virtuale non in uso — la voce elaborata non viene inviata alle app. Seleziona «CABLE Input» in SoloVoice AI.",
+            "⚠️ Cabo virtual não utilizado — a voz processada não é enviada às aplicações. Selecione «CABLE Input» no SoloVoice AI.",
+            "⚠️ Virtuele kabel wordt niet gebruikt — verwerkte stem gaat niet naar apps. Kies 'CABLE Input' in SoloVoice AI.",
+            "⚠️ Cablul virtual nu este utilizat — vocea procesată nu ajunge în aplicații. Selectați «CABLE Input» în SoloVoice AI.",
+            "⚠️ A virtuális kábel nincs használatban — a szűrt hang nem jut el az alkalmazásokhoz. Válassza a „CABLE Input” kimenetet.");
+
+        AddA(m, "osd_vc_on_fmt",
+            "Voice Changer: {0}", "Модулятор голосу: {0}", "Měnič hlasu: {0}", "Menič hlasu: {0}",
+            "Modulator głosu: {0}", "Stimmverzerrer: {0}", "Modulateur de voix : {0}", "Modulador de voz: {0}",
+            "Modificatore vocale: {0}", "Modulador de voz: {0}", "Stemvervormer: {0}", "Modulator de voce: {0}", "Hangtorzító: {0}");
+
+        AddA(m, "osd_vc_off",
+            "Voice Changer: OFF", "Модулятор голосу: ВИМК", "Měnič hlasu: VYP", "Menič hlasu: VYP",
+            "Modulator głosu: WYŁ.", "Stimmverzerrer: AUS", "Modulateur de voix : OFF", "Modulador de voz: OFF",
+            "Modificatore vocale: OFF", "Modulador de voz: OFF", "Stemvervormer: UIT", "Modulator de voce: OPRIT", "Hangtorzító: KI");
     }
 }

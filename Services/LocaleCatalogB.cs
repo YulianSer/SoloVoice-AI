@@ -1367,5 +1367,60 @@ public static partial class Loc
             "„Voicemeeter“ įvesties insertą jau naudoja: {0}", "Voicemeeter ieejas insertu jau izmanto: {0}", "Voicemeeteri sisend-insert on juba kasutusel: {0}", "Voicemeeter-tuloinserttiä käyttää jo: {0}",
             "Voicemeeter Input Insert används redan av: {0}", "Voicemeeter Input Insert bruges allerede af: {0}", "L-Input Insert ta' Voicemeeter diġà qed jintuża minn: {0}", "Tá Insert Ionchuir Voicemeeter in úsáid cheana ag: {0}",
             "Входной инсерт Voicemeeter уже занят приложением: {0}");
+
+        AddB(m, "cbl_apps_ok",
+            "{0}  •  Επεξεργασμένος ήχος σε: {1}",
+            "{0}  •  Обработен звук получават: {1}",
+            "{0}  •  Obrađeni glas prima: {1}",
+            "{0}  •  Obdelan glas prejema: {1}",
+            "{0}  •  Apdorotą balsą gauna: {1}",
+            "{0}  •  Apstrādātu balsi saņem: {1}",
+            "{0}  •  Töödeldud heli kasutab: {1}",
+            "{0}  •  Käsiteltyä ääntä vastaanottaa: {1}",
+            "{0}  •  Bearbetat ljud aktivt i: {1}",
+            "{0}  •  Behandlet stemme aktiv i: {1}",
+            "{0}  •  Vuċi pproċessata attiva fi: {1}",
+            "{0}  •  Guth próiseáilte gníomhach i: {1}",
+            "{0}  •  Обработанный звук получают: {1}");
+
+        AddB(m, "cbl_app_direct_warn",
+            "⚠️ Το {0} χρησιμοποιεί απευθείας το μικρόφωνο — επιλέξτε «Default» ή «CABLE Output» στις ρυθμίσεις του {0}.",
+            "⚠️ {0} използва физическия микрофон директно — изберете „Default“ или „CABLE Output“ в настройките на {0}.",
+            "⚠️ {0} izravno koristi fizički mikrofon — odaberite „Default” ili „CABLE Output” u postavkama {0}.",
+            "⚠️ {0} neposredno uporablja fizični mikrofon — v nastavitvah {0} izberite »Default« ali »CABLE Output«.",
+            "⚠️ {0} tiesiogiai naudoja fizinį mikrofoną — {0} nustatymuose pasirinkite „Default“ arba „CABLE Output“.",
+            "⚠️ {0} tieši izmanto fizisko mikrofonu — {0} iestatījumos izvēlieties “Default” vai “CABLE Output”.",
+            "⚠️ {0} kasutab otse füüsilist mikrofoni — valige {0} seadetes „Default” või „CABLE Output”.",
+            "⚠️ {0} käyttää suoraan raakamikrofonia — valitse {0}-asetuksista ”Default” tai ”CABLE Output”.",
+            "⚠️ {0} använder råmikrofonen direkt — välj ”Default” eller ”CABLE Output” i inställningarna för {0}.",
+            "⚠️ {0} bruger den rå mikrofon direkte — vælg 'Default' eller 'CABLE Output' i {0}-indstillingerne.",
+            "⚠️ {0} qed juża l-mikrofonu direttament — agħżel 'Default' jew 'CABLE Output' fis-settings ta' {0}.",
+            "⚠️ Tá {0} ag úsáid an mhicreafóin amh go díreach — roghnaigh 'Default' nó 'CABLE Output' i {0}.",
+            "⚠️ {0} берёт микрофон без обработки напрямую — выберите «Default (По умолчанию)» или «CABLE Output» в настройках {0}.");
+
+        AddB(m, "osd_warn_no_cable",
+            "⚠️ Το εικονικό καλώδιο δεν χρησιμοποιείται — ο επεξεργασμένος ήχος δεν στέλνεται στις εφαρμογές. Επιλέξτε «CABLE Input».",
+            "⚠️ Виртуалният кабел не се използва — обработеният глас не отива към приложенията. Изберете „CABLE Input“ в SoloVoice AI.",
+            "⚠️ Virtualni kabel se ne koristi — obrađeni glas ne šalje se aplikacijama. Odaberite „CABLE Input” u SoloVoice AI.",
+            "⚠️ Navidezni kabel se ne uporablja — obdelan glas se ne pošilja aplikacijam. Izberite »CABLE Input« v SoloVoice AI.",
+            "⚠️ Virtualus kabelis nenaudojamas — apdorotas balsas nesiunčiamas programoms. Pasirinkite „CABLE Input“ programoje SoloVoice AI.",
+            "⚠️ Virtuālais kabelis netiek izmantots — apstrādātā balss netiek sūtīta lietotnēm. Izvēlieties “CABLE Input” SoloVoice AI.",
+            "⚠️ Virtuaalkaablit ei kasutata — töödeldud hääl ei jõua rakendustesse. Valige SoloVoice AI-s „CABLE Input”.",
+            "⚠️ Virtuaalikaapelia ei käytetä — käsitelty ääni ei mene sovelluksiin. Valitse SoloVoice AI:ssa ”CABLE Input”.",
+            "⚠️ Virtuell kabel används inte — bearbetad röst skickas inte till appar. Välj ”CABLE Input” i SoloVoice AI.",
+            "⚠️ Virtuelt kabel bruges ikke — behandlet stemme sendes ikke til apps. Vælg 'CABLE Input' i SoloVoice AI.",
+            "⚠️ Il-kejbil virtwali mhux qed jintuża — il-vuċi pproċessata mhix qed tintbagħat lill-apps. Agħżel 'CABLE Input'.",
+            "⚠️ Níl an cábla fíorúil in úsáid — níl an guth próiseáilte á sheoladh chuig feidhmchláir. Roghnaigh 'CABLE Input'.",
+            "⚠️ Виртуальный кабель не используется — очищенный голос не передаётся в приложения. Выберите «CABLE Input» в SoloVoice AI.");
+
+        AddB(m, "osd_vc_on_fmt",
+            "Μετατροπέας φωνής: {0}", "Гласов модулатор: {0}", "Modulator glasa: {0}", "Spreminjevalnik glasu: {0}",
+            "Balso keitiklis: {0}", "Balss mainītājs: {0}", "Häälemuundur: {0}", "Äänenmuunnin: {0}",
+            "Röstförvrängare: {0}", "Stemmeændrer: {0}", "Tibdil tal-Vuċi: {0}", "Aistritheoir Gutha: {0}", "Модулятор голоса: {0}");
+
+        AddB(m, "osd_vc_off",
+            "Μετατροπέας φωνής: ΑΠΕΝΕΡΓΟ", "Гласов модулатор: ИЗКЛ", "Modulator glasa: ISKLJ", "Spreminjevalnik glasu: IZKLOPLJENO",
+            "Balso keitiklis: IŠJ.", "Balss mainītājs: IZSL.", "Häälemuundur: VÄLJAS", "Äänenmuunnin: POIS",
+            "Röstförvrängare: AV", "Stemmeændrer: FRA", "Tibdil tal-Vuċi: MITFI", "Aistritheoir Gutha: AS", "Модулятор голоса: ВЫКЛ");
     }
 }

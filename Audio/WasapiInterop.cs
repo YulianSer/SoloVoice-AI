@@ -22,6 +22,13 @@ internal enum AudioClientShareMode
     Exclusive = 1
 }
 
+internal enum AudioSessionState
+{
+    Inactive = 0,
+    Active = 1,
+    Expired = 2
+}
+
 [StructLayout(LayoutKind.Sequential)]
 internal struct PropertyKey
 {
@@ -95,6 +102,9 @@ internal static class WasapiGuids
     public static readonly Guid IID_IAudioCaptureClient = new("C8ADBD64-E71E-48A0-A4DE-185C395CD317");
     public static readonly Guid IID_IAudioRenderClient = new("F294ACFC-3146-4483-A7BF-ADDCA7C260E2");
     public static readonly Guid IID_IMMNotificationClient = new("7991EEC9-7E89-4D85-8390-6C703CEC60C0");
+    public static readonly Guid IID_IAudioSessionManager2 = new("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F");
+    public static readonly Guid IID_IAudioPolicyConfigFactory21H2 = new("AB3D4648-E242-459F-B02F-541C70306324");
+    public static readonly Guid IID_IAudioPolicyConfigFactoryDownlevel = new("2A59116D-6C4F-45E0-A74F-707E3FEF9258");
     public static readonly Guid KSDATAFORMAT_SUBTYPE_IEEE_FLOAT = new("00000003-0000-0010-8000-00AA00389B71");
     public static readonly Guid KSDATAFORMAT_SUBTYPE_PCM = new("00000001-0000-0010-8000-00AA00389B71");
 
@@ -126,6 +136,18 @@ internal static class NativeMethods
 
     [DllImport("ole32.dll")]
     public static extern int PropVariantClear(ref PropVariant pvar);
+
+    [DllImport("combase.dll", CharSet = CharSet.Unicode)]
+    public static extern int WindowsCreateString(string sourceString, uint length, out IntPtr hstring);
+
+    [DllImport("combase.dll")]
+    public static extern int WindowsDeleteString(IntPtr hstring);
+
+    [DllImport("combase.dll", CharSet = CharSet.Unicode)]
+    public static extern IntPtr WindowsGetStringRawBuffer(IntPtr hstring, out uint length);
+
+    [DllImport("combase.dll")]
+    public static extern int RoGetActivationFactory(IntPtr activatableClassId, ref Guid iid, out IntPtr factory);
 }
 
 [ComImport]
@@ -279,3 +301,134 @@ internal interface IPolicyConfig
     [PreserveSig] int SetEndpointVisibility([MarshalAs(UnmanagedType.LPWStr)] string wszDeviceId, int bVisible);
 }
 
+[ComImport]
+[Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioSessionManager2
+{
+    [PreserveSig]
+    int GetAudioSessionControl(IntPtr AudioSessionGuid, uint StreamFlags, out IntPtr SessionControl);
+    [PreserveSig]
+    int GetSimpleAudioVolume(IntPtr AudioSessionGuid, uint StreamFlags, out IntPtr AudioVolume);
+    [PreserveSig]
+    int GetSessionEnumerator(out IAudioSessionEnumerator SessionEnum);
+}
+
+[ComImport]
+[Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioSessionEnumerator
+{
+    [PreserveSig]
+    int GetCount(out int SessionCount);
+    [PreserveSig]
+    int GetSession(int SessionCount, out IAudioSessionControl Session);
+}
+
+[ComImport]
+[Guid("F4B1A599-7266-4319-A8CA-E70ACB11E8CD")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioSessionControl
+{
+    [PreserveSig]
+    int GetState(out AudioSessionState pRetVal);
+    [PreserveSig]
+    int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+}
+
+[ComImport]
+[Guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioSessionControl2
+{
+    [PreserveSig]
+    int GetState(out AudioSessionState pRetVal);
+    [PreserveSig]
+    int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+    [PreserveSig]
+    int SetDisplayName([MarshalAs(UnmanagedType.LPWStr)] string Value, ref Guid EventContext);
+    [PreserveSig]
+    int GetIconPath([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+    [PreserveSig]
+    int SetIconPath([MarshalAs(UnmanagedType.LPWStr)] string Value, ref Guid EventContext);
+    [PreserveSig]
+    int GetGroupingParam(out Guid pRetVal);
+    [PreserveSig]
+    int SetGroupingParam(ref Guid Override, ref Guid EventContext);
+    [PreserveSig]
+    int RegisterAudioSessionNotification(IntPtr NewNotifications);
+    [PreserveSig]
+    int UnregisterAudioSessionNotification(IntPtr NewNotifications);
+    [PreserveSig]
+    int GetSessionIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+    [PreserveSig]
+    int GetSessionInstanceIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+    [PreserveSig]
+    int GetProcessId(out uint pRetVal);
+    [PreserveSig]
+    int IsSystemSoundsSession();
+    [PreserveSig]
+    int SetDuckingPreference(bool optOut);
+}
+
+[ComImport]
+[Guid("AB3D4648-E242-459F-B02F-541C70306324")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioPolicyConfigFactory21H2
+{
+    [PreserveSig] int GetIids(out int iidCount, out IntPtr iids);
+    [PreserveSig] int GetRuntimeClassName(out IntPtr className);
+    [PreserveSig] int GetTrustLevel(out int trustLevel);
+    [PreserveSig] int R00();
+    [PreserveSig] int R01();
+    [PreserveSig] int R02();
+    [PreserveSig] int R03();
+    [PreserveSig] int R04();
+    [PreserveSig] int R05();
+    [PreserveSig] int R06();
+    [PreserveSig] int R07();
+    [PreserveSig] int R08();
+    [PreserveSig] int R09();
+    [PreserveSig] int R10();
+    [PreserveSig] int R11();
+    [PreserveSig] int R12();
+    [PreserveSig] int R13();
+    [PreserveSig] int R14();
+    [PreserveSig] int R15();
+    [PreserveSig] int R16();
+    [PreserveSig] int R17();
+    [PreserveSig] int R18();
+    [PreserveSig] int SetPersistedDefaultAudioEndpoint(uint processId, EDataFlow flow, ERole role, IntPtr deviceId);
+    [PreserveSig] int GetPersistedDefaultAudioEndpoint(uint processId, EDataFlow flow, ERole role, out IntPtr deviceId);
+    [PreserveSig] int ClearAllPersistedApplicationDefaultEndpoints();
+}
+
+[ComImport]
+[Guid("2A59116D-6C4F-45E0-A74F-707E3FEF9258")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioPolicyConfigFactoryDownlevel
+{
+    [PreserveSig] int GetIids(out int iidCount, out IntPtr iids);
+    [PreserveSig] int GetRuntimeClassName(out IntPtr className);
+    [PreserveSig] int GetTrustLevel(out int trustLevel);
+    [PreserveSig] int R00();
+    [PreserveSig] int R01();
+    [PreserveSig] int R02();
+    [PreserveSig] int R03();
+    [PreserveSig] int R04();
+    [PreserveSig] int R05();
+    [PreserveSig] int R06();
+    [PreserveSig] int R07();
+    [PreserveSig] int R08();
+    [PreserveSig] int R09();
+    [PreserveSig] int R10();
+    [PreserveSig] int R11();
+    [PreserveSig] int R12();
+    [PreserveSig] int R13();
+    [PreserveSig] int R14();
+    [PreserveSig] int R15();
+    [PreserveSig] int R16();
+    [PreserveSig] int SetPersistedDefaultAudioEndpoint(uint processId, EDataFlow flow, ERole role, IntPtr deviceId);
+    [PreserveSig] int GetPersistedDefaultAudioEndpoint(uint processId, EDataFlow flow, ERole role, out IntPtr deviceId);
+    [PreserveSig] int ClearAllPersistedApplicationDefaultEndpoints();
+}
