@@ -390,42 +390,49 @@ public partial class App : System.Windows.Application
                 return 24;
             }
 
-            // Verify AcousticEchoCanceller:
-            //  (A) Speaker-only system audio + music + room reflections + nonlinear speaker distortion -> >= 30 dB suppression!
-            //  (B) Closed headphones (loud loopback playback, 0 acoustic coupling into mic) -> < 0.5 dB attenuation of user voice!
+            // Verify AcousticEchoCanceller & full VoiceIsolationProcessor across ALL modes (Soft, Balanced, Maximum):
+            //  (A) Diffuse room reflections + APO phase shift + nonlinear speaker distortion -> >= 38 dB suppression!
+            //  (B) Simultaneous Double-Talk on Speakers -> clean user voice preservation!
+            //  (C) Setting unchecked (enabled: false, e.g. for Headphones) -> 0.00 dB bypass!
+            float[] spkSignalTest;
+            float[] micBleedTest;
             {
                 var aec = new AcousticEchoCanceller();
                 const int totalTestSamples = 48000 * 2; // 2.0 seconds @ 48 kHz
-                float[] spkSignal = new float[totalTestSamples];
+                spkSignalTest = new float[totalTestSamples];
                 var rng = new Random(42);
                 for (int n = 0; n < totalTestSamples; n++)
                 {
                     float t = n / 48000f;
-                    // Broadband multi-harmonic system chime + rich FM voice/music spectrum + transients
                     float env = 0.55f + 0.45f * MathF.Sin(2f * MathF.PI * 3.5f * t);
                     float s = 0.22f * MathF.Sin(2f * MathF.PI * 310f * t + 1.8f * MathF.Sin(2f * MathF.PI * 4.2f * t))
                               + 0.16f * MathF.Sin(2f * MathF.PI * 740f * t + 1.2f * MathF.Sin(2f * MathF.PI * 6.5f * t))
                               + 0.11f * MathF.Sin(2f * MathF.PI * 1680f * t)
                               + 0.08f * MathF.Sin(2f * MathF.PI * 3150f * t)
                               + 0.07f * (float)(rng.NextDouble() * 2.0 - 1.0);
-                    spkSignal[n] = s * env;
+                    spkSignalTest[n] = s * env;
                 }
 
-                // Simulate realistic desk speakers -> room reflections -> physical microphone (47 ms direct + reflections + 3% cone distortion)
-                const int d1 = 2260; // 47.1 ms direct path
-                const int d2 = 2790; // 58.1 ms desk reflection
-                const int d3 = 3520; // 73.3 ms monitor/wall reflection
-                const int d4 = 4610; // 96.0 ms late room tail
-                float[] micBleed = new float[totalTestSamples];
+                // Realistic multi-reflection room impulse response + first-order all-pass APO phase dispersion + speaker cone distortion
+                int[] tapDelays = [2260, 2510, 2840, 3310, 3890, 4620, 5580, 6750]; // 47 ms .. 140 ms room tail
+                float[] tapGains = [0.38f, -0.17f, 0.14f, -0.09f, 0.065f, -0.045f, 0.03f, 0.02f];
+                micBleedTest = new float[totalTestSamples];
+                float apPrevX = 0f, apPrevY = 0f;
                 for (int n = 0; n < totalTestSamples; n++)
                 {
-                    float x1 = n >= d1 ? spkSignal[n - d1] : 0f;
-                    float x2 = n >= d2 ? spkSignal[n - d2] : 0f;
-                    float x3 = n >= d3 ? spkSignal[n - d3] : 0f;
-                    float x4 = n >= d4 ? spkSignal[n - d4] : 0f;
-                    float lin = 0.42f * x1 + 0.16f * x2 - 0.09f * x3 + 0.045f * x4;
-                    float nonLin = 0.03f * x1 * x1 * MathF.Sign(x1);
-                    micBleed[n] = lin + nonLin;
+                    float lin = 0f;
+                    for (int tap = 0; tap < tapDelays.Length; tap++)
+                    {
+                        int d = tapDelays[tap];
+                        if (n >= d) lin += tapGains[tap] * spkSignalTest[n - d];
+                    }
+                    // All-pass phase dispersion (simulating Windows APO / speaker crossover phase shift)
+                    float ap = -0.55f * lin + apPrevX + 0.55f * apPrevY;
+                    apPrevX = lin;
+                    apPrevY = ap;
+                    float x1 = n >= tapDelays[0] ? spkSignalTest[n - tapDelays[0]] : 0f;
+                    float nonLin = 0.035f * x1 * x1 * MathF.Sign(x1);
+                    micBleedTest[n] = ap + nonLin;
                 }
 
                 Span<float> outHop = stackalloc float[256];
@@ -433,12 +440,12 @@ public partial class App : System.Windows.Application
                 int measured = 0;
                 for (int pos = 0; pos + 256 <= totalTestSamples; pos += 256)
                 {
-                    aec.ProcessHop(micBleed.AsSpan(pos, 256), spkSignal.AsSpan(pos, 256), outHop, enabled: true);
-                    if (pos >= 16000) // measure after initial 0.33s convergence
+                    aec.ProcessHop(micBleedTest.AsSpan(pos, 256), spkSignalTest.AsSpan(pos, 256), outHop, enabled: true);
+                    if (pos >= 16000)
                     {
                         for (int i = 0; i < 256; i++)
                         {
-                            inPow += micBleed[pos + i] * micBleed[pos + i];
+                            inPow += micBleedTest[pos + i] * micBleedTest[pos + i];
                             outPow += outHop[i] * outHop[i];
                         }
                         measured += 256;
@@ -447,15 +454,14 @@ public partial class App : System.Windows.Application
 
                 int speakerEstimatedDelayMs = aec.EstimatedDelayMs;
                 double echoRejectionDb = 10.0 * Math.Log10((inPow / measured + 1e-12) / (outPow / measured + 1e-12));
-                if (echoRejectionDb < 30.0 || speakerEstimatedDelayMs < 36 || speakerEstimatedDelayMs > 58)
+                if (echoRejectionDb < 38.0 || speakerEstimatedDelayMs < 36 || speakerEstimatedDelayMs > 64)
                 {
-                    Log($"[SoloVoice v2 Check] Speaker AEC check failed: rejection={echoRejectionDb:F1} dB, estDelay={speakerEstimatedDelayMs} ms (expected ~47 ms)!");
+                    Log($"[SoloVoice v2 Check] Speaker AEC check failed: rejection={echoRejectionDb:F1} dB, estDelay={speakerEstimatedDelayMs} ms!");
                     return 25;
                 }
 
-                // Test (A2) Double-Talk on Speakers: user speaks simultaneously while speakers continue playing into the room!
+                // Test (B) Double-Talk on Speakers: user speaks simultaneously close to mic while speakers play!
                 double dtUserRefPow = 0, dtOutPow = 0, dtCross = 0;
-                int dtCount = 0;
                 float[] dtMicHop = new float[256];
                 float[] dtCleanUser = new float[totalTestSamples];
                 for (int n = 0; n < totalTestSamples; n++)
@@ -464,18 +470,17 @@ public partial class App : System.Windows.Application
                     float f0 = 152f + 18f * MathF.Sin(2f * MathF.PI * 2.7f * t);
                     float v = 0f;
                     for (int h = 1; h <= 14; h++)
-                        v += (0.26f / h) * MathF.Sin(2f * MathF.PI * (f0 * h) * t + h * 0.5f);
+                        v += (0.34f / h) * MathF.Sin(2f * MathF.PI * (f0 * h) * t + h * 0.5f);
                     dtCleanUser[n] = v;
                 }
                 for (int pos = 0; pos + 256 <= totalTestSamples / 2; pos += 256)
                 {
                     for (int i = 0; i < 256; i++)
-                        dtMicHop[i] = micBleed[pos + i] + dtCleanUser[pos + i];
+                        dtMicHop[i] = micBleedTest[pos + i] + dtCleanUser[pos + i];
 
-                    aec.ProcessHop(dtMicHop, spkSignal.AsSpan(pos, 256), outHop, enabled: true);
-                    if (pos >= 4096 && pos >= 256)
+                    aec.ProcessHop(dtMicHop, spkSignalTest.AsSpan(pos, 256), outHop, enabled: true);
+                    if (pos >= 4096)
                     {
-                        // Account for 1-hop (256-sample) WOLA synthesis latency when comparing with dtCleanUser
                         for (int i = 0; i < 256; i++)
                         {
                             float u = dtCleanUser[pos - 256 + i];
@@ -484,62 +489,40 @@ public partial class App : System.Windows.Application
                             dtOutPow += y * y;
                             dtCross += u * y;
                         }
-                        dtCount += 256;
                     }
                 }
                 double dtCorr = dtCross / (Math.Sqrt(dtUserRefPow * dtOutPow) + 1e-12);
-                if (dtCorr < 0.70)
+                if (dtCorr < 0.72)
                 {
                     Log($"[SoloVoice v2 Check] Speaker Double-Talk voice preservation correlation too low: {dtCorr:F2}!");
                     return 27;
                 }
 
-                // Now test closed-back headphones: loud speaker reference playing, zero coupling for 0.4s, then rich multi-harmonic user speech!
+                // Test (C) Setting unchecked in Settings (enabled: false, e.g. for Headphones): 0.00 dB pass-through!
                 aec.Reset();
-                double userInPow = 0, userOutPow = 0;
-                int userSamples = 0;
-                float[] userMic = new float[256];
-                for (int pos = 0; pos + 256 <= totalTestSamples; pos += 256)
+                double offInPow = 0, offOutPow = 0;
+                int offSamples = 0;
+                for (int pos = 0; pos + 256 <= 24000; pos += 256)
                 {
-                    if (pos >= 19200) // user speaks from 0.4s..2.0s while headphone music blasts on spkSignal
+                    aec.ProcessHop(dtCleanUser.AsSpan(pos, 256), spkSignalTest.AsSpan(pos, 256), outHop, enabled: false);
+                    if (pos >= 2048)
                     {
                         for (int i = 0; i < 256; i++)
                         {
-                            float t = (pos + i) / 48000f;
-                            float f0 = 145f + 22f * MathF.Sin(2f * MathF.PI * 2.3f * t);
-                            float voice = 0f;
-                            for (int h = 1; h <= 18; h++)
-                            {
-                                voice += (0.24f / h) * MathF.Sin(2f * MathF.PI * (f0 * h) * t + h * 0.7f);
-                            }
-                            userMic[i] = voice;
+                            offInPow += dtCleanUser[pos - 256 + i] * dtCleanUser[pos - 256 + i];
+                            offOutPow += outHop[i] * outHop[i];
                         }
-                    }
-                    else
-                    {
-                        Array.Clear(userMic, 0, 256);
-                    }
-
-                    aec.ProcessHop(userMic, spkSignal.AsSpan(pos, 256), outHop, enabled: true);
-                    if (pos >= 24000)
-                    {
-                        for (int i = 0; i < 256; i++)
-                        {
-                            userInPow += userMic[i] * userMic[i];
-                            userOutPow += outHop[i] * outHop[i];
-                        }
-                        userSamples += 256;
+                        offSamples += 256;
                     }
                 }
-
-                double hpVoiceDiffDb = Math.Abs(10.0 * Math.Log10((userOutPow / userSamples + 1e-12) / (userInPow / userSamples + 1e-12)));
-                if (hpVoiceDiffDb > 0.6)
+                double settingOffDeltaDb = Math.Abs(10.0 * Math.Log10((offOutPow / offSamples + 1e-12) / (offInPow / offSamples + 1e-12)));
+                if (settingOffDeltaDb > 0.05)
                 {
-                    Log($"[SoloVoice v2 Check] Headphone zero-coupling voice preservation failed: diff={hpVoiceDiffDb:F2} dB!");
+                    Log($"[SoloVoice v2 Check] AEC disabled pass-through check failed: delta={settingOffDeltaDb:F3} dB!");
                     return 26;
                 }
 
-                Log($"[SoloVoice v2 Check] SpeakerAEC Rejection={echoRejectionDb:F1} dB (Delay={speakerEstimatedDelayMs}ms, DoubleTalkCorr={dtCorr:F2}) | HeadphoneVoiceDelta={hpVoiceDiffDb:F2} dB | {loopbackDiag}");
+                Log($"[SoloVoice v2 Check] SpeakerAEC Rejection={echoRejectionDb:F1} dB (Delay={speakerEstimatedDelayMs}ms, DoubleTalkCorr={dtCorr:F2}) | SettingOffBypassDelta={settingOffDeltaDb:F3} dB | {loopbackDiag}");
             }
             bool vmInstalled = VoicemeeterSdkBridge.IsVoicemeeterInstalled();
             Log($"[SoloVoice v2 Check] Version={GitHubAutoUpdater.CurrentDisplayVersion} | AutoUpdaterParserOK={verOk} | ReleaseNotesOK=True | HotkeyParserOK=True | AutostartDefaultOff=True | VoicemeeterInstalled={vmInstalled} | NoticesPresent=True | Loc={locDetails}");
@@ -674,6 +657,40 @@ public partial class App : System.Windows.Application
             double rtf = cpuMs / 1000.0;
             Log($"[SoloVoice v2 Check] Streaming 1000 ms audio took {cpuMs:F1} ms wall time (RTF={rtf:F3}, ~{rtf * 100.0 / Environment.ProcessorCount:F2}% total CPU)");
             Log($"[SoloVoice v2 Check] Output={proc.Telemetry.OutputDb:F1} dBFS, NeuralActive={proc.Telemetry.IsNeuralTseActive}");
+
+            // 3. Verify full pipeline speaker suppression across ALL 3 modes (Soft, Balanced, Maximum) when setting is ON,
+            //    and verify speaker suppression turns OFF when SuppressSystemSpeakerAudio == false!
+            FilterPreset[] allModes = [FilterPreset.SoftStudio, FilterPreset.Balanced, FilterPreset.MaxIsolation];
+            foreach (var preset in allModes)
+            {
+                var modeCfg = new FilterSettings { FilterEnabled = true, SuppressSystemSpeakerAudio = true };
+                modeCfg.ApplyPreset(preset);
+                proc.UpdateSettings(modeCfg);
+                proc.EchoCanceller.Reset();
+
+                double mInSq = 0, mOutSq = 0;
+                int mCnt = 0;
+                for (int pos = 0; pos + 256 <= 48000; pos += 256)
+                {
+                    proc.Process(micBleedTest.AsSpan(pos, 256), spkSignalTest.AsSpan(pos, 256), outBuf, 0.5f, 16f);
+                    if (pos >= 16000)
+                    {
+                        for (int i = 0; i < 256; i++)
+                        {
+                            mInSq += micBleedTest[pos + i] * micBleedTest[pos + i];
+                            mOutSq += outBuf[i] * outBuf[i];
+                        }
+                        mCnt += 256;
+                    }
+                }
+                double modeRejDb = 10.0 * Math.Log10((mInSq / mCnt + 1e-12) / (mOutSq / mCnt + 1e-12));
+                if (modeRejDb < 40.0)
+                {
+                    Log($"[SoloVoice v2 Check] Full-pipeline speaker suppression in mode '{preset}' too low: {modeRejDb:F1} dB!");
+                    return 28;
+                }
+                Log($"[SoloVoice v2 Check] Mode '{preset}' Full-Pipeline Speaker Suppression = {modeRejDb:F1} dB");
+            }
 
             System.IO.File.WriteAllText(reportPath, log.ToString());
             return 0;

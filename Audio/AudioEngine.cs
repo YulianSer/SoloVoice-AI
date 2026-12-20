@@ -113,12 +113,11 @@ public sealed class AudioEngine : IDisposable
     private void VoicemeeterMonitorLoop()
     {
         WasapiRenderEndpoint? monitorEndpoint = null;
-        WasapiLoopbackEndpoint? loopbackPrimary = null;
-        string? openedLoopbackId = null;
+        var loopbackEndpoints = new List<WasapiLoopbackEndpoint>();
         long lastLoopbackCheckTick = 0;
         bool monitorEndpointActive = false;
         float[] frameBuf = new float[512];
-        float[] loopBuf = new float[512];
+        float[] loopMixBuf = new float[480];
         int mask = _vmMonRing.Length - 1;
 
         try
@@ -131,25 +130,27 @@ public sealed class AudioEngine : IDisposable
                 if (nowTick - lastLoopbackCheckTick >= 1500)
                 {
                     lastLoopbackCheckTick = nowTick;
-                    string? desiredLoopId = ResolvePhysicalSpeakerRenderId(_monitorDeviceId, _outputCableDeviceId, ERole.eConsole);
-                    if (!string.Equals(desiredLoopId, openedLoopbackId, StringComparison.OrdinalIgnoreCase))
-                    {
-                        loopbackPrimary?.Dispose();
-                        loopbackPrimary = !string.IsNullOrWhiteSpace(desiredLoopId)
-                            ? WasapiLoopbackEndpoint.Open(desiredLoopId, _outputCableDeviceId)
-                            : null;
-                        openedLoopbackId = loopbackPrimary != null ? desiredLoopId : null;
-                    }
+                    SyncPhysicalSpeakerLoopbacks(loopbackEndpoints, _outputCableDeviceId);
                 }
 
-                if (loopbackPrimary != null)
+                if (loopbackEndpoints.Count > 0 && !needMonitor)
                 {
-                    if (!loopbackPrimary.PumpAvailableToProcessor(_processor, loopBuf, needMonitor))
+                    bool anyActive = false;
+                    Array.Clear(loopMixBuf, 0, loopMixBuf.Length);
+                    for (int i = loopbackEndpoints.Count - 1; i >= 0; i--)
                     {
-                        loopbackPrimary.Dispose();
-                        loopbackPrimary = null;
-                        openedLoopbackId = null;
+                        if (!loopbackEndpoints[i].ReadAlignedMonoSamples(loopMixBuf, addIntoExisting: true))
+                        {
+                            loopbackEndpoints[i].Dispose();
+                            loopbackEndpoints.RemoveAt(i);
+                        }
+                        else if (loopbackEndpoints[i].IsStreamCurrentlyActive)
+                        {
+                            anyActive = true;
+                        }
                     }
+                    if (anyActive)
+                        _processor.PushSpeakerReferenceSamples(loopMixBuf, selfMonitoringActive: false);
                 }
                 else
                 {
@@ -165,7 +166,7 @@ public sealed class AudioEngine : IDisposable
                         monitorEndpointActive = false;
                     }
                     _vmMonRead = _vmMonWrite;
-                    Thread.Sleep(8);
+                    Thread.Sleep(9);
                     continue;
                 }
 
@@ -218,7 +219,8 @@ public sealed class AudioEngine : IDisposable
         }
         finally
         {
-            loopbackPrimary?.Dispose();
+            foreach (var ep in loopbackEndpoints) ep.Dispose();
+            loopbackEndpoints.Clear();
             monitorEndpoint?.Dispose();
         }
     }
@@ -246,25 +248,53 @@ public sealed class AudioEngine : IDisposable
         return readOk;
     }
 
-    private static string? ResolvePhysicalSpeakerRenderId(string? preferredMonitorId, string? outputCableId, ERole role)
+    /// <summary>
+    /// Synchronizes WASAPI Loopback readers across ALL active physical (non-virtual-cable) render devices on the PC
+    /// (up to 4 physical outputs: e.g. Realtek Speakers + Monitor HDMI Speakers + USB Speakers), so no matter which
+    /// output device Windows, a browser, a game, or a messenger sends audio to, 100% of speaker sounds are captured!
+    /// </summary>
+    private static void SyncPhysicalSpeakerLoopbacks(List<WasapiLoopbackEndpoint> activeEndpoints, string? forbiddenCableId)
     {
-        string? candidate = role == ERole.eConsole && !string.IsNullOrWhiteSpace(preferredMonitorId)
-            ? preferredMonitorId
-            : AudioDeviceManager.GetDefaultDeviceId(EDataFlow.eRender, role);
-
-        if (string.IsNullOrWhiteSpace(candidate))
-            candidate = AudioDeviceManager.GetDefaultDeviceId(EDataFlow.eRender, role);
-
-        if (string.IsNullOrWhiteSpace(candidate))
-            return null;
-
-        if (!string.IsNullOrWhiteSpace(outputCableId) &&
-            string.Equals(candidate, outputCableId, StringComparison.OrdinalIgnoreCase))
+        List<AudioDeviceInfo> renders;
+        try
         {
-            return null;
+            renders = AudioDeviceManager.GetRenderDevices();
+        }
+        catch
+        {
+            return;
         }
 
-        return candidate;
+        // Prioritize the Windows default render device first, followed by other active physical speaker outputs
+        var desiredPhysicalIds = renders
+            .Where(d => !d.IsVirtualCable &&
+                        !string.IsNullOrWhiteSpace(d.Id) &&
+                        (string.IsNullOrWhiteSpace(forbiddenCableId) || !string.Equals(d.Id, forbiddenCableId, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(d => d.IsDefault)
+            .Take(4)
+            .Select(d => d.Id)
+            .ToList();
+
+        // Remove disconnected or virtual endpoints
+        for (int i = activeEndpoints.Count - 1; i >= 0; i--)
+        {
+            if (!desiredPhysicalIds.Contains(activeEndpoints[i].DeviceId, StringComparer.OrdinalIgnoreCase))
+            {
+                activeEndpoints[i].Dispose();
+                activeEndpoints.RemoveAt(i);
+            }
+        }
+
+        // Open any newly active physical speaker endpoint
+        foreach (string id in desiredPhysicalIds)
+        {
+            if (!activeEndpoints.Any(e => string.Equals(e.DeviceId, id, StringComparison.OrdinalIgnoreCase)))
+            {
+                var opened = WasapiLoopbackEndpoint.Open(id, forbiddenCableId);
+                if (opened != null)
+                    activeEndpoints.Add(opened);
+            }
+        }
     }
 
     private sealed class WasapiLoopbackEndpoint : IDisposable
@@ -294,6 +324,8 @@ public sealed class AudioEngine : IDisposable
         private float _prevNativeMono;
         private bool _hasPrevNative;
 
+        public bool IsStreamCurrentlyActive => _streamActive;
+
         public static WasapiLoopbackEndpoint? Open(string? renderDeviceId, string? forbiddenCableId)
         {
             if (string.IsNullOrWhiteSpace(renderDeviceId))
@@ -309,10 +341,13 @@ public sealed class AudioEngine : IDisposable
             if (dev == null)
                 return null;
 
-            // Never open loopback on VB-Cable render endpoints ("CABLE Input" / "CABLE In 16ch")
+            // Never open loopback on any virtual audio cable render endpoint ("CABLE Input", "Voicemeeter", "VAC", etc.)
             string friendly = ReadEndpointFriendlyName(dev) ?? "";
             if (friendly.Contains("cable", StringComparison.OrdinalIgnoreCase) ||
-                friendly.Contains("vb-audio", StringComparison.OrdinalIgnoreCase))
+                friendly.Contains("vb-audio", StringComparison.OrdinalIgnoreCase) ||
+                friendly.Contains("voicemeeter", StringComparison.OrdinalIgnoreCase) ||
+                friendly.Contains("virtual", StringComparison.OrdinalIgnoreCase) ||
+                friendly.Contains("vac ", StringComparison.OrdinalIgnoreCase))
             {
                 Marshal.ReleaseComObject(dev);
                 return null;
@@ -842,10 +877,7 @@ public sealed class AudioEngine : IDisposable
         EventWaitHandle? captureEvent = null;
         WasapiRenderEndpoint? cableEndpoint = null;
         WasapiRenderEndpoint? monitorEndpoint = null;
-        WasapiLoopbackEndpoint? loopbackConsole = null;
-        WasapiLoopbackEndpoint? loopbackComm = null;
-        string? loopbackConsoleId = null;
-        string? loopbackCommId = null;
+        var loopbackEndpoints = new List<WasapiLoopbackEndpoint>();
         bool monitorEndpointActive = false;
 
         try
@@ -922,21 +954,8 @@ public sealed class AudioEngine : IDisposable
             Volatile.Write(ref _lastCapturePacketTick, Environment.TickCount64);
             long lastCableRetryTick = Environment.TickCount64;
 
-            // Open WASAPI Loopback on physical Windows render endpoint(s) for Speaker / System-Sound Echo Cancellation
-            loopbackConsoleId = ResolvePhysicalSpeakerRenderId(_monitorDeviceId, _outputCableDeviceId, ERole.eConsole);
-            if (!string.IsNullOrWhiteSpace(loopbackConsoleId))
-            {
-                loopbackConsole = WasapiLoopbackEndpoint.Open(loopbackConsoleId, _outputCableDeviceId);
-                if (loopbackConsole == null) loopbackConsoleId = null;
-            }
-
-            string? initCommId = ResolvePhysicalSpeakerRenderId(null, _outputCableDeviceId, ERole.eCommunications);
-            if (!string.IsNullOrWhiteSpace(initCommId) &&
-                !string.Equals(initCommId, loopbackConsoleId, StringComparison.OrdinalIgnoreCase))
-            {
-                loopbackComm = WasapiLoopbackEndpoint.Open(initCommId, _outputCableDeviceId);
-                loopbackCommId = loopbackComm != null ? initCommId : null;
-            }
+            // Open WASAPI Loopback across all physical Windows speaker/render endpoints for full system-audio cancellation
+            SyncPhysicalSpeakerLoopbacks(loopbackEndpoints, _outputCableDeviceId);
 
             long lastLoopbackSyncTick = Environment.TickCount64;
             capClient.Start();
@@ -986,34 +1005,11 @@ public sealed class AudioEngine : IDisposable
                     }
                 }
 
-                // Hot-track changes to the active Windows playback output device (e.g. user switches to Speakers)
-                if (checkNowTick - lastLoopbackSyncTick >= 1500 ||
-                    (!string.IsNullOrWhiteSpace(_monitorDeviceId) &&
-                     !string.Equals(_monitorDeviceId, loopbackConsoleId, StringComparison.OrdinalIgnoreCase)))
+                // Hot-track changes to active physical Windows playback endpoints every 1.5s
+                if (checkNowTick - lastLoopbackSyncTick >= 1500)
                 {
                     lastLoopbackSyncTick = checkNowTick;
-                    string? desiredConsole = ResolvePhysicalSpeakerRenderId(_monitorDeviceId, _outputCableDeviceId, ERole.eConsole);
-                    if (!string.Equals(desiredConsole, loopbackConsoleId, StringComparison.OrdinalIgnoreCase))
-                    {
-                        loopbackConsole?.Dispose();
-                        loopbackConsole = !string.IsNullOrWhiteSpace(desiredConsole)
-                            ? WasapiLoopbackEndpoint.Open(desiredConsole, _outputCableDeviceId)
-                            : null;
-                        loopbackConsoleId = loopbackConsole != null ? desiredConsole : null;
-                    }
-
-                    string? desiredComm = ResolvePhysicalSpeakerRenderId(null, _outputCableDeviceId, ERole.eCommunications);
-                    if (string.Equals(desiredComm, loopbackConsoleId, StringComparison.OrdinalIgnoreCase))
-                        desiredComm = null;
-
-                    if (!string.Equals(desiredComm, loopbackCommId, StringComparison.OrdinalIgnoreCase))
-                    {
-                        loopbackComm?.Dispose();
-                        loopbackComm = !string.IsNullOrWhiteSpace(desiredComm)
-                            ? WasapiLoopbackEndpoint.Open(desiredComm, _outputCableDeviceId)
-                            : null;
-                        loopbackCommId = loopbackComm != null ? desiredComm : null;
-                    }
+                    SyncPhysicalSpeakerLoopbacks(loopbackEndpoints, _outputCableDeviceId);
                 }
 
                 int hrPacket;
@@ -1054,28 +1050,13 @@ public sealed class AudioEngine : IDisposable
                     capService.ReleaseBuffer(framesRead);
 
                     Span<float> refSpan = speakerRef.AsSpan(0, frames);
-                    if (loopbackConsole != null)
+                    refSpan.Clear();
+                    for (int li = loopbackEndpoints.Count - 1; li >= 0; li--)
                     {
-                        if (!loopbackConsole.ReadAlignedMonoSamples(refSpan, addIntoExisting: false))
+                        if (!loopbackEndpoints[li].ReadAlignedMonoSamples(refSpan, addIntoExisting: true))
                         {
-                            loopbackConsole.Dispose();
-                            loopbackConsole = null;
-                            loopbackConsoleId = null;
-                            refSpan.Clear();
-                        }
-                    }
-                    else
-                    {
-                        refSpan.Clear();
-                    }
-
-                    if (loopbackComm != null)
-                    {
-                        if (!loopbackComm.ReadAlignedMonoSamples(refSpan, addIntoExisting: true))
-                        {
-                            loopbackComm.Dispose();
-                            loopbackComm = null;
-                            loopbackCommId = null;
+                            loopbackEndpoints[li].Dispose();
+                            loopbackEndpoints.RemoveAt(li);
                         }
                     }
 
@@ -1163,8 +1144,8 @@ public sealed class AudioEngine : IDisposable
         finally
         {
             try { capClient?.Stop(); } catch { }
-            loopbackConsole?.Dispose();
-            loopbackComm?.Dispose();
+            foreach (var ep in loopbackEndpoints) ep.Dispose();
+            loopbackEndpoints.Clear();
             cableEndpoint?.Dispose();
             monitorEndpoint?.Dispose();
             captureEvent?.Dispose();

@@ -330,6 +330,8 @@ public sealed class VoiceIsolationProcessor : IDisposable
 
         // Stage 0: Acoustic Echo Cancellation (cancels PC speakers & system sounds via WASAPI Loopback reference)
         _echoCanceller.ProcessHop(_inHop, _refHop, aecClean, enabled: aecRunning, pauseAdaptation: selfMonitoringActive);
+        bool speakerActiveNow = aecRunning && _echoCanceller.IsFarEndActive;
+        bool speakerOnlyNow = speakerActiveNow && _echoCanceller.IsFarEndOnlySuppressed;
 
         if (_isRecordingEnrollment && _enrollCaptureBuf != null)
         {
@@ -344,19 +346,29 @@ public sealed class VoiceIsolationProcessor : IDisposable
         }
 
         // Stage 1: VoxLock TSE-BSRNN Target-Speaker Extraction
+        // When speaker suppression is enabled and speakers are actively playing, close the dry-mix bypass in Soft/Balanced modes
+        // so speaker bleed never sneaks around the neural mask!
         if (tseRunning)
         {
-            _tseEngine.Process48k(aecClean, stage1, settings.NeuralVoiceIsolation, settings.UseHardMaxMask);
+            float effectiveIsolation = speakerActiveNow
+                ? Math.Max(settings.NeuralVoiceIsolation, 0.98f)
+                : settings.NeuralVoiceIsolation;
+            bool effectiveHardMask = settings.UseHardMaxMask || speakerOnlyNow;
+            _tseEngine.Process48k(aecClean, stage1, effectiveIsolation, effectiveHardMask);
         }
         else
         {
             aecClean.CopyTo(stage1);
         }
 
-        // Stage 2: Secondary RNNoise Neural Denoiser (ONLY active in Maximum Isolation mode!)
-        if (rnRunning)
+        // Stage 2: Secondary RNNoise Neural Denoiser (Maximum mode, OR dynamically engaged across Soft/Balanced while speakers play!)
+        bool speakerRnAssist = speakerActiveNow && active && _rnNoise.IsNativeLoaded;
+        if (rnRunning || speakerRnAssist)
         {
-            _rnNoise.Process(stage1, stage2, settings.AiRnNoiseStrength);
+            float rnStrength = rnRunning
+                ? (speakerOnlyNow ? Math.Max(settings.AiRnNoiseStrength, 0.94f) : settings.AiRnNoiseStrength)
+                : (speakerOnlyNow ? 0.92f : 0.62f);
+            _rnNoise.Process(stage1, stage2, rnStrength);
         }
         else
         {
@@ -375,17 +387,21 @@ public sealed class VoiceIsolationProcessor : IDisposable
             float below = Math.Clamp((-44.5f - neuralDb) / 11f, 0f, 1f);
             targetSilenceGain = 1.0f - below * 0.96f * settings.SilenceCleanup;
         }
+        if (active && speakerOnlyNow)
+        {
+            targetSilenceGain = Math.Min(targetSilenceGain, 0.015f);
+        }
 
         float makeupLinear = MathF.Pow(10f, settings.OutputGainDb / 20f);
         for (int i = 0; i < HopSize; i++)
         {
-            float rate = targetSilenceGain > _softSilenceGain ? 0.015f : 0.0006f;
+            float rate = targetSilenceGain > _softSilenceGain ? 0.015f : (speakerOnlyNow ? 0.035f : 0.0006f);
             _softSilenceGain += (targetSilenceGain - _softSilenceGain) * rate;
             stage2[i] *= _softSilenceGain * makeupLinear;
         }
 
-        // Stage 3: Studio Broadcast Voice Leveler + Capsule-Specific EQ
-        bool userSpeakingNow = neuralDb > -45f && (!tseRunning || _tseEngine.LastTargetSpeechRatio > 0.25f);
+        // Stage 3: Studio Broadcast Voice Leveler + Capsule-Specific EQ (never boost AGC during speaker-only playback!)
+        bool userSpeakingNow = neuralDb > -45f && !speakerOnlyNow && (!tseRunning || _tseEngine.LastTargetSpeechRatio > 0.25f);
         if (active)
         {
             _voiceLeveler.ProcessHop(stage2, userSpeakingNow, settings.VoiceSmoothingAgc, settings.StudioTonePolish, settings.MicType);
