@@ -78,6 +78,9 @@ SoloVoice AI is built exclusively on permissive open-source software and documen
 * **Microsoft ONNX Runtime** — Copyright (c) Microsoft Corporation ([microsoft/onnxruntime](https://github.com/microsoft/onnxruntime)), licensed under the **MIT License** (used for local `int8` neural inference).
 * **VB-Audio Voicemeeter Remote API (`Voicemeeter-SDK`) & VB-Cable** — Copyright (c) Vincent Burel / [VB-Audio Software](https://vb-audio.com/) ([vburel2018/Voicemeeter-SDK](https://github.com/vburel2018/Voicemeeter-SDK)). SoloVoice AI connects dynamically to an existing local Voicemeeter installation (`VoicemeeterRemote64.dll`) via the official C Audio Callback API (and downloads VB-Cable directly from the official VB-Audio website when needed) without redistributing proprietary VB-Audio binaries.
 
+### Code Signing
+Free code signing provided by [SignPath.io](https://signpath.io/), using a certificate by [SignPath Foundation](https://signpath.org/).
+
 ---
 
 <a name="русский"></a>
@@ -142,3 +145,6 @@ SoloVoice AI построен исключительно на открытых �
 * **Xiph.Org RNNoise** — Copyright (c) Jean-Marc Valin / Xiph.Org Foundation / Mozilla Corporation ([xiph/rnnoise](https://github.com/xiph/rnnoise)), лицензия **BSD 3-Clause License** (используется в режиме максимального подавления).
 * **Microsoft ONNX Runtime** — Copyright (c) Microsoft Corporation ([microsoft/onnxruntime](https://github.com/microsoft/onnxruntime)), лицензия **MIT License** (используется для локального `int8`-инференса нейросети).
 * **VB-Audio Voicemeeter Remote API (`Voicemeeter-SDK`) и VB-Cable** — Copyright (c) Vincent Burel / [VB-Audio Software](https://vb-audio.com/) ([vburel2018/Voicemeeter-SDK](https://github.com/vburel2018/Voicemeeter-SDK)). SoloVoice AI динамически подключается к локально установленному клиенту Voicemeeter (`VoicemeeterRemote64.dll`) через официальный C Audio Callback API (а драйвер VB-Cable при необходимости скачивает напрямую с официального сайта VB-Audio), не распространяя проприетарные бинарные файлы VB-Audio в своём составе.
+
+### Цифровая подпись кода
+Бесплатная цифровая подпись кода предоставлена [SignPath.io](https://signpath.io/) с использованием сертификата [SignPath Foundation](https://signpath.org/).
