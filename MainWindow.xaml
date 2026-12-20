@@ -53,7 +53,7 @@
                         </Border>
                         <TextBlock Text="SoloVoice AI" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="#FFFFFF"/>
                         <Border Background="#151E30" BorderBrush="#26344F" BorderThickness="1" CornerRadius="6" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="HeaderVersionText" Text="v1.0.12" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                            <TextBlock x:Name="HeaderVersionText" Text="v1.0.13" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
                         </Border>
                         <Border Background="#182235" CornerRadius="6" Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center">
                             <TextBlock x:Name="HeaderSubtitleText" Text="Real-Time AI Voice Isolation" FontSize="11" Foreground="#FFFFFF" Opacity="0.92"/>
@@ -984,7 +984,7 @@
                                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
                                                 <TextBlock x:Name="LblSettingsUpdateHeader" Text="Обновления программы"
                                                            FontSize="13" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,2"/>
-                                                <TextBlock x:Name="SettingsUpdateStatusText" Text="Текущая версия: v1.0.12"
+                                                <TextBlock x:Name="SettingsUpdateStatusText" Text="Текущая версия: v1.0.13"
                                                            FontSize="11.2" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap"/>
                                             </StackPanel>
                                             <Button x:Name="CheckUpdatesNowBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}"

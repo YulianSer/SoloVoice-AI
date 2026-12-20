@@ -170,9 +170,75 @@ public partial class App : System.Windows.Application
                 Log("[SoloVoice v2 Check] Capture SWD interface ID builder check failed!");
                 return 16;
             }
-            Log($"[SoloVoice v2 Check] Capture devices: {captures.Count}, Render devices: {renders.Count}, WatcherRegistered={watcher.IsRegistered}, PerAppPolicySupported={perAppPolicyOk}");
 
-            GitHubAutoUpdater.TryParseTagVersion("v1.0.11", out var vOld, out _);
+            // Verify raw-mic bypass warnings NEVER fire for web browsers, built-in Windows OS / Settings apps, or background helpers,
+            // and ONLY fire for configurable messengers, conferencing/VoIP apps, audio/video recorders, streamers, and voice-chat games
+            (string Proc, string? Path)[] suppressedRawMicCases =
+            [
+                ("chrome", @"C:\Program Files\Google\Chrome\Application\chrome.exe"),
+                ("msedge", @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
+                ("msedgewebview2", null),
+                ("firefox", @"C:\Program Files\Mozilla Firefox\firefox.exe"),
+                ("opera", null),
+                ("opera_gx", null),
+                ("brave", null),
+                ("vivaldi", null),
+                ("browser", @"C:\Users\User\AppData\Local\Yandex\YandexBrowser\Application\browser.exe"),
+                ("arc", null),
+                ("SystemSettings", @"C:\Windows\ImmersiveControlPanel\SystemSettings.exe"),
+                ("rundll32", @"C:\Windows\System32\rundll32.exe"),
+                ("control", @"C:\Windows\System32\control.exe"),
+                ("audiodg", @"C:\Windows\System32\audiodg.exe"),
+                ("TextInputHost", @"C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\TextInputHost.exe"),
+                ("VoiceAccess", null),
+                ("SpeechRuntime", null),
+                ("SearchHost", null),
+                ("GameBar", null),
+                ("SoundRecorder", @"C:\Program Files\WindowsApps\Microsoft.WindowsSoundRecorder_1.0\SoundRecorder.exe"),
+                ("RazerAppEngine", @"C:\Program Files\Razer\RazerAppEngine\RazerAppEngine.exe")
+            ];
+            foreach (var (sProc, sPath) in suppressedRawMicCases)
+            {
+                if (AppMicrophoneRouter.ShouldWarnDirectRawMicForProcessName(sProc, sPath, out string badLabel))
+                {
+                    Log($"[SoloVoice v2 Check] Excluded browser/system app '{sProc}' unexpectedly triggered raw-mic warning ('{badLabel}')!");
+                    return 22;
+                }
+            }
+
+            (string Proc, string? Path, string ExpectedLabel)[] eligibleVoiceAppCases =
+            [
+                ("Discord", null, "Discord"),
+                ("Telegram", null, "Telegram"),
+                ("WhatsApp", @"C:\Program Files\WindowsApps\5319275A.WhatsAppDesktop_2.25\WhatsApp.exe", "WhatsApp"),
+                ("ms-teams", @"C:\Program Files\WindowsApps\MSTeams_25000\ms-teams.exe", "Microsoft Teams"),
+                ("Zoom", null, "Zoom"),
+                ("Skype", null, "Skype"),
+                ("Slack", null, "Slack"),
+                ("Viber", null, "Viber"),
+                ("Signal", null, "Signal"),
+                ("ts3client_win64", null, "TeamSpeak 3"),
+                ("Mumble", null, "Mumble"),
+                ("webex", null, "Cisco Webex"),
+                ("obs64", null, "OBS Studio"),
+                ("Audacity", null, "Audacity"),
+                ("reaper", null, "REAPER"),
+                ("Bandicam", null, "Bandicam"),
+                ("cs2", null, "CS2"),
+                ("fivem_b3095_gtaprocess", null, "FiveM")
+            ];
+            foreach (var (eProc, ePath, expectedLabel) in eligibleVoiceAppCases)
+            {
+                if (!AppMicrophoneRouter.ShouldWarnDirectRawMicForProcessName(eProc, ePath, out string gotLabel) ||
+                    !string.Equals(gotLabel, expectedLabel, StringComparison.Ordinal))
+                {
+                    Log($"[SoloVoice v2 Check] Configurable voice/recording app '{eProc}' warning check failed (got='{gotLabel}', expected='{expectedLabel}')!");
+                    return 23;
+                }
+            }
+            Log($"[SoloVoice v2 Check] Capture devices: {captures.Count}, Render devices: {renders.Count}, WatcherRegistered={watcher.IsRegistered}, PerAppPolicySupported={perAppPolicyOk}, RawMicAppFilter=OK");
+
+            GitHubAutoUpdater.TryParseTagVersion("v1.0.12", out var vOld, out _);
             GitHubAutoUpdater.TryParseTagVersion("v1.0.99", out var vNew, out _);
             bool verOk = vOld < GitHubAutoUpdater.CurrentNormalizedVersion && vNew > GitHubAutoUpdater.CurrentNormalizedVersion;
 

@@ -1,3 +1,17 @@
+## What's New in v1.0.13 (EN)
+
+### Improved & Fixed
+* **Smart Filtering of Raw-Microphone Bypass Warnings (Configurable Voice & Recording Apps Only):** Suppressed false raw-microphone warnings in all web browsers (*Google Chrome* voice search / voice input, *Edge*, *Firefox*, *Opera*, *Brave*, *Vivaldi*, *Yandex Browser*, *Arc*, etc.) and all built-in Windows OS components (*Windows Sound Settings*, *Control Panel Sound*, *Windows Voice Typing / Speech*, *Xbox Game Bar*, and system services). Direct-microphone warnings now appear strictly for applications that actually provide dedicated microphone/audio-input settings—messengers (*Discord*, *Telegram*, *WhatsApp*, *Viber*, *Signal*, *Element*, etc.), video conferencing & VoIP clients (*Microsoft Teams*, *Zoom*, *Skype*, *Slack*, *Webex*, *TeamSpeak*, *Mumble*, etc.), audio/video recording & streaming tools (*OBS Studio*, *Streamlabs*, *Audacity*, *REAPER*, *Adobe Audition*, *Bandicam*, etc.), and multiplayer voice-chat games.
+
+---
+
+## Что нового в v1.0.13 (RU)
+
+### Улучшено и исправлено
+* **Умная фильтрация предупреждений об обходе виртуального кабеля (только для программ с настройками микрофона):** Полностью убраны ложные всплывающие предупреждения во всех веб-браузерах (голосовой ввод в *Google Chrome*, *Edge*, *Firefox*, *Opera*, *Brave*, *Vivaldi*, *Яндекс Браузер*, *Arc* и др.) и во всех встроенных системных приложениях и компонентах Windows (*Параметры звука Windows*, *Панель управления звуком*, *Голосовой ввод Windows*, *Xbox Game Bar* и системные службы). Теперь предупреждение о прямом захвате физического микрофона показывается только для тех программ, где действительно есть собственные настройки выбора микрофона: мессенджеров (*Discord*, *Telegram*, *WhatsApp*, *Viber*, *Signal*, *Element* и др.), программ для созвонов и конференций (*Microsoft Teams*, *Zoom*, *Skype*, *Slack*, *Webex*, *TeamSpeak*, *Mumble* и др.), программ для записи звука, видео и стриминга (*OBS Studio*, *Streamlabs*, *Audacity*, *REAPER*, *Adobe Audition*, *Bandicam* и др.), а также игр с голосовым чатом.
+
+---
+
 ## What's New in v1.0.12 (EN)
 
 ### Added & Fixed

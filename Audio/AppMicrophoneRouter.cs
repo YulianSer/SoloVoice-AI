@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 
 namespace SoloVoice.Audio;
@@ -13,12 +14,25 @@ public sealed record AppMicRoutingSnapshot(
 
 /// <summary>
 /// Per-application WASAPI capture session inspector and Windows AudioPolicyConfig router.
-/// Automatically binds Discord, games, browsers, and voice apps to CABLE Output across Console,
-/// Multimedia, and Communications roles, detects apps bypassing the virtual cable directly,
+/// Automatically binds voice apps, games, and browsers to CABLE Output across Console,
+/// Multimedia, and Communications roles, detects configurable voice/call/recording apps
+/// bypassing the virtual cable directly (while excluding browsers and built-in Windows OS apps),
 /// and restores system defaults cleanly on exit.
 /// </summary>
 public sealed class AppMicrophoneRouter
 {
+    private enum ProcessMicCategory
+    {
+        WindowsSystemOrBuiltIn,
+        WebBrowser,
+        ConfigurableVoiceOrRecordingApp,
+        OtherNonConfigurableApp
+    }
+
+    private readonly record struct ProcessClassification(
+        ProcessMicCategory Category,
+        string? FriendlyDisplayName);
+
     private sealed class PolicyFactoryHandle : IDisposable
     {
         private IntPtr _rawPtr;
@@ -179,12 +193,467 @@ public sealed class AppMicrophoneRouter
         }
     }
 
+    private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
     private const string DevInterfaceAudioCapture = "{2eef81be-33fa-4800-9670-1cd474972c3f}";
 
-    private static readonly string[] ProactiveVoiceProcessNames =
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, uint dwProcessId);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool QueryFullProcessImageNameW(IntPtr hProcess, uint dwFlags, char[] lpExeName, ref uint lpdwSize);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    private static readonly string WindowsDirectoryPrefix = BuildWindowsDirectoryPrefix();
+
+    private static readonly HashSet<string> ProactiveVoiceProcessNameSet = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Discord", "DiscordPTB", "DiscordCanary", "Vesktop",
+        "Telegram", "AyuGram", "64Gram", "Unigram",
+        "WhatsApp", "WhatsApp.Root",
+        "Teams", "ms-teams", "msteams",
+        "Zoom", "Skype", "Slack", "Viber", "Signal", "Element",
+        "ts3client_win64", "TeamSpeak", "Mumble", "webex",
+        "obs64", "obs32", "Audacity", "reaper",
+        "steam", "steamwebhelper", "cs2", "dota2"
+    };
+
+    // Built-in Windows OS components, Settings pages, shell hosts, dictation/voice-typing services, and inbox utilities.
+    // These must NEVER be modified via AudioPolicyConfig and must NEVER trigger raw-microphone bypass warnings.
+    private static readonly HashSet<string> WindowsSystemProcessNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "solovoice", "system", "idle", "audiodg", "svchost", "explorer",
+        "systemsettings", "systemsettingsbroker", "systemsettingsadminflows",
+        "control", "rundll32", "mmsys", "sndvol",
+        "sihost", "shellexperiencehost", "startmenuexperiencehost", "shellhost",
+        "searchhost", "searchapp", "searchui", "searchindexer", "searchprotocolhost",
+        "textinputhost", "voiceaccess", "speechruntime", "speechuxwiz", "sapisvr",
+        "cortana", "copilot", "m365copilot", "narrator", "magnify", "osk",
+        "ctfmon", "chsime", "tabtip", "wisptis", "dwm", "csrss", "wininit", "winlogon",
+        "lsass", "services", "smss", "fontdrvhost", "spoolsv", "dllhost", "conhost", "openconsole",
+        "cmd", "powershell", "pwsh", "windowsterminal", "wt",
+        "applicationframehost", "runtimebroker", "backgroundtaskhost", "taskhostw", "wmiprvse",
+        "msiexec", "consent", "smartscreen", "taskmgr", "perfmon", "resmon",
+        "lockapp", "widgets", "widgetservice",
+        "gamebar", "gamebarftserver", "gamebarpresencewriter", "xboxgamebar", "xboxpcapp", "xboxstat",
+        "bcastdvr", "broadcastdvr", "snippingtool", "screenclippinghost",
+        "windowscamera", "camera", "soundrecorder", "windowssoundrecorder", "voicerecorder",
+        "photos", "calculator", "calculatorapp", "notepad", "mspaint",
+        "securityhealthsystray", "securityhealthservice", "mpcmdrun", "msmpeng", "nissrv",
+        "wuauclt", "usoclient", "tiworker", "trustedinstaller", "cleanmgr", "werfault", "wermgr",
+        "comppkgsrv", "useroobebroker", "uhssvc", "mousocoreworker", "aggregatorhost",
+        "crossdeviceservice", "phoneexperiencehost",
+        "ravcpl64", "rtkauduservice64", "rtkuwp", "fmapp"
+    };
+
+    private static readonly string[] WindowsInboxPackagePrefixes =
     [
-        "Discord", "Telegram", "Teams", "ms-teams", "Zoom", "Skype", "Slack",
-        "Viber", "WhatsApp", "steam", "steamwebhelper", "cs2", "dota2"
+        "microsoft.windows.",
+        "microsoftwindows.",
+        "microsoft.xbox",
+        "microsoft.gamingapp",
+        "microsoft.gamingservices",
+        "microsoft.screensketch",
+        "microsoft.bing",
+        "microsoft.microsoftedge",
+        "microsoft.copilot",
+        "microsoft.yourphone",
+        "microsoft.zunemusic",
+        "microsoft.zunevideo",
+        "microsoft.windowssoundrecorder",
+        "microsoft.windowscamera",
+        "microsoft.sechealthui",
+        "microsoft.desktopappinstaller",
+        "microsoft.ui.xaml"
+    ];
+
+    // Web browsers & embedded WebView runtimes: browsers only expose per-site microphone permissions rather than a global
+    // app audio-device configuration menu, and browser voice search / voice typing opens short raw capture bursts.
+    // Never trigger raw-microphone bypass warnings for browsers.
+    private static readonly Dictionary<string, string> WebBrowserProcessMap = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["chrome"] = "Chrome",
+        ["googlechrome"] = "Chrome",
+        ["chromium"] = "Chromium",
+        ["ungoogled-chromium"] = "Chromium",
+        ["msedge"] = "Edge",
+        ["microsoftedge"] = "Edge",
+        ["microsoftedgecp"] = "Edge",
+        ["msedgewebview2"] = "",
+        ["webviewhost"] = "",
+        ["firefox"] = "Firefox",
+        ["opera"] = "Opera",
+        ["opera_gx"] = "Opera GX",
+        ["operagx"] = "Opera GX",
+        ["brave"] = "Brave",
+        ["vivaldi"] = "Vivaldi",
+        ["browser"] = "Yandex Browser",
+        ["yandex"] = "Yandex Browser",
+        ["yandexbrowser"] = "Yandex Browser",
+        ["arc"] = "Arc",
+        ["tor"] = "Tor Browser",
+        ["torbrowser"] = "Tor Browser",
+        ["waterfox"] = "Waterfox",
+        ["librewolf"] = "LibreWolf",
+        ["floorp"] = "Floorp",
+        ["zen"] = "Zen Browser",
+        ["thorium"] = "Thorium",
+        ["palemoon"] = "Pale Moon",
+        ["seamonkey"] = "SeaMonkey",
+        ["basilisk"] = "Basilisk",
+        ["maxthon"] = "Maxthon",
+        ["ucbrowser"] = "UC Browser",
+        ["whale"] = "Naver Whale",
+        ["naverwhale"] = "Naver Whale",
+        ["slimjet"] = "Slimjet",
+        ["centbrowser"] = "Cent Browser",
+        ["iron"] = "SRWare Iron",
+        ["comodo_dragon"] = "Comodo Dragon",
+        ["dragon"] = "Comodo Dragon",
+        ["avastbrowser"] = "Avast Browser",
+        ["avgbrowser"] = "AVG Browser",
+        ["ccleanerbrowser"] = "CCleaner Browser",
+        ["duckduckgo"] = "DuckDuckGo",
+        ["sidekick"] = "Sidekick",
+        ["wavebox"] = "Wavebox",
+        ["min"] = "Min Browser",
+        ["falkon"] = "Falkon",
+        ["midori"] = "Midori",
+        ["qutebrowser"] = "qutebrowser",
+        ["k-meleon"] = "K-Meleon",
+        ["iexplore"] = "Internet Explorer",
+        ["island"] = "Island Browser",
+        ["comet"] = "Comet",
+        ["dia"] = "Dia",
+        ["rambox"] = "Rambox",
+        ["ferdium"] = "Ferdium",
+        ["franz"] = "Franz"
+    };
+
+    private static readonly string[] WebBrowserPathMarkers =
+    [
+        @"\google\chrome\",
+        @"\microsoft\edge\",
+        @"\microsoft\edgewebview\",
+        @"\mozilla firefox\",
+        @"\opera\",
+        @"\opera gx\",
+        @"\bravesoftware\brave-browser\",
+        @"\vivaldi\",
+        @"\yandex\yandexbrowser\",
+        @"\thebrowsercompany\arc\",
+        @"\tor browser\",
+        @"\waterfox\",
+        @"\librewolf\",
+        @"\floorp\",
+        @"\zen browser\"
+    ];
+
+    // Applications that genuinely provide dedicated microphone / audio-input device settings:
+    // messengers, VoIP & video conferencing clients, streaming & audio/screen recorders, DAWs, and voice-chat multiplayer games.
+    private static readonly Dictionary<string, string> ConfigurableVoiceAppMap = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // Messengers & Social Voice Calls
+        ["discord"] = "Discord",
+        ["discordptb"] = "Discord PTB",
+        ["discordcanary"] = "Discord Canary",
+        ["discorddevelopment"] = "Discord Dev",
+        ["vesktop"] = "Vesktop",
+        ["armcord"] = "ArmCord",
+        ["legcord"] = "Legcord",
+        ["lightcord"] = "Lightcord",
+        ["dorion"] = "Dorion",
+        ["equibop"] = "Equibop",
+        ["telegram"] = "Telegram",
+        ["ayugram"] = "AyuGram",
+        ["64gram"] = "64Gram",
+        ["kotatogram"] = "Kotatogram",
+        ["unigram"] = "Unigram",
+        ["forkgram"] = "Forkgram",
+        ["nekogram"] = "Nekogram",
+        ["materialgram"] = "MaterialGram",
+        ["whatsapp"] = "WhatsApp",
+        ["whatsapp.root"] = "WhatsApp",
+        ["viber"] = "Viber",
+        ["signal"] = "Signal",
+        ["skype"] = "Skype",
+        ["skypeapp"] = "Skype",
+        ["messenger"] = "Messenger",
+        ["element"] = "Element",
+        ["schildichat"] = "SchildiChat",
+        ["guilded"] = "Guilded",
+        ["revolt"] = "Revolt",
+        ["stoat"] = "Stoat",
+        ["vkcalls"] = "VK Calls",
+        ["vk"] = "VK Messenger",
+        ["vkmessenger"] = "VK Messenger",
+        ["max"] = "MAX",
+        ["icq"] = "ICQ",
+        ["tamtam"] = "TamTam",
+        ["tam-tam"] = "TamTam",
+        ["yamb"] = "Yandex Messenger",
+        ["yandexmessenger"] = "Yandex Messenger",
+        ["wechat"] = "WeChat",
+        ["weixin"] = "WeChat",
+        ["line"] = "LINE",
+        ["linedesktop"] = "LINE",
+        ["kakaotalk"] = "KakaoTalk",
+        ["qq"] = "QQ",
+        ["tim"] = "TIM",
+        ["kook"] = "KOOK",
+        ["oopz"] = "Oopz",
+        ["yy"] = "YY Voice",
+        ["wire"] = "Wire",
+        ["wickr"] = "Wickr",
+        ["wickrme"] = "Wickr",
+        ["threema"] = "Threema",
+        ["session"] = "Session",
+        ["jami"] = "Jami",
+        ["qtox"] = "qTox",
+        ["utox"] = "uTox",
+        ["pidgin"] = "Pidgin",
+
+        // Video Conferencing, Business Calls & VoIP Softphones
+        ["teams"] = "Microsoft Teams",
+        ["ms-teams"] = "Microsoft Teams",
+        ["msteams"] = "Microsoft Teams",
+        ["zoom"] = "Zoom",
+        ["zoom_launcher"] = "Zoom",
+        ["cpthost"] = "Zoom",
+        ["slack"] = "Slack",
+        ["webex"] = "Cisco Webex",
+        ["ciscocollabhost"] = "Cisco Webex",
+        ["webexmta"] = "Cisco Webex",
+        ["atmgr"] = "Cisco Webex",
+        ["ciscojabber"] = "Cisco Jabber",
+        ["ts3client_win64"] = "TeamSpeak 3",
+        ["ts3client_win32"] = "TeamSpeak 3",
+        ["teamspeak"] = "TeamSpeak",
+        ["ts6"] = "TeamSpeak",
+        ["mumble"] = "Mumble",
+        ["ventrilo"] = "Ventrilo",
+        ["raidcall"] = "RaidCall",
+        ["gotomeeting"] = "GoTo Meeting",
+        ["g2mcomm"] = "GoTo Meeting",
+        ["goto"] = "GoTo",
+        ["bluejeans"] = "BlueJeans",
+        ["ringcentral"] = "RingCentral",
+        ["glip"] = "RingCentral",
+        ["8x8 work"] = "8x8 Work",
+        ["chime"] = "Amazon Chime",
+        ["mattermost"] = "Mattermost",
+        ["rocketchat"] = "Rocket.Chat",
+        ["rocket.chat"] = "Rocket.Chat",
+        ["zulip"] = "Zulip",
+        ["dingtalk"] = "DingTalk",
+        ["feishu"] = "Feishu",
+        ["lark"] = "Lark",
+        ["trueconf"] = "TrueConf",
+        ["sberjazz"] = "SberJazz",
+        ["jazz"] = "SberJazz",
+        ["konturtalk"] = "Kontur.Talk",
+        ["ktalk"] = "Kontur.Talk",
+        ["mtslink"] = "MTS Link",
+        ["webinar"] = "MTS Link",
+        ["telemost"] = "Yandex Telemost",
+        ["yandextelemost"] = "Yandex Telemost",
+        ["ivaconnect"] = "IVA Connect",
+        ["express"] = "eXpress",
+        ["compass"] = "Compass",
+        ["pachca"] = "Pachca",
+        ["jitsi"] = "Jitsi Meet",
+        ["jitsi-meet"] = "Jitsi Meet",
+        ["gather"] = "Gather",
+        ["around"] = "Around",
+        ["tuple"] = "Tuple",
+        ["microsip"] = "MicroSIP",
+        ["zoiper"] = "Zoiper",
+        ["zoiper5"] = "Zoiper",
+        ["linphone"] = "Linphone",
+        ["3cx"] = "3CX",
+        ["3cxphone"] = "3CX",
+        ["3cxwin8phone"] = "3CX",
+        ["bria"] = "Bria",
+        ["eyebeam"] = "eyeBeam",
+        ["x-lite"] = "X-Lite",
+        ["phonerlite"] = "PhonerLite",
+        ["baresip"] = "baresip",
+        ["mangotalker"] = "Mango Talker",
+        ["zadarma"] = "Zadarma",
+        ["bitrix24"] = "Bitrix24",
+
+        // Live Streaming, Audio Recording, DAWs & Video/Screen Recorders with Microphone Settings
+        ["obs64"] = "OBS Studio",
+        ["obs32"] = "OBS Studio",
+        ["obs"] = "OBS Studio",
+        ["obs-ffmpeg-mux"] = "OBS Studio",
+        ["streamlabs"] = "Streamlabs Desktop",
+        ["streamlabs obs"] = "Streamlabs Desktop",
+        ["streamlabs desktop"] = "Streamlabs Desktop",
+        ["xsplit.core"] = "XSplit Broadcaster",
+        ["xsplit.gamecaster"] = "XSplit Gamecaster",
+        ["prismlivestudio"] = "PRISM Live Studio",
+        ["prism live studio"] = "PRISM Live Studio",
+        ["vmix64"] = "vMix",
+        ["vmix"] = "vMix",
+        ["wirecast"] = "Wirecast",
+        ["meldstudio"] = "Meld Studio",
+        ["twitchstudio"] = "Twitch Studio",
+        ["tiktoklive"] = "TikTok LIVE Studio",
+        ["livestudio"] = "TikTok LIVE Studio",
+        ["audacity"] = "Audacity",
+        ["tenacity"] = "Tenacity",
+        ["ocenaudio"] = "ocenaudio",
+        ["reaper"] = "REAPER",
+        ["audition"] = "Adobe Audition",
+        ["adobe audition"] = "Adobe Audition",
+        ["fl64"] = "FL Studio",
+        ["fl"] = "FL Studio",
+        ["ableton live"] = "Ableton Live",
+        ["cubase"] = "Cubase",
+        ["nuendo"] = "Nuendo",
+        ["studio one"] = "Studio One",
+        ["protools"] = "Pro Tools",
+        ["cakewalk"] = "Cakewalk",
+        ["bandlab"] = "BandLab",
+        ["mixcraft"] = "Mixcraft",
+        ["waveform"] = "Waveform",
+        ["ardour"] = "Ardour",
+        ["lmms"] = "LMMS",
+        ["goldwave"] = "GoldWave",
+        ["wavosaur"] = "Wavosaur",
+        ["soundforge"] = "Sound Forge",
+        ["wavepad"] = "WavePad",
+        ["acoustica"] = "Acoustica",
+        ["samplitude"] = "Samplitude",
+        ["reason"] = "Reason",
+        ["bitwig"] = "Bitwig Studio",
+        ["bitwig studio"] = "Bitwig Studio",
+        ["bandicam"] = "Bandicam",
+        ["bdcam"] = "Bandicam",
+        ["action"] = "Mirillis Action!",
+        ["action_x64"] = "Mirillis Action!",
+        ["camtasia"] = "Camtasia",
+        ["camtasiastudio"] = "Camtasia",
+        ["camrecorder"] = "Camtasia Recorder",
+        ["sharex"] = "ShareX",
+        ["medal"] = "Medal",
+        ["medalencoder"] = "Medal",
+        ["outplayed"] = "Outplayed",
+        ["icecreamscreenrecorder"] = "Icecream Screen Recorder",
+        ["movaviscreenrecorder"] = "Movavi Screen Recorder",
+        ["movavi"] = "Movavi",
+        ["flashbackrecorder"] = "FlashBack Recorder",
+        ["loom"] = "Loom",
+        ["descript"] = "Descript",
+        ["riverside"] = "Riverside",
+        ["krisp"] = "Krisp",
+        ["nvidia broadcast"] = "NVIDIA Broadcast",
+        ["rtxvoice"] = "NVIDIA RTX Voice",
+        ["resolve"] = "DaVinci Resolve",
+        ["davinci resolve"] = "DaVinci Resolve",
+        ["adobe premiere pro"] = "Adobe Premiere Pro",
+        ["premiere"] = "Adobe Premiere Pro",
+        ["capcut"] = "CapCut",
+        ["vegas"] = "VEGAS Pro",
+        ["filmora"] = "Wondershare Filmora",
+        ["shotcut"] = "Shotcut",
+        ["kdenlive"] = "Kdenlive",
+
+        // Game Voice Launchers & Multiplayer Voice-Chat Games (with in-game Microphone Input settings)
+        ["steam"] = "Steam",
+        ["steamwebhelper"] = "Steam",
+        ["battle.net"] = "Battle.net",
+        ["epicgameslauncher"] = "Epic Games",
+        ["riotclientservices"] = "Riot Voice",
+        ["riotclientux"] = "Riot Voice",
+        ["overwolf"] = "Overwolf",
+        ["cs2"] = "CS2",
+        ["csgo"] = "CS:GO",
+        ["dota2"] = "Dota 2",
+        ["deadlock"] = "Deadlock",
+        ["tf_win64"] = "Team Fortress 2",
+        ["hl2"] = "Source Game",
+        ["left4dead2"] = "Left 4 Dead 2",
+        ["gmod"] = "Garry's Mod",
+        ["valorant"] = "Valorant",
+        ["valorant-win64-shipping"] = "Valorant",
+        ["leagueclient"] = "League of Legends",
+        ["fortniteclient-win64-shipping"] = "Fortnite",
+        ["r5apex"] = "Apex Legends",
+        ["r5apex_dx12"] = "Apex Legends",
+        ["overwatch"] = "Overwatch 2",
+        ["rustclient"] = "Rust",
+        ["tslgame"] = "PUBG",
+        ["gta5"] = "GTA V",
+        ["gta5_enhanced"] = "GTA V",
+        ["fivem"] = "FiveM",
+        ["fivem_gtaprocess"] = "FiveM",
+        ["ragemp_v"] = "RAGE MP",
+        ["altv"] = "alt:V",
+        ["robloxplayerbeta"] = "Roblox",
+        ["cod"] = "Call of Duty",
+        ["modernwarfare"] = "Call of Duty",
+        ["rainbowsix"] = "Rainbow Six Siege",
+        ["rainbowsix_vulkan"] = "Rainbow Six Siege",
+        ["escapefromtarkov"] = "Escape from Tarkov",
+        ["dayz_x64"] = "DayZ",
+        ["vrchat"] = "VRChat",
+        ["recroom"] = "Rec Room",
+        ["phasmophobia"] = "Phasmophobia",
+        ["lethal company"] = "Lethal Company",
+        ["content warning"] = "Content Warning",
+        ["repo"] = "R.E.P.O.",
+        ["peak"] = "PEAK",
+        ["helldivers2"] = "Helldivers 2",
+        ["squadgame"] = "Squad",
+        ["hll-win64-shipping"] = "Hell Let Loose",
+        ["armareforger"] = "Arma Reforger",
+        ["arma3_x64"] = "Arma 3",
+        ["arma3"] = "Arma 3",
+        ["huntgame"] = "Hunt: Showdown",
+        ["seaofthieves"] = "Sea of Thieves",
+        ["sotgame"] = "Sea of Thieves",
+        ["destiny2"] = "Destiny 2",
+        ["warframe.x64"] = "Warframe",
+        ["arkascended"] = "ARK: Survival Ascended",
+        ["shootergame"] = "ARK",
+        ["scum"] = "SCUM",
+        ["insurgencyclient-win64-shipping"] = "Insurgency: Sandstorm",
+        ["readyornot-win64-shipping"] = "Ready or Not",
+        ["sixdays-win64-shipping"] = "Six Days in Fallujah",
+        ["goose goose duck"] = "Goose Goose Duck",
+        ["among us"] = "Among Us",
+        ["lockdown protocol"] = "Lockdown Protocol",
+        ["marvel-win64-shipping"] = "Marvel Rivals",
+        ["thefinals"] = "THE FINALS",
+        ["deltaforceclient-win64-shipping"] = "Delta Force",
+        ["arenabreakoutinfinite"] = "Arena Breakout",
+        ["starcitizen"] = "Star Citizen",
+        ["eso64"] = "Elder Scrolls Online",
+        ["newworld"] = "New World",
+        ["oncehuman"] = "Once Human",
+        ["palworld-win64-shipping"] = "Palworld"
+    };
+
+    private static readonly (string Prefix, string FriendlyName)[] ConfigurableVoiceAppPrefixes =
+    [
+        ("fivem_", "FiveM"),
+        ("cubase", "Cubase"),
+        ("nuendo", "Nuendo"),
+        ("vegas", "VEGAS Pro"),
+        ("protools", "Pro Tools"),
+        ("studio one", "Studio One"),
+        ("ableton live", "Ableton Live"),
+        ("teamspeak", "TeamSpeak"),
+        ("ts3client", "TeamSpeak 3"),
+        ("zoiper", "Zoiper"),
+        ("3cx", "3CX"),
+        ("xsplit.", "XSplit"),
+        ("streamlabs", "Streamlabs Desktop"),
+        ("camtasia", "Camtasia"),
+        ("bandicam", "Bandicam")
     ];
 
     private static readonly string[] VirtualKeywords =
@@ -198,6 +667,20 @@ public sealed class AppMicrophoneRouter
     private readonly Dictionary<uint, (int Attempts, long LastRawActiveTick)> _rawBypassState = [];
     private int _scanCounter;
 
+    private static string BuildWindowsDirectoryPrefix()
+    {
+        try
+        {
+            string winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            if (!string.IsNullOrWhiteSpace(winDir))
+                return winDir.TrimEnd('\\', '/') + "\\";
+        }
+        catch
+        {
+        }
+        return @"C:\Windows\";
+    }
+
     public static string BuildCaptureInterfaceId(string endpointId) =>
         $@"\\?\SWD#MMDEVAPI#{endpointId}#{DevInterfaceAudioCapture}";
 
@@ -207,6 +690,120 @@ public sealed class AppMicrophoneRouter
             using var handle = PolicyFactoryHandle.TryOpen();
             return handle != null;
         });
+
+    /// <summary>
+    /// Determines whether an application that is capturing directly from a raw physical microphone
+    /// should trigger an on-screen / banner bypass warning.
+    /// Returns false for all web browsers (e.g. Chrome voice input), all built-in Windows OS / Settings
+    /// apps (e.g. SystemSettings, Voice Typing, rundll32), and background utilities without mic settings.
+    /// Returns true ONLY for configurable voice, call, conferencing, recording/streaming, and voice-chat game apps.
+    /// </summary>
+    public static bool ShouldWarnDirectRawMicForProcessName(
+        string? processName,
+        string? executablePath,
+        out string friendlyName)
+    {
+        var classification = ClassifyProcess(processName, executablePath);
+        if (classification.Category == ProcessMicCategory.ConfigurableVoiceOrRecordingApp &&
+            !string.IsNullOrWhiteSpace(classification.FriendlyDisplayName))
+        {
+            friendlyName = classification.FriendlyDisplayName;
+            return true;
+        }
+
+        friendlyName = "";
+        return false;
+    }
+
+    private static ProcessClassification ClassifyProcess(string? rawProcessName, string? executablePath)
+    {
+        string key = NormalizeProcessKey(rawProcessName, executablePath);
+        if (string.IsNullOrWhiteSpace(key))
+            return new ProcessClassification(ProcessMicCategory.WindowsSystemOrBuiltIn, null);
+
+        string normalizedPath = string.IsNullOrWhiteSpace(executablePath)
+            ? ""
+            : executablePath.Trim().Replace('/', '\\');
+
+        // 1. Hard-exclude built-in Windows OS processes, Windows Sound Settings, Speech/Voice Typing, and C:\Windows\* binaries
+        if (WindowsSystemProcessNames.Contains(key))
+            return new ProcessClassification(ProcessMicCategory.WindowsSystemOrBuiltIn, null);
+
+        if (normalizedPath.Length > 0)
+        {
+            if (normalizedPath.StartsWith(WindowsDirectoryPrefix, StringComparison.OrdinalIgnoreCase) ||
+                normalizedPath.Contains(@":\Windows\", StringComparison.OrdinalIgnoreCase))
+            {
+                return new ProcessClassification(ProcessMicCategory.WindowsSystemOrBuiltIn, null);
+            }
+
+            int winAppsIdx = normalizedPath.IndexOf(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase);
+            if (winAppsIdx >= 0)
+            {
+                string pkgRest = normalizedPath[(winAppsIdx + @"\WindowsApps\".Length)..];
+                foreach (string inboxPrefix in WindowsInboxPackagePrefixes)
+                {
+                    if (pkgRest.StartsWith(inboxPrefix, StringComparison.OrdinalIgnoreCase))
+                        return new ProcessClassification(ProcessMicCategory.WindowsSystemOrBuiltIn, null);
+                }
+            }
+        }
+
+        // 2. Hard-exclude all web browsers & WebView runtimes from raw-mic bypass warnings
+        if (WebBrowserProcessMap.TryGetValue(key, out string? browserDisplay))
+        {
+            return new ProcessClassification(
+                ProcessMicCategory.WebBrowser,
+                string.IsNullOrWhiteSpace(browserDisplay) ? null : browserDisplay);
+        }
+
+        if (normalizedPath.Length > 0)
+        {
+            foreach (string marker in WebBrowserPathMarkers)
+            {
+                if (normalizedPath.Contains(marker, StringComparison.OrdinalIgnoreCase))
+                {
+                    return new ProcessClassification(ProcessMicCategory.WebBrowser, key);
+                }
+            }
+        }
+
+        // 3. Match configurable messengers, VoIP/conferencing apps, audio/video recorders, streamers, DAWs & voice-chat games
+        if (ConfigurableVoiceAppMap.TryGetValue(key, out string? voiceAppName))
+        {
+            return new ProcessClassification(ProcessMicCategory.ConfigurableVoiceOrRecordingApp, voiceAppName);
+        }
+
+        foreach (var (prefix, prefixFriendly) in ConfigurableVoiceAppPrefixes)
+        {
+            if (key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return new ProcessClassification(ProcessMicCategory.ConfigurableVoiceOrRecordingApp, prefixFriendly);
+        }
+
+        // 4. Other desktop apps without known microphone input settings (no false bypass warnings)
+        return new ProcessClassification(ProcessMicCategory.OtherNonConfigurableApp, rawProcessName?.Trim());
+    }
+
+    private static string NormalizeProcessKey(string? rawProcessName, string? executablePath)
+    {
+        string candidate = rawProcessName?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(candidate) && !string.IsNullOrWhiteSpace(executablePath))
+        {
+            try
+            {
+                candidate = Path.GetFileNameWithoutExtension(executablePath) ?? "";
+            }
+            catch
+            {
+                candidate = "";
+            }
+        }
+
+        if (candidate.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            candidate = candidate[..^4];
+
+        return candidate.Trim();
+    }
 
     public AppMicRoutingSnapshot EnforceVirtualCableForAllApps(string? cableOutEndpointId)
     {
@@ -236,9 +833,12 @@ public sealed class AppMicrophoneRouter
             var filteredApps = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (uint pid in activeOnCablePids)
             {
-                string? name = TryGetFriendlyProcessName(pid);
-                if (!string.IsNullOrWhiteSpace(name))
-                    filteredApps.Add(name);
+                var info = ClassifyPid(pid);
+                if (info.Category != ProcessMicCategory.WindowsSystemOrBuiltIn &&
+                    !string.IsNullOrWhiteSpace(info.FriendlyDisplayName))
+                {
+                    filteredApps.Add(info.FriendlyDisplayName);
+                }
             }
 
             var bypassApps = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -246,9 +846,12 @@ public sealed class AppMicrophoneRouter
             {
                 if (!activeOnCablePids.Contains(rawPid))
                 {
-                    string? name = TryGetFriendlyProcessName(rawPid);
-                    if (!string.IsNullOrWhiteSpace(name))
-                        bypassApps.Add(name);
+                    var info = ClassifyPid(rawPid);
+                    if (info.Category == ProcessMicCategory.ConfigurableVoiceOrRecordingApp &&
+                        !string.IsNullOrWhiteSpace(info.FriendlyDisplayName))
+                    {
+                        bypassApps.Add(info.FriendlyDisplayName);
+                    }
                 }
             }
 
@@ -276,29 +879,33 @@ public sealed class AppMicrophoneRouter
 
         EnumerateCaptureSessions(cableOutEndpointId, allSessionPids, allOnCablePids, activeOnCablePids, allOnRawMicPids, activeOnRawMicPids);
 
-        var targetPids = new HashSet<uint>(allSessionPids);
-        foreach (string procName in ProactiveVoiceProcessNames)
+        var pidClassificationCache = new Dictionary<uint, ProcessClassification>();
+        ProcessClassification GetClassification(uint pid)
         {
-            try
+            if (!pidClassificationCache.TryGetValue(pid, out var cached))
             {
-                foreach (var proc in Process.GetProcessesByName(procName))
-                {
-                    try
-                    {
-                        uint pid = (uint)proc.Id;
-                        if (pid != 0 && pid != _ownPid)
-                            targetPids.Add(pid);
-                    }
-                    catch { }
-                    finally { proc.Dispose(); }
-                }
+                cached = ClassifyPid(pid);
+                pidClassificationCache[pid] = cached;
             }
-            catch { }
+            return cached;
         }
+
+        // Build target PIDs for gentle default-endpoint routing (excluding built-in Windows OS / Settings processes!)
+        var targetPids = new HashSet<uint>();
+        foreach (uint sPid in allSessionPids)
+        {
+            if (GetClassification(sPid).Category != ProcessMicCategory.WindowsSystemOrBuiltIn)
+                targetPids.Add(sPid);
+        }
+
+        CollectProactiveVoiceProcessIds(targetPids);
 
         foreach (uint rawPid in allOnRawMicPids)
         {
-            AddSiblingProcessIds(rawPid, targetPids);
+            if (GetClassification(rawPid).Category == ProcessMicCategory.ConfigurableVoiceOrRecordingApp)
+            {
+                AddSiblingProcessIds(rawPid, targetPids);
+            }
         }
 
         string swdId = BuildCaptureInterfaceId(cableOutEndpointId);
@@ -323,6 +930,7 @@ public sealed class AppMicrophoneRouter
                         foreach (uint pid in targetPids)
                         {
                             if (pid != 0 && pid != _ownPid &&
+                                GetClassification(pid).Category != ProcessMicCategory.WindowsSystemOrBuiltIn &&
                                 !policy.IsCaptureBoundToAllRoles(pid, cableOutEndpointId) &&
                                 policy.SetCaptureAllRoles(pid, hstring))
                             {
@@ -330,24 +938,30 @@ public sealed class AppMicrophoneRouter
                             }
                         }
 
-                        // Clear bypass state ONLY if the app switched to virtual cable, closed its raw session, or was quiet > 25s
+                        // Clear bypass state if the app switched to virtual cable, closed its raw session,
+                        // is not a configurable voice/recording app, or was quiet > 25s
                         foreach (uint trackedPid in _rawBypassState.Keys.ToList())
                         {
                             var info = _rawBypassState[trackedPid];
+                            bool notWarnable = GetClassification(trackedPid).Category != ProcessMicCategory.ConfigurableVoiceOrRecordingApp;
                             bool movedToCable = activeOnCablePids.Contains(trackedPid) ||
                                                 (allOnCablePids.Contains(trackedPid) && !activeOnRawMicPids.Contains(trackedPid));
                             bool closedRaw = !allOnRawMicPids.Contains(trackedPid);
                             bool expiredSilence = !activeOnRawMicPids.Contains(trackedPid) && (nowTick - info.LastRawActiveTick > 25_000);
 
-                            if (movedToCable || closedRaw || expiredSilence)
+                            if (notWarnable || movedToCable || closedRaw || expiredSilence)
                             {
                                 _rawBypassState.Remove(trackedPid);
                             }
                         }
 
+                        // Only bounce and track configurable voice/call/recording/game apps (never browsers or Windows Settings!)
                         foreach (uint rawActivePid in activeOnRawMicPids)
                         {
                             if (activeOnCablePids.Contains(rawActivePid))
+                                continue;
+
+                            if (GetClassification(rawActivePid).Category != ProcessMicCategory.ConfigurableVoiceOrRecordingApp)
                                 continue;
 
                             int prevAttempts = _rawBypassState.TryGetValue(rawActivePid, out var prev) ? prev.Attempts : 0;
@@ -375,7 +989,7 @@ public sealed class AppMicrophoneRouter
                         }
                     }
 
-                    // If we bounced an active raw-mic session on this pass, re-check after 90 ms so even short
+                    // If we bounced an active configurable voice app on this pass, re-check after 90 ms so even short
                     // Push-To-Talk / VAD utterances immediately surface a bypass warning without waiting 9 seconds!
                     if (didForceBounceAny)
                     {
@@ -400,7 +1014,8 @@ public sealed class AppMicrophoneRouter
                                     _rawBypassState.Remove(stillRawPid);
                                     continue;
                                 }
-                                if (_rawBypassState.TryGetValue(stillRawPid, out var st))
+                                if (GetClassification(stillRawPid).Category == ProcessMicCategory.ConfigurableVoiceOrRecordingApp &&
+                                    _rawBypassState.TryGetValue(stillRawPid, out var st))
                                 {
                                     _rawBypassState[stillRawPid] = (Math.Max(st.Attempts, 3), Environment.TickCount64);
                                 }
@@ -417,9 +1032,12 @@ public sealed class AppMicrophoneRouter
                                 !activeOnCablePids.Contains(pid) &&
                                 (activeOnRawMicPids.Contains(pid) || (allOnRawMicPids.Contains(pid) && nowTick - kv.Value.LastRawActiveTick <= 12_000)))
                             {
-                                string? appName = TryGetFriendlyProcessName(pid);
-                                if (!string.IsNullOrWhiteSpace(appName))
-                                    bypassAppNames.Add(appName);
+                                var cls = GetClassification(pid);
+                                if (cls.Category == ProcessMicCategory.ConfigurableVoiceOrRecordingApp &&
+                                    !string.IsNullOrWhiteSpace(cls.FriendlyDisplayName))
+                                {
+                                    bypassAppNames.Add(cls.FriendlyDisplayName);
+                                }
                             }
                         }
                     }
@@ -431,14 +1049,17 @@ public sealed class AppMicrophoneRouter
             }
             else
             {
-                // Fallback if AudioPolicyConfig factory is unavailable: still report apps actively capturing raw mic
+                // Fallback if AudioPolicyConfig factory is unavailable: still report configurable voice apps capturing raw mic
                 foreach (uint rawPid in activeOnRawMicPids)
                 {
                     if (!activeOnCablePids.Contains(rawPid))
                     {
-                        string? appName = TryGetFriendlyProcessName(rawPid);
-                        if (!string.IsNullOrWhiteSpace(appName))
-                            bypassAppNames.Add(appName);
+                        var cls = GetClassification(rawPid);
+                        if (cls.Category == ProcessMicCategory.ConfigurableVoiceOrRecordingApp &&
+                            !string.IsNullOrWhiteSpace(cls.FriendlyDisplayName))
+                        {
+                            bypassAppNames.Add(cls.FriendlyDisplayName);
+                        }
                     }
                 }
             }
@@ -447,9 +1068,12 @@ public sealed class AppMicrophoneRouter
         var filteredAppNames = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (uint cablePid in activeOnCablePids)
         {
-            string? appName = TryGetFriendlyProcessName(cablePid);
-            if (!string.IsNullOrWhiteSpace(appName))
-                filteredAppNames.Add(appName);
+            var cls = GetClassification(cablePid);
+            if (cls.Category != ProcessMicCategory.WindowsSystemOrBuiltIn &&
+                !string.IsNullOrWhiteSpace(cls.FriendlyDisplayName))
+            {
+                filteredAppNames.Add(cls.FriendlyDisplayName);
+            }
         }
 
         int protectedCount;
@@ -475,25 +1099,15 @@ public sealed class AppMicrophoneRouter
         }
 
         var candidates = new HashSet<uint>(redirectedSnapshot);
-        EnumerateCaptureSessions(cableOutEndpointId ?? "", candidates, null, null, null, null);
-
-        foreach (string procName in ProactiveVoiceProcessNames)
+        var sessionPids = new HashSet<uint>();
+        EnumerateCaptureSessions(cableOutEndpointId ?? "", sessionPids, null, null, null, null);
+        foreach (uint sPid in sessionPids)
         {
-            try
-            {
-                foreach (var proc in Process.GetProcessesByName(procName))
-                {
-                    try
-                    {
-                        if (proc.Id > 0 && proc.Id != (int)_ownPid)
-                            candidates.Add((uint)proc.Id);
-                    }
-                    catch { }
-                    finally { proc.Dispose(); }
-                }
-            }
-            catch { }
+            if (ClassifyPid(sPid).Category != ProcessMicCategory.WindowsSystemOrBuiltIn)
+                candidates.Add(sPid);
         }
+
+        CollectProactiveVoiceProcessIds(candidates);
 
         using var policy = PolicyFactoryHandle.TryOpen();
         if (policy == null)
@@ -506,6 +1120,38 @@ public sealed class AppMicrophoneRouter
                  (!string.IsNullOrWhiteSpace(cableOutEndpointId) && policy.HasCaptureBindingMatching(pid, cableOutEndpointId))))
             {
                 policy.SetCaptureAllRoles(pid, IntPtr.Zero);
+            }
+        }
+    }
+
+    private void CollectProactiveVoiceProcessIds(HashSet<uint> targetPids)
+    {
+        Process[] processes;
+        try
+        {
+            processes = Process.GetProcesses();
+        }
+        catch
+        {
+            return;
+        }
+
+        foreach (Process proc in processes)
+        {
+            try
+            {
+                int id = proc.Id;
+                if (id > 0 && (uint)id != _ownPid && ProactiveVoiceProcessNameSet.Contains(proc.ProcessName))
+                {
+                    targetPids.Add((uint)id);
+                }
+            }
+            catch
+            {
+            }
+            finally
+            {
+                proc.Dispose();
             }
         }
     }
@@ -698,6 +1344,13 @@ public sealed class AppMicrophoneRouter
 
     private static bool IsProcessAlive(uint pid)
     {
+        IntPtr hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (hProc != IntPtr.Zero)
+        {
+            CloseHandle(hProc);
+            return true;
+        }
+
         try
         {
             using var proc = Process.GetProcessById((int)pid);
@@ -709,34 +1362,65 @@ public sealed class AppMicrophoneRouter
         }
     }
 
-    private static string? TryGetFriendlyProcessName(uint pid)
+    private static ProcessClassification ClassifyPid(uint pid)
     {
+        if (pid == 0)
+            return new ProcessClassification(ProcessMicCategory.WindowsSystemOrBuiltIn, null);
+
+        string? exePath = TryQueryProcessExecutablePath(pid);
+        string? rawName = null;
+
+        if (!string.IsNullOrWhiteSpace(exePath))
+        {
+            try
+            {
+                rawName = Path.GetFileNameWithoutExtension(exePath);
+            }
+            catch
+            {
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(rawName))
+        {
+            try
+            {
+                using var proc = Process.GetProcessById((int)pid);
+                rawName = proc.ProcessName;
+            }
+            catch
+            {
+                return new ProcessClassification(ProcessMicCategory.WindowsSystemOrBuiltIn, null);
+            }
+        }
+
+        return ClassifyProcess(rawName, exePath);
+    }
+
+    private static string? TryQueryProcessExecutablePath(uint pid)
+    {
+        if (pid == 0)
+            return null;
+
+        IntPtr hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (hProc == IntPtr.Zero)
+            return null;
+
         try
         {
-            using var proc = Process.GetProcessById((int)pid);
-            string rawName = proc.ProcessName;
-            if (string.IsNullOrWhiteSpace(rawName))
-                return null;
-
-            return rawName.ToLowerInvariant() switch
-            {
-                "discord" => "Discord",
-                "telegram" => "Telegram",
-                "teams" or "ms-teams" => "Teams",
-                "zoom" => "Zoom",
-                "chrome" => "Chrome",
-                "msedge" => "Edge",
-                "firefox" => "Firefox",
-                "obs64" or "obs32" => "OBS",
-                "steam" or "steamwebhelper" => "Steam",
-                "cs2" => "CS2",
-                "dota2" => "Dota 2",
-                _ => rawName
-            };
+            char[] buffer = new char[1024];
+            uint size = (uint)buffer.Length;
+            if (QueryFullProcessImageNameW(hProc, 0, buffer, ref size) && size > 0)
+                return new string(buffer, 0, (int)size);
+            return null;
         }
         catch
         {
             return null;
+        }
+        finally
+        {
+            CloseHandle(hProc);
         }
     }
 
