@@ -13,6 +13,7 @@ public struct RealtimeTelemetry
     public bool IsOtherVoiceSuppressed;
     public bool IsNeuralTseActive;
     public bool IsRnNoiseActive;
+    public float EchoReductionDb;
     public float CpuUsagePercent;
     public float LatencyMs;
 }
@@ -30,6 +31,7 @@ public sealed class VoiceIsolationProcessor : IDisposable
 
     private readonly VoxLockTseEngine _tseEngine = new();
     private readonly RnNoiseAiFilter _rnNoise = new();
+    private readonly AcousticEchoCanceller _echoCanceller = new();
     private readonly StudioVoiceLeveler _voiceLeveler = new();
     private readonly VoiceChangerEffect _voiceChanger = new();
 
@@ -39,10 +41,17 @@ public sealed class VoiceIsolationProcessor : IDisposable
 
     private readonly float[] _inHop = new float[HopSize];
     private readonly float[] _rawHop = new float[HopSize];
+    private readonly float[] _refHop = new float[HopSize];
     private int _hopFill;
     private float _softSilenceGain = 1.0f;
 
-    private readonly float[] _delayedInputRmsRing = new float[8];
+    // Lock-free async far-end speaker reference ring (used by Voicemeeter SDK callback mode)
+    private readonly float[] _asyncRefRing = new float[16384];
+    private volatile int _asyncRefWrite;
+    private volatile int _asyncRefRead;
+    private volatile bool _asyncSelfMonitoring;
+
+    private readonly float[] _delayedInputRmsRing = new float[16];
     private int _rmsRingPos;
     private float _smoothedSuppressedDb = -65f;
     private float _suppressedPeakDb = -65f;
@@ -75,6 +84,7 @@ public sealed class VoiceIsolationProcessor : IDisposable
     public RealtimeTelemetry Telemetry => _telemetry;
     public VoxLockTseEngine TseEngine => _tseEngine;
     public RnNoiseAiFilter RnNoise => _rnNoise;
+    public AcousticEchoCanceller EchoCanceller => _echoCanceller;
     public bool IsRecordingEnrollment => _isRecordingEnrollment;
 
     public float EnrollmentProgress
@@ -194,7 +204,62 @@ public sealed class VoiceIsolationProcessor : IDisposable
     public float AbTestProgress => _abMaxSamples <= 0 ? 0f : Math.Clamp((float)_abWritePos / _abMaxSamples, 0f, 1f);
     public (float[]? Raw, float[]? Processed) GetAbTestBuffers() => (_abRawBuffer, _abProcessedBuffer);
 
+    public void PushSpeakerReferenceSamples(ReadOnlySpan<float> speakerSamples48k, bool selfMonitoringActive)
+    {
+        _asyncSelfMonitoring = selfMonitoringActive;
+        if (selfMonitoringActive || speakerSamples48k.IsEmpty)
+        {
+            _asyncRefRead = _asyncRefWrite;
+            return;
+        }
+
+        int mask = _asyncRefRing.Length - 1;
+        int w = _asyncRefWrite;
+        for (int i = 0; i < speakerSamples48k.Length; i++)
+        {
+            _asyncRefRing[w & mask] = speakerSamples48k[i];
+            w++;
+        }
+        _asyncRefWrite = w;
+    }
+
     public void Process(ReadOnlySpan<float> input, Span<float> output, float cpuLoadPercent, float baseLatencyMs)
+    {
+        Span<float> asyncRef = input.Length <= 2048 ? stackalloc float[input.Length] : new float[input.Length];
+        bool selfMon = _asyncSelfMonitoring;
+        int avail = _asyncRefWrite - _asyncRefRead;
+        if (!selfMon && avail > 0)
+        {
+            int mask = _asyncRefRing.Length - 1;
+            if (avail > _asyncRefRing.Length / 2)
+            {
+                _asyncRefRead = _asyncRefWrite - input.Length;
+                avail = input.Length;
+            }
+            int toRead = Math.Min(avail, input.Length);
+            int pad = input.Length - toRead;
+            if (pad > 0)
+                asyncRef[..pad].Clear();
+            int r = _asyncRefRead;
+            for (int i = 0; i < toRead; i++)
+                asyncRef[pad + i] = _asyncRefRing[(r + i) & mask];
+            _asyncRefRead = r + toRead;
+        }
+        else
+        {
+            asyncRef.Clear();
+        }
+
+        Process(input, asyncRef, output, cpuLoadPercent, baseLatencyMs, selfMon);
+    }
+
+    public void Process(
+        ReadOnlySpan<float> input,
+        ReadOnlySpan<float> speakerReference,
+        Span<float> output,
+        float cpuLoadPercent,
+        float baseLatencyMs,
+        bool selfMonitoringActive = false)
     {
         var curMic = _settings.MicType;
         if (curMic != _cachedHpMicType)
@@ -203,6 +268,7 @@ public sealed class VoiceIsolationProcessor : IDisposable
         for (int i = 0; i < input.Length; i++)
         {
             float raw = input[i];
+            float spkRef = i < speakerReference.Length ? speakerReference[i] : 0f;
 
             float hp = _hpB0 * raw + _hpB1 * _hpX1 + _hpB2 * _hpX2 + _hpA1 * _hpY1 + _hpA2 * _hpY2;
             _hpX2 = _hpX1; _hpX1 = raw;
@@ -210,21 +276,12 @@ public sealed class VoiceIsolationProcessor : IDisposable
 
             _rawHop[_hopFill] = raw;
             _inHop[_hopFill] = hp;
+            _refHop[_hopFill] = spkRef;
             _hopFill++;
-
-            if (_isRecordingEnrollment && _enrollCaptureBuf != null)
-            {
-                int pos = _enrollWritePos;
-                if (pos < _enrollCaptureBuf.Length)
-                {
-                    _enrollCaptureBuf[pos] = hp;
-                    _enrollWritePos = pos + 1;
-                }
-            }
 
             if (_hopFill == HopSize)
             {
-                ProcessHop(cpuLoadPercent, baseLatencyMs);
+                ProcessHop(cpuLoadPercent, baseLatencyMs, selfMonitoringActive);
                 _hopFill = 0;
             }
         }
@@ -245,7 +302,7 @@ public sealed class VoiceIsolationProcessor : IDisposable
         _outAvail -= toCopy;
     }
 
-    private void ProcessHop(float cpuLoadPercent, float baseLatencyMs)
+    private void ProcessHop(float cpuLoadPercent, float baseLatencyMs, bool selfMonitoringActive)
     {
         var settings = _settings;
 
@@ -256,27 +313,44 @@ public sealed class VoiceIsolationProcessor : IDisposable
         float inputDb = 20f * MathF.Log10(rmsIn + 1e-7f);
 
         bool active = settings.FilterEnabled && !_isRecordingEnrollment;
+        bool aecRunning = (active || _isRecordingEnrollment) && settings.SuppressSystemSpeakerAudio;
         bool tseRunning = active && _tseEngine.IsModelLoaded && _tseEngine.IsEnrolled && settings.NeuralVoiceIsolation > 0.01f;
         bool rnRunning = active && settings.AiRnNoiseEnabled && _rnNoise.IsNativeLoaded && settings.AiRnNoiseStrength > 0.01f;
 
-        int delayHops = rnRunning ? 5 : 3;
+        int delayHops = (rnRunning ? 5 : 3) + 1;
         int readPos = (_rmsRingPos - delayHops) & (_delayedInputRmsRing.Length - 1);
         float alignedInRms = _delayedInputRmsRing[readPos];
         _delayedInputRmsRing[_rmsRingPos] = rmsIn;
         _rmsRingPos = (_rmsRingPos + 1) & (_delayedInputRmsRing.Length - 1);
         float alignedInDb = 20f * MathF.Log10(alignedInRms + 1e-7f);
 
+        Span<float> aecClean = stackalloc float[HopSize];
         Span<float> stage1 = stackalloc float[HopSize];
         Span<float> stage2 = stackalloc float[HopSize];
+
+        // Stage 0: Acoustic Echo Cancellation (cancels PC speakers & system sounds via WASAPI Loopback reference)
+        _echoCanceller.ProcessHop(_inHop, _refHop, aecClean, enabled: aecRunning, pauseAdaptation: selfMonitoringActive);
+
+        if (_isRecordingEnrollment && _enrollCaptureBuf != null)
+        {
+            for (int i = 0; i < HopSize; i++)
+            {
+                int pos = _enrollWritePos;
+                if (pos >= _enrollCaptureBuf.Length)
+                    break;
+                _enrollCaptureBuf[pos] = aecClean[i];
+                _enrollWritePos = pos + 1;
+            }
+        }
 
         // Stage 1: VoxLock TSE-BSRNN Target-Speaker Extraction
         if (tseRunning)
         {
-            _tseEngine.Process48k(_inHop, stage1, settings.NeuralVoiceIsolation, settings.UseHardMaxMask);
+            _tseEngine.Process48k(aecClean, stage1, settings.NeuralVoiceIsolation, settings.UseHardMaxMask);
         }
         else
         {
-            _inHop.AsSpan().CopyTo(stage1);
+            aecClean.CopyTo(stage1);
         }
 
         // Stage 2: Secondary RNNoise Neural Denoiser (ONLY active in Maximum Isolation mode!)
@@ -399,8 +473,9 @@ public sealed class VoiceIsolationProcessor : IDisposable
             IsOtherVoiceSuppressed = otherVoiceSuppressed,
             IsNeuralTseActive = tseRunning,
             IsRnNoiseActive = rnRunning,
+            EchoReductionDb = _echoCanceller.LastEchoReductionDb,
             CpuUsagePercent = cpuLoadPercent,
-            LatencyMs = baseLatencyMs + (tseRunning ? 16f : 0f) + (rnRunning ? 10f : 0f)
+            LatencyMs = baseLatencyMs + 5.3f + (tseRunning ? 16f : 0f) + (rnRunning ? 10f : 0f)
         };
     }
 

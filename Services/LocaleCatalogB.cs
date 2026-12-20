@@ -1422,5 +1422,20 @@ public static partial class Loc
             "Μετατροπέας φωνής: ΑΠΕΝΕΡΓΟ", "Гласов модулатор: ИЗКЛ", "Modulator glasa: ISKLJ", "Spreminjevalnik glasu: IZKLOPLJENO",
             "Balso keitiklis: IŠJ.", "Balss mainītājs: IZSL.", "Häälemuundur: VÄLJAS", "Äänenmuunnin: POIS",
             "Röstförvrängare: AV", "Stemmeændrer: FRA", "Tibdil tal-Vuċi: MITFI", "Aistritheoir Gutha: AS", "Модулятор голоса: ВЫКЛ");
+
+        AddB(m, "set_aec_chk",
+            "Καταστολή ήχου ηχείων και ήχων συστήματος Η/Υ (ακύρωση ηχούς AEC)",
+            "Потискане на звука от колоните и системните звуци на компютъра (ехопотискане AEC)",
+            "Potisni zvuk iz zvučnika i sistemske zvukove računala (poništavanje jeke AEC)",
+            "Duši zvok iz zvočnikov in sistemske zvoke računalnika (odpravljanje odmeva AEC)",
+            "Slopinti garsiakalbių garsą ir kompiuterio sistemos garsus (aido slopinimas AEC)",
+            "Slāpēt skaļruņu skaņu un datora sistēmas skaņas (atbalss slāpēšana AEC)",
+            "Summuta kõlarite heli ja arvuti süsteemihelid (kaja eemaldamine AEC)",
+            "Vaimenna kaiutinäänet ja tietokoneen järjestelmääänet (kaiunpoisto AEC)",
+            "Dämpa högtalarljud och datorns systemljud (akustisk ekodämpning AEC)",
+            "Undertryk højttalerlyd og pc-systemlyde (akustisk ekkodæmpning AEC)",
+            "Sopprimi l-ħoss tal-ispikers u l-ħsejjes tas-sistema tal-PC (kanċellazzjoni tal-eku AEC)",
+            "Múch fuaim nagcainteoirí agus fuaimeanna córais an ríomhaire (cealú macalla AEC)",
+            "Подавлять звук из колонок и любые системные звуки компьютера (эхоподавление AEC)");
     }
 }

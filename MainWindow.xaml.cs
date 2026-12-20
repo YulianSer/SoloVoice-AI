@@ -199,6 +199,7 @@ public partial class MainWindow : Window
         SettingsLangCombo.SelectedItem = Loc.SupportedLanguages.FirstOrDefault(l => l.Code == Loc.CurrentCode) ?? Loc.SupportedLanguages[0];
         SettingsAutostartCheck.IsChecked = _settings.StartWithWindows;
         SettingsAutoSwitchMicCheck.IsChecked = _settings.AutoSwitchWindowsMic;
+        SettingsSuppressSpeakerEchoCheck.IsChecked = _settings.SuppressSystemSpeakerAudio;
         SettingsAutoUpdateCheck.IsChecked = _settings.AutoUpdateEnabled;
         SettingsOsdOverlayCheck.IsChecked = _settings.ShowHotkeyOsdOverlay;
         SettingsVmEnableCheck.IsChecked = _settings.UseVoicemeeterSdk;
@@ -543,6 +544,14 @@ public partial class MainWindow : Window
         SaveConfiguration();
     }
 
+    private void SettingsSuppressSpeakerEchoCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppressUiEvents) return;
+        _settings.SuppressSystemSpeakerAudio = SettingsSuppressSpeakerEchoCheck.IsChecked == true;
+        _audioEngine.Processor.UpdateSettings(_settings);
+        SaveConfiguration();
+    }
+
     private async void CheckUpdatesNowBtn_Click(object sender, RoutedEventArgs e)
     {
         CheckUpdatesNowBtn.IsEnabled = false;
@@ -597,6 +606,7 @@ public partial class MainWindow : Window
         LblSettingsSysHeader.Text = Loc.Get("set_sys_hdr");
         SettingsAutostartCheck.Content = Loc.Get("set_autostart_chk");
         SettingsAutoSwitchMicCheck.Content = Loc.Get("set_automic_chk");
+        SettingsSuppressSpeakerEchoCheck.Content = Loc.Get("set_aec_chk");
 
         LblSettingsUpdateHeader.Text = Loc.Get("set_upd_hdr");
         CheckUpdatesNowBtn.Content = Loc.Get("set_upd_btn");
@@ -1440,6 +1450,7 @@ public partial class MainWindow : Window
             CloseToTrayCheck.IsChecked = _settings.MinimizeToTrayOnClose;
             SettingsAutostartCheck.IsChecked = _settings.StartWithWindows;
             SettingsAutoSwitchMicCheck.IsChecked = _settings.AutoSwitchWindowsMic;
+            SettingsSuppressSpeakerEchoCheck.IsChecked = _settings.SuppressSystemSpeakerAudio;
             SettingsAutoUpdateCheck.IsChecked = _settings.AutoUpdateEnabled;
             SettingsOsdOverlayCheck.IsChecked = _settings.ShowHotkeyOsdOverlay;
             SettingsVmEnableCheck.IsChecked = _settings.UseVoicemeeterSdk;

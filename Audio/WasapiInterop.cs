@@ -118,6 +118,7 @@ internal static class NativeMethods
     public const uint CLSCTX_ALL = 23;
     public const uint STGM_READ = 0x00000000;
 
+    public const uint AUDCLNT_STREAMFLAGS_LOOPBACK = 0x00020000;
     public const uint AUDCLNT_STREAMFLAGS_EVENTCALLBACK = 0x00040000;
     public const uint AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM = 0x80000000;
     public const uint AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY = 0x08000000;

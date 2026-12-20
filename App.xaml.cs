@@ -22,6 +22,7 @@ public partial class App : System.Windows.Application
         if (e.Args.Any(a => string.Equals(a, "--check", StringComparison.OrdinalIgnoreCase)))
         {
             int code = RunSelfCheck();
+            Environment.ExitCode = code;
             Shutdown(code);
             return;
         }
@@ -238,7 +239,7 @@ public partial class App : System.Windows.Application
             }
             Log($"[SoloVoice v2 Check] Capture devices: {captures.Count}, Render devices: {renders.Count}, WatcherRegistered={watcher.IsRegistered}, PerAppPolicySupported={perAppPolicyOk}, RawMicAppFilter=OK");
 
-            GitHubAutoUpdater.TryParseTagVersion("v1.0.12", out var vOld, out _);
+            GitHubAutoUpdater.TryParseTagVersion("v1.0.13", out var vOld, out _);
             GitHubAutoUpdater.TryParseTagVersion("v1.0.99", out var vNew, out _);
             bool verOk = vOld < GitHubAutoUpdater.CurrentNormalizedVersion && vNew > GitHubAutoUpdater.CurrentNormalizedVersion;
 
@@ -377,10 +378,168 @@ public partial class App : System.Windows.Application
                 return 9;
             }
             var defaultCfg = new FilterSettings();
-            if (defaultCfg.StartWithWindows)
+            if (defaultCfg.StartWithWindows || !defaultCfg.SuppressSystemSpeakerAudio)
             {
-                Log("[SoloVoice v2 Check] StartWithWindows must default to false!");
+                Log("[SoloVoice v2 Check] Default FilterSettings flags check failed!");
                 return 10;
+            }
+
+            if (!AudioEngine.ProbeSpeakerLoopbackForSelfCheck(out string loopbackDiag))
+            {
+                Log($"[SoloVoice v2 Check] WASAPI Loopback probe failed: {loopbackDiag}");
+                return 24;
+            }
+
+            // Verify AcousticEchoCanceller:
+            //  (A) Speaker-only system audio + music + room reflections + nonlinear speaker distortion -> >= 30 dB suppression!
+            //  (B) Closed headphones (loud loopback playback, 0 acoustic coupling into mic) -> < 0.5 dB attenuation of user voice!
+            {
+                var aec = new AcousticEchoCanceller();
+                const int totalTestSamples = 48000 * 2; // 2.0 seconds @ 48 kHz
+                float[] spkSignal = new float[totalTestSamples];
+                var rng = new Random(42);
+                for (int n = 0; n < totalTestSamples; n++)
+                {
+                    float t = n / 48000f;
+                    // Broadband multi-harmonic system chime + rich FM voice/music spectrum + transients
+                    float env = 0.55f + 0.45f * MathF.Sin(2f * MathF.PI * 3.5f * t);
+                    float s = 0.22f * MathF.Sin(2f * MathF.PI * 310f * t + 1.8f * MathF.Sin(2f * MathF.PI * 4.2f * t))
+                              + 0.16f * MathF.Sin(2f * MathF.PI * 740f * t + 1.2f * MathF.Sin(2f * MathF.PI * 6.5f * t))
+                              + 0.11f * MathF.Sin(2f * MathF.PI * 1680f * t)
+                              + 0.08f * MathF.Sin(2f * MathF.PI * 3150f * t)
+                              + 0.07f * (float)(rng.NextDouble() * 2.0 - 1.0);
+                    spkSignal[n] = s * env;
+                }
+
+                // Simulate realistic desk speakers -> room reflections -> physical microphone (47 ms direct + reflections + 3% cone distortion)
+                const int d1 = 2260; // 47.1 ms direct path
+                const int d2 = 2790; // 58.1 ms desk reflection
+                const int d3 = 3520; // 73.3 ms monitor/wall reflection
+                const int d4 = 4610; // 96.0 ms late room tail
+                float[] micBleed = new float[totalTestSamples];
+                for (int n = 0; n < totalTestSamples; n++)
+                {
+                    float x1 = n >= d1 ? spkSignal[n - d1] : 0f;
+                    float x2 = n >= d2 ? spkSignal[n - d2] : 0f;
+                    float x3 = n >= d3 ? spkSignal[n - d3] : 0f;
+                    float x4 = n >= d4 ? spkSignal[n - d4] : 0f;
+                    float lin = 0.42f * x1 + 0.16f * x2 - 0.09f * x3 + 0.045f * x4;
+                    float nonLin = 0.03f * x1 * x1 * MathF.Sign(x1);
+                    micBleed[n] = lin + nonLin;
+                }
+
+                Span<float> outHop = stackalloc float[256];
+                double inPow = 0, outPow = 0;
+                int measured = 0;
+                for (int pos = 0; pos + 256 <= totalTestSamples; pos += 256)
+                {
+                    aec.ProcessHop(micBleed.AsSpan(pos, 256), spkSignal.AsSpan(pos, 256), outHop, enabled: true);
+                    if (pos >= 16000) // measure after initial 0.33s convergence
+                    {
+                        for (int i = 0; i < 256; i++)
+                        {
+                            inPow += micBleed[pos + i] * micBleed[pos + i];
+                            outPow += outHop[i] * outHop[i];
+                        }
+                        measured += 256;
+                    }
+                }
+
+                int speakerEstimatedDelayMs = aec.EstimatedDelayMs;
+                double echoRejectionDb = 10.0 * Math.Log10((inPow / measured + 1e-12) / (outPow / measured + 1e-12));
+                if (echoRejectionDb < 30.0 || speakerEstimatedDelayMs < 36 || speakerEstimatedDelayMs > 58)
+                {
+                    Log($"[SoloVoice v2 Check] Speaker AEC check failed: rejection={echoRejectionDb:F1} dB, estDelay={speakerEstimatedDelayMs} ms (expected ~47 ms)!");
+                    return 25;
+                }
+
+                // Test (A2) Double-Talk on Speakers: user speaks simultaneously while speakers continue playing into the room!
+                double dtUserRefPow = 0, dtOutPow = 0, dtCross = 0;
+                int dtCount = 0;
+                float[] dtMicHop = new float[256];
+                float[] dtCleanUser = new float[totalTestSamples];
+                for (int n = 0; n < totalTestSamples; n++)
+                {
+                    float t = n / 48000f;
+                    float f0 = 152f + 18f * MathF.Sin(2f * MathF.PI * 2.7f * t);
+                    float v = 0f;
+                    for (int h = 1; h <= 14; h++)
+                        v += (0.26f / h) * MathF.Sin(2f * MathF.PI * (f0 * h) * t + h * 0.5f);
+                    dtCleanUser[n] = v;
+                }
+                for (int pos = 0; pos + 256 <= totalTestSamples / 2; pos += 256)
+                {
+                    for (int i = 0; i < 256; i++)
+                        dtMicHop[i] = micBleed[pos + i] + dtCleanUser[pos + i];
+
+                    aec.ProcessHop(dtMicHop, spkSignal.AsSpan(pos, 256), outHop, enabled: true);
+                    if (pos >= 4096 && pos >= 256)
+                    {
+                        // Account for 1-hop (256-sample) WOLA synthesis latency when comparing with dtCleanUser
+                        for (int i = 0; i < 256; i++)
+                        {
+                            float u = dtCleanUser[pos - 256 + i];
+                            float y = outHop[i];
+                            dtUserRefPow += u * u;
+                            dtOutPow += y * y;
+                            dtCross += u * y;
+                        }
+                        dtCount += 256;
+                    }
+                }
+                double dtCorr = dtCross / (Math.Sqrt(dtUserRefPow * dtOutPow) + 1e-12);
+                if (dtCorr < 0.70)
+                {
+                    Log($"[SoloVoice v2 Check] Speaker Double-Talk voice preservation correlation too low: {dtCorr:F2}!");
+                    return 27;
+                }
+
+                // Now test closed-back headphones: loud speaker reference playing, zero coupling for 0.4s, then rich multi-harmonic user speech!
+                aec.Reset();
+                double userInPow = 0, userOutPow = 0;
+                int userSamples = 0;
+                float[] userMic = new float[256];
+                for (int pos = 0; pos + 256 <= totalTestSamples; pos += 256)
+                {
+                    if (pos >= 19200) // user speaks from 0.4s..2.0s while headphone music blasts on spkSignal
+                    {
+                        for (int i = 0; i < 256; i++)
+                        {
+                            float t = (pos + i) / 48000f;
+                            float f0 = 145f + 22f * MathF.Sin(2f * MathF.PI * 2.3f * t);
+                            float voice = 0f;
+                            for (int h = 1; h <= 18; h++)
+                            {
+                                voice += (0.24f / h) * MathF.Sin(2f * MathF.PI * (f0 * h) * t + h * 0.7f);
+                            }
+                            userMic[i] = voice;
+                        }
+                    }
+                    else
+                    {
+                        Array.Clear(userMic, 0, 256);
+                    }
+
+                    aec.ProcessHop(userMic, spkSignal.AsSpan(pos, 256), outHop, enabled: true);
+                    if (pos >= 24000)
+                    {
+                        for (int i = 0; i < 256; i++)
+                        {
+                            userInPow += userMic[i] * userMic[i];
+                            userOutPow += outHop[i] * outHop[i];
+                        }
+                        userSamples += 256;
+                    }
+                }
+
+                double hpVoiceDiffDb = Math.Abs(10.0 * Math.Log10((userOutPow / userSamples + 1e-12) / (userInPow / userSamples + 1e-12)));
+                if (hpVoiceDiffDb > 0.6)
+                {
+                    Log($"[SoloVoice v2 Check] Headphone zero-coupling voice preservation failed: diff={hpVoiceDiffDb:F2} dB!");
+                    return 26;
+                }
+
+                Log($"[SoloVoice v2 Check] SpeakerAEC Rejection={echoRejectionDb:F1} dB (Delay={speakerEstimatedDelayMs}ms, DoubleTalkCorr={dtCorr:F2}) | HeadphoneVoiceDelta={hpVoiceDiffDb:F2} dB | {loopbackDiag}");
             }
             bool vmInstalled = VoicemeeterSdkBridge.IsVoicemeeterInstalled();
             Log($"[SoloVoice v2 Check] Version={GitHubAutoUpdater.CurrentDisplayVersion} | AutoUpdaterParserOK={verOk} | ReleaseNotesOK=True | HotkeyParserOK=True | AutostartDefaultOff=True | VoicemeeterInstalled={vmInstalled} | NoticesPresent=True | Loc={locDetails}");

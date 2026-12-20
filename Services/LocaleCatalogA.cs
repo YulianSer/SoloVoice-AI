@@ -1364,5 +1364,20 @@ public static partial class Loc
             "Voice Changer: OFF", "Модулятор голосу: ВИМК", "Měnič hlasu: VYP", "Menič hlasu: VYP",
             "Modulator głosu: WYŁ.", "Stimmverzerrer: AUS", "Modulateur de voix : OFF", "Modulador de voz: OFF",
             "Modificatore vocale: OFF", "Modulador de voz: OFF", "Stemvervormer: UIT", "Modulator de voce: OPRIT", "Hangtorzító: KI");
+
+        AddA(m, "set_aec_chk",
+            "Suppress speaker audio and PC system sounds (Acoustic Echo Cancellation)",
+            "Приглушувати звук із колонок і системні звуки ПК (ехозаглушення AEC)",
+            "Potlačit zvuk z reproduktorů a systémové zvuky PC (potlačení ozvěny AEC)",
+            "Potlačiť zvuk z reproduktorov a systémové zvuky PC (potlačenie ozveny AEC)",
+            "Tłum dźwięk z głośników i dźwięki systemowe PC (usuwanie echa AEC)",
+            "Lautsprecher- und PC-Systemtöne unterdrücken (Akustische Echokompensation AEC)",
+            "Supprimer le son des haut-parleurs et les sons système du PC (annulation d'écho AEC)",
+            "Suprimir el audio de los altavoces y sonidos del sistema del PC (cancelación de eco AEC)",
+            "Sopprimi l'audio degli altoparlanti e i suoni di sistema del PC (cancellazione eco AEC)",
+            "Suprimir áudio das colunas e sons do sistema do PC (cancelamento de eco AEC)",
+            "Onderdruk luidsprekergeluid en pc-systeemgeluiden (akoestische echo-onderdrukking AEC)",
+            "Suprimă sunetul din boxe și sunetele de sistem ale PC-ului (anulare ecou AEC)",
+            "Hangszóróból érkező és PC-rendszerhangok elnyomása (AEC visszhangszűrés)");
     }
 }

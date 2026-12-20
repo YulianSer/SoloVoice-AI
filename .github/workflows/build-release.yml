@@ -37,7 +37,7 @@ jobs:
       - name: Compute SHA-256 checksums
         shell: pwsh
         run: |
-          $tag = if ($env:GITHUB_REF_NAME -match '^v') { $env:GITHUB_REF_NAME } else { 'v1.0.13' }
+          $tag = if ($env:GITHUB_REF_NAME -match '^v') { $env:GITHUB_REF_NAME } else { 'v1.0.14' }
           $setupVersioned = "SoloVoice_AI_Setup_$tag.exe"
           Copy-Item ".\Installer\SoloVoice_AI_Setup.exe" $setupVersioned -Force
           Get-FileHash $setupVersioned -Algorithm SHA256 | Format-List

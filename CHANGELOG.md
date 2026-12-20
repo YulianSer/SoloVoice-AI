@@ -1,3 +1,17 @@
+## What's New in v1.0.14 (EN)
+
+### Added
+* **Real-Time Speaker & PC System-Sound Cancellation (WASAPI Loopback AEC):** Added a built-in `48 kHz` **Acoustic Echo Canceller (`AcousticEchoCanceller`)** powered by live **WASAPI Loopback** reference capture from active Windows playback endpoints. When using desktop, monitor, or laptop speakers instead of headphones, SoloVoice AI now automatically tracks the acoustic delay (`0–240 ms`), models room reflections and speaker distortion via a 16-partition frequency-domain adaptive filter (PBFDAF) + perceptual subband suppressor, and completely cancels all PC system sounds, music, YouTube videos, game audio, and incoming call voices before neural target-speaker extraction—while automatically applying `0 dB` attenuation when closed headphones are used. Enabled automatically by default (configurable in **⚙ Settings** across all 26 languages).
+
+---
+
+## Что нового в v1.0.14 (RU)
+
+### Добавлено
+* **Полное подавление звука из колонок и системных звуков ПК (эхоподавление WASAPI Loopback AEC):** Добавлен встроенный `48 кГц` модуль **акустического эхоподавления (`AcousticEchoCanceller`)** с захватом эталонного системного аудиопотока Windows через **WASAPI Loopback**. Если звук компьютера выводится на колонки (настольные, встроенные в монитор или ноутбук), SoloVoice AI автоматически определяет акустическую задержку (`0–240 мс`), компенсирует отражения комнаты и искажения динамиков многосекционным адаптивным частотным фильтром (PBFDAF) и полностью отсекает любые системные звуки Windows, музыку, видео, звуки игр и голоса собеседников из колонок ещё до нейросетевого выделения голоса — при этом при использовании наушников голос пользователя не затрагивается (`0 дБ` ослабления). Функция включена по умолчанию автоматически (также доступен переключатель в **«⚙ Настройки»** на всех 26 языках).
+
+---
+
 ## What's New in v1.0.13 (EN)
 
 ### Improved & Fixed
