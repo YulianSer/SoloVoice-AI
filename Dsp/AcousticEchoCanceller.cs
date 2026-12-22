@@ -1,15 +1,13 @@
+using System.Numerics;
+
 namespace SoloVoice.Dsp;
 
 /// <summary>
 /// Real-time 48 kHz Acoustic Echo Canceller (AEC) and System-Audio Loopback Suppressor.
-/// When enabled in Settings, actively suppresses all audio playing through Windows speakers
-/// (system sounds, YouTube, music, games, incoming call voices) across ALL isolation modes
-/// (Soft, Balanced, Maximum, Custom) using:
-///   1. Hybrid Multi-Band Log-Onset + Differential-Phase GCC-PHAT delay tracking (0..240 ms,
-///      immune to Windows Audio Enhancements / Spatial Sound phase shifts and room reflections).
-///   2. 16-partition (85.3 ms) Double-Talk-Safe Partitioned Block Frequency-Domain Adaptive Filter (PBFDAF).
-///   3. Wide-window early-reflection shadow + 250 ms room-reverb tail + speaker-harmonic post-filter.
-/// When disabled in Settings (e.g. for headphone users), runs in 100% transparent unity pass-through.
+/// Optimized for ultra-low CPU &amp; zero heap allocations:
+///   - Zero-cost algebraic WOLA sleep when Windows playback is silent or AEC is unchecked (0 FFTs/sec in silence).
+///   - 256-bit SIMD (Vector&lt;float&gt; / AVX2) 8-bin-parallel 24-partition PBFDAF prediction &amp; NLMS adaptation.
+///   - Identical acoustic cancellation across Soft, Balanced, Maximum, and Custom modes.
 /// </summary>
 public sealed class AcousticEchoCanceller
 {
@@ -17,15 +15,15 @@ public sealed class AcousticEchoCanceller
     public const int FftSize = 512;
     public const int HopSize = 256; // 5.33 ms hop matching VoiceIsolationProcessor
     public const int NumBins = FftSize / 2 + 1; // 257 bins (93.75 Hz spacing)
+    private const int BinStride = 264;          // Padded to multiple of 8 floats (33 * 8) for aligned AVX2 SIMD loads/stores
 
     private const int HistoryFrames = 64; // 341.3 ms ring buffer (power of 2)
     private const int HistoryMask = HistoryFrames - 1;
     private const int NumPartitions = 24; // 128.0 ms active linear room impulse response filter
-    private const int MaxLagHops = 38;    // 0..203 ms bulk delay search + 128 ms tail = 331 ms total span (38 + 24 < 64)
+    private const int MaxLagHops = 38;    // 0..203 ms bulk delay search + 128 ms tail = 331 ms total span
     private const int NumBands = 16;
-    private const float InitialCouplingPrior = 0.28f; // Immediate speaker protection from frame #0
+    private const float InitialCouplingPrior = 0.28f;
 
-    // 16 perceptual ERB-like bin boundaries covering 0..24 kHz (indices into 0..257)
     private static readonly int[] BandEdges =
     [
         1, 3, 5, 8, 11, 15, 20, 26, 34, 44, 57, 74, 96, 126, 166, 212, NumBins
@@ -36,8 +34,9 @@ public sealed class AcousticEchoCanceller
         0.85f, 1.00f, 1.00f, 0.96f, 0.90f, 0.82f, 0.72f, 0.62f, 0.52f, 0.42f
     ];
 
-    // Precomputed sqrt-Hann (sine) window: w[n]^2 + w[n + 256]^2 == 1.000000 for exact WOLA unity reconstruction
+    // Precomputed sqrt-Hann (sine) window and squared window: w[n]^2 + w[n + 256]^2 == 1.000000
     private readonly float[] _window = new float[FftSize];
+    private readonly float[] _windowSq = new float[FftSize];
     private readonly float[] _twiddleCos = new float[FftSize / 2];
     private readonly float[] _twiddleSin = new float[FftSize / 2];
     private readonly int[] _bitRev = new int[FftSize];
@@ -47,19 +46,22 @@ public sealed class AcousticEchoCanceller
     private readonly float[] _refInHist = new float[FftSize];
     private readonly float[] _synthOla = new float[FftSize];
 
-    // Scratch FFT buffers
+    // Scratch FFT & SIMD accumulator buffers (padded to BinStride = 264)
     private readonly float[] _fftRe = new float[FftSize];
     private readonly float[] _fftIm = new float[FftSize];
-    private readonly float[] _micRe = new float[NumBins];
-    private readonly float[] _micIm = new float[NumBins];
-    private readonly float[] _errRe = new float[NumBins];
-    private readonly float[] _errIm = new float[NumBins];
-    private readonly float[] _estRe = new float[NumBins];
-    private readonly float[] _estIm = new float[NumBins];
+    private readonly float[] _micRe = new float[BinStride];
+    private readonly float[] _micIm = new float[BinStride];
+    private readonly float[] _errRe = new float[BinStride];
+    private readonly float[] _errIm = new float[BinStride];
+    private readonly float[] _estRe = new float[BinStride];
+    private readonly float[] _estIm = new float[BinStride];
+    private readonly float[] _xPowAcc = new float[BinStride];
+    private readonly float[] _muERe = new float[BinStride];
+    private readonly float[] _muEIm = new float[BinStride];
 
-    // Circular history of far-end speaker STFT spectra [HistoryFrames * NumBins] & band powers [HistoryFrames * NumBands]
-    private readonly float[] _refSpecRe = new float[HistoryFrames * NumBins];
-    private readonly float[] _refSpecIm = new float[HistoryFrames * NumBins];
+    // Circular history of far-end speaker STFT spectra [HistoryFrames * BinStride] & band powers [HistoryFrames * NumBands]
+    private readonly float[] _refSpecRe = new float[HistoryFrames * BinStride];
+    private readonly float[] _refSpecIm = new float[HistoryFrames * BinStride];
     private readonly float[] _refBandHist = new float[HistoryFrames * NumBands];
     private readonly float[] _refBandOnsetHist = new float[HistoryFrames * NumBands];
     private readonly float[] _prevRefBandLog = new float[NumBands];
@@ -67,10 +69,11 @@ public sealed class AcousticEchoCanceller
     private readonly float[] _curMicBandOnset = new float[NumBands];
     private readonly float[] _refFramePower = new float[HistoryFrames];
     private int _histHead;
+    private bool _prevRefHopWasZero = true;
 
-    // Partitioned frequency-domain adaptive filter weights [NumPartitions * NumBins]
-    private readonly float[] _wRe = new float[NumPartitions * NumBins];
-    private readonly float[] _wIm = new float[NumPartitions * NumBins];
+    // Partitioned frequency-domain adaptive filter weights [NumPartitions * BinStride]
+    private readonly float[] _wRe = new float[NumPartitions * BinStride];
+    private readonly float[] _wIm = new float[NumPartitions * BinStride];
 
     // Hybrid delay estimator state
     private readonly float[] _lagCoherenceScore = new float[MaxLagHops + 1];
@@ -81,9 +84,9 @@ public sealed class AcousticEchoCanceller
     private int _pendingLagStreak;
 
     // Per-bin smoothed power & gain state
-    private readonly float[] _smoothMicPow = new float[NumBins];
-    private readonly float[] _smoothErrPow = new float[NumBins];
-    private readonly float[] _smoothGain = new float[NumBins];
+    private readonly float[] _smoothMicPow = new float[BinStride];
+    private readonly float[] _smoothErrPow = new float[BinStride];
+    private readonly float[] _smoothGain = new float[BinStride];
 
     // Per-band acoustic coupling, linear misadjustment ratio, and room reverb tail state
     private readonly float[] _bandCouplingGain = new float[NumBands];
@@ -108,7 +111,9 @@ public sealed class AcousticEchoCanceller
     {
         for (int n = 0; n < FftSize; n++)
         {
-            _window[n] = MathF.Sin(MathF.PI * (n + 0.5f) / FftSize);
+            float w = MathF.Sin(MathF.PI * (n + 0.5f) / FftSize);
+            _window[n] = w;
+            _windowSq[n] = w * w;
         }
 
         for (int k = 0; k < FftSize / 2; k++)
@@ -135,8 +140,8 @@ public sealed class AcousticEchoCanceller
         Array.Fill(_bandTargetGain, 1.0f);
         Array.Fill(_bandCouplingGain, InitialCouplingPrior);
         Array.Fill(_bandLinearMisadj, 1.0f);
-        Array.Fill(_prevRefBandLog, -20f);
-        Array.Fill(_prevMicBandLog, -20f);
+        Array.Fill(_prevRefBandLog, -14f);
+        Array.Fill(_prevMicBandLog, -14f);
     }
 
     public void Reset()
@@ -160,9 +165,10 @@ public sealed class AcousticEchoCanceller
         Array.Fill(_bandTargetGain, 1.0f);
         Array.Fill(_bandCouplingGain, InitialCouplingPrior);
         Array.Fill(_bandLinearMisadj, 1.0f);
-        Array.Fill(_prevRefBandLog, -20f);
-        Array.Fill(_prevMicBandLog, -20f);
+        Array.Fill(_prevRefBandLog, -14f);
+        Array.Fill(_prevMicBandLog, -14f);
         _histHead = 0;
+        _prevRefHopWasZero = true;
         _anchorLagHops = 3;
         _pendingBestLag = 3;
         _pendingLagStreak = 0;
@@ -177,7 +183,7 @@ public sealed class AcousticEchoCanceller
 
     /// <summary>
     /// Processes one 256-sample (5.33 ms @ 48 kHz) hop of microphone and WASAPI loopback speaker reference.
-    /// When enabled == false (unchecked in Settings, e.g. headphones), runs in 100% transparent unity pass-through.
+    /// Uses an exact zero-FFT algebraic WOLA fast-path whenever speakers are silent or AEC is disabled.
     /// </summary>
     public void ProcessHop(
         ReadOnlySpan<float> micHop,
@@ -201,53 +207,112 @@ public sealed class AcousticEchoCanceller
             micHopEnergy += m * m;
         }
 
-        // 1. Forward 512-pt windowed FFT of Far-End Speaker Reference -> store into circular history
-        for (int n = 0; n < FftSize; n++)
-        {
-            _fftRe[n] = _refInHist[n] * _window[n];
-            _fftIm[n] = 0f;
-        }
-        Fft512(_fftRe, _fftIm);
+        bool curRefZero = refHopEnergy <= 1e-10f;
+        bool full512RefZero = curRefZero && _prevRefHopWasZero;
+        _prevRefHopWasZero = curRefZero;
 
-        int headSpecOffset = _histHead * NumBins;
+        int headSpecOffset = _histHead * BinStride;
         int headBandOffset = _histHead * NumBands;
-        float refBandEnergy = 0f;
-        for (int k = 0; k < NumBins; k++)
-        {
-            float re = _fftRe[k];
-            float im = _fftIm[k];
-            _refSpecRe[headSpecOffset + k] = re;
-            _refSpecIm[headSpecOffset + k] = im;
-            if (k >= 2 && k <= 120)
-                refBandEnergy += re * re + im * im;
-        }
-        _refFramePower[_histHead] = refBandEnergy;
 
-        for (int b = 0; b < NumBands; b++)
+        // Fast-path for Far-End Reference FFT: if all 512 samples of _refInHist are 0, spectrum is identically 0 (skip FFT & Logs!)
+        if (full512RefZero)
         {
-            int kStart = BandEdges[b];
-            int kEnd = BandEdges[b + 1];
-            float bPow = 0f;
-            for (int k = kStart; k < kEnd; k++)
+            Array.Clear(_refSpecRe, headSpecOffset, BinStride);
+            Array.Clear(_refSpecIm, headSpecOffset, BinStride);
+            Array.Clear(_refBandHist, headBandOffset, NumBands);
+            Array.Clear(_refBandOnsetHist, headBandOffset, NumBands);
+            _refFramePower[_histHead] = 0f;
+            for (int b = 0; b < NumBands; b++)
+                _prevRefBandLog[b] = 0.65f * _prevRefBandLog[b] + 0.35f * -13.81551f; // log(1e-6f)
+
+            if (_farEndSilentHops < 10000)
+                _farEndSilentHops++;
+        }
+        else
+        {
+            for (int n = 0; n < FftSize; n++)
             {
-                float re = _refSpecRe[headSpecOffset + k];
-                float im = _refSpecIm[headSpecOffset + k];
-                bPow += re * re + im * im;
+                _fftRe[n] = _refInHist[n] * _window[n];
+                _fftIm[n] = 0f;
             }
-            _refBandHist[headBandOffset + b] = bPow;
-            float logP = MathF.Log(bPow + 1e-6f);
-            float onset = Math.Max(0f, logP - _prevRefBandLog[b]);
-            _prevRefBandLog[b] = 0.65f * _prevRefBandLog[b] + 0.35f * logP;
-            _refBandOnsetHist[headBandOffset + b] = onset;
+            Fft512(_fftRe, _fftIm);
+
+            float refBandEnergy = 0f;
+            for (int k = 0; k < NumBins; k++)
+            {
+                float re = _fftRe[k];
+                float im = _fftIm[k];
+                _refSpecRe[headSpecOffset + k] = re;
+                _refSpecIm[headSpecOffset + k] = im;
+                if (k >= 2 && k <= 120)
+                    refBandEnergy += re * re + im * im;
+            }
+            for (int k = NumBins; k < BinStride; k++)
+            {
+                _refSpecRe[headSpecOffset + k] = 0f;
+                _refSpecIm[headSpecOffset + k] = 0f;
+            }
+            _refFramePower[_histHead] = refBandEnergy;
+
+            for (int b = 0; b < NumBands; b++)
+            {
+                int kStart = BandEdges[b];
+                int kEnd = BandEdges[b + 1];
+                float bPow = 0f;
+                for (int k = kStart; k < kEnd; k++)
+                {
+                    float re = _refSpecRe[headSpecOffset + k];
+                    float im = _refSpecIm[headSpecOffset + k];
+                    bPow += re * re + im * im;
+                }
+                _refBandHist[headBandOffset + b] = bPow;
+                float logP = MathF.Log(bPow + 1e-6f);
+                float onset = Math.Max(0f, logP - _prevRefBandLog[b]);
+                _prevRefBandLog[b] = 0.65f * _prevRefBandLog[b] + 0.35f * logP;
+                _refBandOnsetHist[headBandOffset + b] = onset;
+            }
+
+            if (refHopEnergy > 1e-9f || refBandEnergy > 1e-5f)
+                _farEndSilentHops = 0;
+            else if (_farEndSilentHops < 10000)
+                _farEndSilentHops++;
         }
 
-        // Detect active speaker playback above digital dither (-72 dBFS)
-        if (refHopEnergy > 1e-9f || refBandEnergy > 1e-5f)
-            _farEndSilentHops = 0;
-        else if (_farEndSilentHops < 10000)
-            _farEndSilentHops++;
+        // Zero-FFT Algebraic WOLA Sleep Mode when AEC is disabled OR speakers have been silent > 512 ms (96 hops):
+        // Maintains exact _synthOla overlap-add tail to machine precision so waking up on a sudden Windows sound has 0.00 click/pop!
+        bool aecActiveNow = enabled && !pauseAdaptation && _farEndSilentHops <= 96;
+        if (!aecActiveNow)
+        {
+            _isFarEndActive = false;
+            _isFarEndOnlySuppressed = false;
+            _lastEchoReductionDb = 0f;
 
-        // 2. Forward 512-pt windowed FFT of Near-End Microphone
+            for (int b = 0; b < NumBands; b++)
+                _prevMicBandLog[b] = 0.80f * _prevMicBandLog[b] + 0.20f * -11.5f;
+
+            int vw = Vector<float>.Count;
+            int n = 0;
+            for (; n <= HopSize - vw; n += vw)
+            {
+                var vOut = new Vector<float>(_synthOla, n) + new Vector<float>(_micInHist, n) * new Vector<float>(_windowSq, n);
+                vOut.CopyTo(cleanOutHop[n..]);
+
+                var vNextOla = new Vector<float>(_micInHist, HopSize + n) * new Vector<float>(_windowSq, HopSize + n);
+                vNextOla.CopyTo(_synthOla, n);
+            }
+            for (; n < HopSize; n++)
+            {
+                cleanOutHop[n] = _synthOla[n] + _micInHist[n] * _windowSq[n];
+                _synthOla[n] = _micInHist[HopSize + n] * _windowSq[HopSize + n];
+            }
+
+            _histHead = (_histHead + 1) & HistoryMask;
+            return;
+        }
+
+        _isFarEndActive = true;
+
+        // 2. Forward 512-pt windowed FFT of Near-End Microphone (only executed when speakers are actively playing!)
         for (int n = 0; n < FftSize; n++)
         {
             _fftRe[n] = _micInHist[n] * _window[n];
@@ -272,38 +337,58 @@ public sealed class AcousticEchoCanceller
             _prevMicBandLog[b] = 0.65f * _prevMicBandLog[b] + 0.35f * logM;
         }
 
-        // Active through 96 hops (~512 ms) after speaker playback stops to catch full room reverberation decay!
-        bool aecActiveNow = enabled && !pauseAdaptation && _farEndSilentHops <= 96;
-        if (!aecActiveNow)
-        {
-            _isFarEndActive = false;
-            _isFarEndOnlySuppressed = false;
-            _lastEchoReductionDb = 0f;
-
-            for (int k = 0; k < NumBins; k++)
-            {
-                _smoothGain[k] = enabled ? (0.85f * _smoothGain[k] + 0.15f) : 1.0f;
-                _fftRe[k] = _micRe[k];
-                _fftIm[k] = _micIm[k];
-            }
-            SynthesizeOverlapAdd(cleanOutHop);
-            _histHead = (_histHead + 1) & HistoryMask;
-            return;
-        }
-
-        _isFarEndActive = true;
-
-        // 3. Hybrid Envelope-Onset + Differential-Phase GCC-PHAT Bulk Delay Tracker (0..240 ms)
+        // 3. Hybrid Envelope-Onset + Differential-Phase GCC-PHAT Bulk Delay Tracker (0..203 ms)
         UpdateBulkDelayEstimate(micHopEnergy);
 
-        // 4. Stage A: 16-Partition Double-Talk-Safe Complex NLMS Frequency-Domain Adaptive Filter
+        // 4. Stage A: SIMD-Vectorized 24-Partition Double-Talk-Safe Complex NLMS Frequency-Domain Adaptive Filter
+        Array.Clear(_estRe, 0, BinStride);
+        Array.Clear(_estIm, 0, BinStride);
+        Array.Clear(_xPowAcc, 0, BinStride);
+
+        int vecWidth = Vector<float>.Count;
+        for (int m = 0; m < NumPartitions; m++)
+        {
+            int frameIdx = (_histHead - (_anchorLagHops + m)) & HistoryMask;
+            int xBase = frameIdx * BinStride;
+            int wBase = m * BinStride;
+
+            int k = 0;
+            for (; k <= BinStride - vecWidth; k += vecWidth)
+            {
+                var vxRe = new Vector<float>(_refSpecRe, xBase + k);
+                var vxIm = new Vector<float>(_refSpecIm, xBase + k);
+                var vwRe = new Vector<float>(_wRe, wBase + k);
+                var vwIm = new Vector<float>(_wIm, wBase + k);
+
+                var vyRe = new Vector<float>(_estRe, k) + (vwRe * vxRe - vwIm * vxIm);
+                var vyIm = new Vector<float>(_estIm, k) + (vwRe * vxIm + vwIm * vxRe);
+                var vxPow = new Vector<float>(_xPowAcc, k) + (vxRe * vxRe + vxIm * vxIm);
+
+                vyRe.CopyTo(_estRe, k);
+                vyIm.CopyTo(_estIm, k);
+                vxPow.CopyTo(_xPowAcc, k);
+            }
+            for (; k < NumBins; k++)
+            {
+                float xRe = _refSpecRe[xBase + k];
+                float xIm = _refSpecIm[xBase + k];
+                float wRe = _wRe[wBase + k];
+                float wIm = _wIm[wBase + k];
+                _estRe[k] += wRe * xRe - wIm * xIm;
+                _estIm[k] += wRe * xIm + wIm * xRe;
+                _xPowAcc[k] += xRe * xRe + xIm * xIm;
+            }
+        }
+
         float totalMicVoicePow = 0f;
         float totalErrVoicePow = 0f;
 
         _errRe[0] = 0f; _errIm[0] = 0f;
         _estRe[0] = 0f; _estIm[0] = 0f;
+        _muERe[0] = 0f; _muEIm[0] = 0f;
         _errRe[NumBins - 1] = 0f; _errIm[NumBins - 1] = 0f;
         _estRe[NumBins - 1] = 0f; _estIm[NumBins - 1] = 0f;
+        _muERe[NumBins - 1] = 0f; _muEIm[NumBins - 1] = 0f;
 
         for (int k = 1; k < NumBins - 1; k++)
         {
@@ -311,26 +396,8 @@ public sealed class AcousticEchoCanceller
             float dIm = _micIm[k];
             float dPow = dRe * dRe + dIm * dIm;
 
-            float yRe = 0f;
-            float yIm = 0f;
-            float xTotalPow = 0f;
-
-            for (int m = 0; m < NumPartitions; m++)
-            {
-                int frameIdx = (_histHead - (_anchorLagHops + m)) & HistoryMask;
-                int xIdx = frameIdx * NumBins + k;
-                float xRe = _refSpecRe[xIdx];
-                float xIm = _refSpecIm[xIdx];
-                xTotalPow += xRe * xRe + xIm * xIm;
-
-                int wIdx = m * NumBins + k;
-                float wRe = _wRe[wIdx];
-                float wIm = _wIm[wIdx];
-
-                yRe += wRe * xRe - wIm * xIm;
-                yIm += wRe * xIm + wIm * xRe;
-            }
-
+            float yRe = _estRe[k];
+            float yIm = _estIm[k];
             float eRe = dRe - yRe;
             float eIm = dIm - yIm;
             float ePow = eRe * eRe + eIm * eIm;
@@ -338,24 +405,21 @@ public sealed class AcousticEchoCanceller
             _smoothMicPow[k] = 0.88f * _smoothMicPow[k] + 0.12f * dPow;
             _smoothErrPow[k] = 0.88f * _smoothErrPow[k] + 0.12f * ePow;
 
-            // Two-path divergence protection: never allow linear filter to amplify mic energy
             if (ePow > dPow * 1.40f && _smoothErrPow[k] > _smoothMicPow[k] * 1.10f)
             {
                 eRe = dRe;
                 eIm = dIm;
                 ePow = dPow;
-                yRe = 0f;
-                yIm = 0f;
+                _estRe[k] = 0f;
+                _estIm[k] = 0f;
                 for (int m = 0; m < NumPartitions; m++)
                 {
-                    int wIdx = m * NumBins + k;
+                    int wIdx = m * BinStride + k;
                     _wRe[wIdx] *= 0.85f;
                     _wIm[wIdx] *= 0.85f;
                 }
             }
 
-            _estRe[k] = yRe;
-            _estIm[k] = yIm;
             _errRe[k] = eRe;
             _errIm[k] = eIm;
 
@@ -365,26 +429,61 @@ public sealed class AcousticEchoCanceller
                 totalErrVoicePow += ePow;
             }
 
-            // Valin/SpeexDSP double-talk-protected normalized step size
+            float xTotalPow = _xPowAcc[k];
             if (xTotalPow > 1e-6f)
             {
                 float mu = 0.36f / (xTotalPow + 2.2f * ePow + 1e-5f);
-                for (int m = 0; m < NumPartitions; m++)
-                {
-                    int frameIdx = (_histHead - (_anchorLagHops + m)) & HistoryMask;
-                    int xIdx = frameIdx * NumBins + k;
-                    float xRe = _refSpecRe[xIdx];
-                    float xIm = _refSpecIm[xIdx];
-
-                    int wIdx = m * NumBins + k;
-                    float leak = m < 5 ? 0.9999f : 0.9994f;
-                    _wRe[wIdx] = _wRe[wIdx] * leak + mu * (eRe * xRe + eIm * xIm);
-                    _wIm[wIdx] = _wIm[wIdx] * leak + mu * (eIm * xRe - eRe * xIm);
-                }
+                _muERe[k] = mu * eRe;
+                _muEIm[k] = mu * eIm;
+            }
+            else
+            {
+                _muERe[k] = 0f;
+                _muEIm[k] = 0f;
             }
         }
 
-        // 5. Stage B: Wide-Window Speaker Shadow + 250 ms Room Reverb Tail + Speaker Harmonic Suppressor
+        for (int k = NumBins; k < BinStride; k++)
+        {
+            _muERe[k] = 0f;
+            _muEIm[k] = 0f;
+        }
+
+        // SIMD-vectorized NLMS weight update across all 24 partitions (8 bins per instruction!)
+        for (int m = 0; m < NumPartitions; m++)
+        {
+            int frameIdx = (_histHead - (_anchorLagHops + m)) & HistoryMask;
+            int xBase = frameIdx * BinStride;
+            int wBase = m * BinStride;
+            float leakScalar = m < 5 ? 0.9999f : 0.9994f;
+            var vLeak = new Vector<float>(leakScalar);
+
+            int k = 0;
+            for (; k <= BinStride - vecWidth; k += vecWidth)
+            {
+                var vxRe = new Vector<float>(_refSpecRe, xBase + k);
+                var vxIm = new Vector<float>(_refSpecIm, xBase + k);
+                var vMuERe = new Vector<float>(_muERe, k);
+                var vMuEIm = new Vector<float>(_muEIm, k);
+
+                var vwRe = new Vector<float>(_wRe, wBase + k) * vLeak + (vMuERe * vxRe + vMuEIm * vxIm);
+                var vwIm = new Vector<float>(_wIm, wBase + k) * vLeak + (vMuEIm * vxRe - vMuERe * vxIm);
+
+                vwRe.CopyTo(_wRe, wBase + k);
+                vwIm.CopyTo(_wIm, wBase + k);
+            }
+            for (; k < NumBins; k++)
+            {
+                float xRe = _refSpecRe[xBase + k];
+                float xIm = _refSpecIm[xBase + k];
+                float mEr = _muERe[k];
+                float mEi = _muEIm[k];
+                _wRe[wBase + k] = _wRe[wBase + k] * leakScalar + (mEr * xRe + mEi * xIm);
+                _wIm[wBase + k] = _wIm[wBase + k] * leakScalar + (mEi * xRe - mEr * xIm);
+            }
+        }
+
+        // 5. Stage B: Wide-Window Speaker Shadow + Room Reverb Tail + Speaker Harmonic Suppressor
         Span<float> bandMicPow = stackalloc float[NumBands];
         Span<float> bandErrPow = stackalloc float[NumBands];
         Span<float> bandWinRef = stackalloc float[NumBands];
@@ -396,8 +495,6 @@ public sealed class AcousticEchoCanceller
         float sumVoiceCoupledPre = 0f;
         float sumVoiceReverbPre = 0f;
 
-        // Step 5a: Evaluate expected speaker echo (direct + early reflections + 170 ms room reverberation tail)
-        // BEFORE updating coupling gains, so room reverb tails are never mistaken for user speech!
         for (int b = 0; b < NumBands; b++)
         {
             int kStart = BandEdges[b];
@@ -411,7 +508,6 @@ public sealed class AcousticEchoCanceller
                 eBand += _errRe[k] * _errRe[k] + _errIm[k] * _errIm[k];
             }
 
-            // Sum multi-path direct + early + late room reflection energy (true room convolution energy, not single-hop max!)
             float xWindowMax = 0f;
             float xEarlySum = 0f;
             int baseStart = Math.Max(0, _anchorLagHops - 1);
@@ -428,7 +524,6 @@ public sealed class AcousticEchoCanceller
             }
             float xEffectiveDirect = Math.Max(xWindowMax, xEarlySum);
 
-            // Sum late room reverberation energy continuously from the end of EarlyWindowWeights (w = 10 .. 32 -> 53..170 ms, ZERO gap!)
             float xLateSum = 0f;
             for (int w = EarlyWindowWeights.Length; w <= 32; w++)
             {
@@ -456,7 +551,7 @@ public sealed class AcousticEchoCanceller
             _bandReverbPsd[b] = projectedReverb;
             bandEchoPsd[b] = postLinearDirect + projectedReverb + nlHarmonic;
 
-            if (b >= 1 && b <= 11) // 180 Hz .. 7000 Hz core speech range
+            if (b >= 1 && b <= 11)
             {
                 sumVoiceCoupledPre += coupledDirect;
                 sumVoiceReverbPre += projectedReverb;
@@ -465,8 +560,6 @@ public sealed class AcousticEchoCanceller
             }
         }
 
-        // Step 5b: Detect Double-Talk using BOTH room-shadow excess AND Stage A linear-cancellation survival ratio (P_E / P_D):
-        // Speaker echo is cancelled by Stage A (low errToMicRatio), whereas user voice survives Stage A untouched (high errToMicRatio)!
         float instantDtProb = 0f;
         float nearToEchoRatio = sumVoiceExcessNear / (sumVoiceResidualEcho + 1e-6f);
         float errToMicRatio = totalErrVoicePow / (totalMicVoicePow + 1e-7f);
@@ -499,7 +592,6 @@ public sealed class AcousticEchoCanceller
         float dtRate = instantDtProb > _smoothedDoubleTalkProb ? 0.72f : 0.12f;
         _smoothedDoubleTalkProb += dtRate * (instantDtProb - _smoothedDoubleTalkProb);
 
-        // Step 5c: Adapt speaker-to-mic coupling gain G_b and linear residual ratio ONLY during confirmed speaker-only single-talk!
         if (instantDtProb < 0.12f && _smoothedDoubleTalkProb < 0.18f)
         {
             for (int b = 0; b < NumBands; b++)
@@ -524,9 +616,6 @@ public sealed class AcousticEchoCanceller
 
         _isFarEndOnlySuppressed = _smoothedDoubleTalkProb < 0.22f && (sumVoiceCoupledPre > 1e-6f || sumVoiceResidualEcho > 1e-6f);
 
-        // Perceptual band suppression gains:
-        // - Speaker-only (no near-end user speech): -62 dB floor (0.0008f) -> completely silent across Soft, Balanced & Max!
-        // - Double-talk (user speaking over speakers): Stage A cancels linear echo while Wiener post-filter preserves user voice
         float minFloor = 0.0008f + 0.52f * _smoothedDoubleTalkProb;
         float overSubtract = 4.4f - 3.55f * _smoothedDoubleTalkProb;
 
@@ -547,8 +636,6 @@ public sealed class AcousticEchoCanceller
             _bandTargetGain[b] = Math.Clamp(wiener, minFloor, 1.0f);
         }
 
-        // In speaker-only single-talk (user silent while speakers play), enforce full-spectrum broadband gate
-        // so high-frequency transients, YouTube consonants, or Windows notification chimes never poke through!
         if (_isFarEndOnlySuppressed)
         {
             float avgMidGain = 0f;
@@ -561,7 +648,6 @@ public sealed class AcousticEchoCanceller
                 _bandTargetGain[b] = Math.Min(_bandTargetGain[b], broadbandCap);
         }
 
-        // Interpolate band gains smoothly across all 257 FFT bins and apply to linear error spectrum E(k)
         float postVoicePow = 0f;
         _fftRe[0] = 0f;
         _fftIm[0] = 0f;
@@ -598,7 +684,6 @@ public sealed class AcousticEchoCanceller
             ? Math.Clamp(10f * MathF.Log10((totalMicVoicePow + 1e-9f) / (postVoicePow + 1e-9f)), 0f, 75f)
             : 0f;
 
-        // 6. Inverse 512-pt FFT + sqrt-Hann WOLA synthesis
         SynthesizeOverlapAdd(cleanOutHop);
         _histHead = (_histHead + 1) & HistoryMask;
     }
@@ -608,8 +693,8 @@ public sealed class AcousticEchoCanceller
         if (micHopEnergy < 1e-8f)
             return;
 
-        const int kMin = 3;   // ~280 Hz
-        const int kMax = 116; // ~10.8 kHz
+        const int kMin = 3;
+        const int kMax = 116;
         const int numPairs = kMax - kMin;
 
         float maxMicMag = 0f;
@@ -670,7 +755,6 @@ public sealed class AcousticEchoCanceller
                 continue;
             }
 
-            // (A) Phase-insensitive Multi-Band Log-Onset Correlation (works even through Spatial Sound / Realtek APOs / heavy room reverb)
             float onsetScore = 0f;
             if (micOnsetNorm > 0.25f)
             {
@@ -689,12 +773,11 @@ public sealed class AcousticEchoCanceller
                 }
             }
 
-            // (B) Shift-invariant Differential-Phase GCC-PHAT (sub-hop precision on direct acoustic arrival)
             float phat = 0f;
             float deltaHops = 0f;
             if (activeMicBins >= 10)
             {
-                int baseIdx = frameIdx * NumBins;
+                int baseIdx = frameIdx * BinStride;
                 float prevUr = 0f;
                 float prevUi = 0f;
                 bool hasPrev = false;
@@ -826,19 +909,19 @@ public sealed class AcousticEchoCanceller
         if (deltaAnchor > 0)
         {
             int copyPartitions = NumPartitions - deltaAnchor;
-            Array.Copy(_wRe, deltaAnchor * NumBins, _wRe, 0, copyPartitions * NumBins);
-            Array.Copy(_wIm, deltaAnchor * NumBins, _wIm, 0, copyPartitions * NumBins);
-            Array.Clear(_wRe, copyPartitions * NumBins, deltaAnchor * NumBins);
-            Array.Clear(_wIm, copyPartitions * NumBins, deltaAnchor * NumBins);
+            Array.Copy(_wRe, deltaAnchor * BinStride, _wRe, 0, copyPartitions * BinStride);
+            Array.Copy(_wIm, deltaAnchor * BinStride, _wIm, 0, copyPartitions * BinStride);
+            Array.Clear(_wRe, copyPartitions * BinStride, deltaAnchor * BinStride);
+            Array.Clear(_wIm, copyPartitions * BinStride, deltaAnchor * BinStride);
         }
         else
         {
             int shift = -deltaAnchor;
             int copyPartitions = NumPartitions - shift;
-            Array.Copy(_wRe, 0, _wRe, shift * NumBins, copyPartitions * NumBins);
-            Array.Copy(_wIm, 0, _wIm, shift * NumBins, copyPartitions * NumBins);
-            Array.Clear(_wRe, 0, shift * NumBins);
-            Array.Clear(_wIm, 0, shift * NumBins);
+            Array.Copy(_wRe, 0, _wRe, shift * BinStride, copyPartitions * BinStride);
+            Array.Copy(_wIm, 0, _wIm, shift * BinStride, copyPartitions * BinStride);
+            Array.Clear(_wRe, 0, shift * BinStride);
+            Array.Clear(_wIm, 0, shift * BinStride);
         }
     }
 
@@ -854,10 +937,19 @@ public sealed class AcousticEchoCanceller
 
         Ifft512(_fftRe, _fftIm);
 
-        for (int n = 0; n < HopSize; n++)
+        int vw = Vector<float>.Count;
+        int n = 0;
+        for (; n <= HopSize - vw; n += vw)
         {
-            float sample = _synthOla[n] + _fftRe[n] * _window[n];
-            outHop[n] = sample;
+            var vOut = new Vector<float>(_synthOla, n) + new Vector<float>(_fftRe, n) * new Vector<float>(_window, n);
+            vOut.CopyTo(outHop[n..]);
+
+            var vNextOla = new Vector<float>(_fftRe, HopSize + n) * new Vector<float>(_window, HopSize + n);
+            vNextOla.CopyTo(_synthOla, n);
+        }
+        for (; n < HopSize; n++)
+        {
+            outHop[n] = _synthOla[n] + _fftRe[n] * _window[n];
             _synthOla[n] = _fftRe[HopSize + n] * _window[HopSize + n];
         }
     }

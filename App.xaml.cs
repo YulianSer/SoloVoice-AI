@@ -239,7 +239,7 @@ public partial class App : System.Windows.Application
             }
             Log($"[SoloVoice v2 Check] Capture devices: {captures.Count}, Render devices: {renders.Count}, WatcherRegistered={watcher.IsRegistered}, PerAppPolicySupported={perAppPolicyOk}, RawMicAppFilter=OK");
 
-            GitHubAutoUpdater.TryParseTagVersion("v1.0.13", out var vOld, out _);
+            GitHubAutoUpdater.TryParseTagVersion("v1.0.14", out var vOld, out _);
             GitHubAutoUpdater.TryParseTagVersion("v1.0.99", out var vNew, out _);
             bool verOk = vOld < GitHubAutoUpdater.CurrentNormalizedVersion && vNew > GitHubAutoUpdater.CurrentNormalizedVersion;
 
@@ -641,10 +641,12 @@ public partial class App : System.Windows.Application
                 return 3;
             }
 
-            // 2. Benchmark real-time streaming speed over 1.0 second of audio (187.5 hops = 48,000 samples)
+            // 2. Benchmark real-time streaming speed & heap allocations over 1.0 second of audio (exact 188 hops = 48,128 samples)
+            long allocBefore = 0;
             long t0 = Stopwatch.GetTimestamp();
             for (int hop = 0; hop < 188; hop++)
             {
+                if (hop == 1) allocBefore = GC.GetAllocatedBytesForCurrentThread();
                 for (int n = 0; n < 256; n++)
                 {
                     phase += 2.0 * Math.PI * 130.0 / 48000.0;
@@ -653,9 +655,14 @@ public partial class App : System.Windows.Application
                 proc.Process(inBuf, outBuf, 0.5f, 16f);
             }
             long elapsedTicks = Stopwatch.GetTimestamp() - t0;
+            long allocBytesPerSec = GC.GetAllocatedBytesForCurrentThread() - allocBefore;
             double cpuMs = elapsedTicks * 1000.0 / Stopwatch.Frequency;
             double rtf = cpuMs / 1000.0;
-            Log($"[SoloVoice v2 Check] Streaming 1000 ms audio took {cpuMs:F1} ms wall time (RTF={rtf:F3}, ~{rtf * 100.0 / Environment.ProcessorCount:F2}% total CPU)");
+            GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+            using var currentProc = Process.GetCurrentProcess();
+            long steadyWorkingSetMb = currentProc.WorkingSet64 / (1024 * 1024);
+            long steadyPrivateMb = currentProc.PrivateMemorySize64 / (1024 * 1024);
+            Log($"[SoloVoice v2 Check] Streaming 1000 ms audio took {cpuMs:F1} ms wall time (RTF={rtf:F3}, ~{rtf * 100.0 / Environment.ProcessorCount:F2}% total CPU) | AudioHeapAlloc={allocBytesPerSec} B/s | SteadyRAM: WS={steadyWorkingSetMb} MB, Priv={steadyPrivateMb} MB");
             Log($"[SoloVoice v2 Check] Output={proc.Telemetry.OutputDb:F1} dBFS, NeuralActive={proc.Telemetry.IsNeuralTseActive}");
 
             // 3. Verify full pipeline speaker suppression across ALL 3 modes (Soft, Balanced, Maximum) when setting is ON,

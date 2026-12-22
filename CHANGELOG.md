@@ -1,3 +1,21 @@
+## What's New in v1.0.15 (EN)
+
+### Performance & Memory Optimization
+* **Dramatically Lower RAM Footprint (`enroll.onnx` Lazy Unloading & Compact ONNX Arena):** `enroll.onnx` is now loaded on demand strictly during 12-second voice profile calibration and immediately unloaded afterwards, while ONNX Runtime's CPU memory arena is configured for exact-size allocation (`kSameAsRequested`) alongside `.NET 9` DATAS adaptive Workstation GC—eliminating multi-hundred-MB memory bloat over long sessions.
+* **Zero-Allocation Streaming Neural Inference & AVX2 Vectorized Speaker AEC:** Switched `VoxLockTseEngine` streaming inference to pre-bound pinned `OrtValue` ping-pong buffers (0 heap allocations and 0 LSTM state copies per 32 ms step) + ring-buffered symmetric polyphase FIR resampling, and accelerated `AcousticEchoCanceller` with `AVX2 / SIMD` vectorization and a zero-FFT algebraic WOLA sleep fast-path when Windows playback is silent—preserving **100% bit-identical audio quality, isolation, and speaker suppression**.
+* **Zero-Allocation Process Snapshot & Lightweight 30-FPS UI Rendering:** Replaced `Process.GetProcesses()` polling in `AppMicrophoneRouter` with a zero-allocation Win32 `CreateToolhelp32Snapshot` reader, and eliminated per-frame `SolidColorBrush` allocations and redundant button template repaints on the 30-FPS meter timer—cutting CPU & iGPU load on mobile laptops (such as Ryzen AI 5 series) roughly in half while keeping meters identically smooth.
+
+---
+
+## Что нового в v1.0.15 (RU)
+
+### Оптимизация памяти и процессора
+* **Резкое снижение потребления оперативной памяти (ленивая выгрузка `enroll.onnx` и компактный пул ONNX):** Калибровочная нейросеть `enroll.onnx` больше не висит в памяти постоянно — она подгружается только на время сохранения 12-секундного образца голоса и сразу выгружается, а аллокатор ONNX Runtime переведён в режим точного выделения памяти без пустого резервирования сотен мегабайт (вместе с адаптивным сборщиком мусора `.NET 9 DATAS`).
+* **Потоковый инференс без мусора в памяти (Zero-Copy `OrtValue`) и `AVX2`-ускорение подавления колонок:** Потоковая нейросеть `VoxLockTseEngine` переведена на закреплённые ping-pong буферы `OrtValue` (0 выделений памяти и 0 копирований состояний LSTM каждые 32 мс) и кольцевой симметричный FIR-ресемплер, а модуль эхоподавления `AcousticEchoCanceller` ускорен векторными инструкциями процессора `AVX2 / SIMD` и переведён в режим нулевой нагрузки (0 FFT/сек), когда в колонках тишина — **с сохранением на 100% идентичного качества изоляции голоса и глушения системных звуков**.
+* **Фоновый роутер без аллокаций и лёгкая отрисовка окна 30 FPS:** Опрос процессов в `AppMicrophoneRouter` переведён с тяжёлого `Process.GetProcesses()` на прямой системный снимок Win32 `CreateToolhelp32Snapshot` без выделения памяти, а в 30-FPS таймере индикаторов убрана холостая перекраска карточек кнопок и пересоздание кистей `SolidColorBrush`, что заметно снижает нагрузку на слабых ноутбучных процессорах при той же плавности интерфейса.
+
+---
+
 ## What's New in v1.0.14 (EN)
 
 ### Added

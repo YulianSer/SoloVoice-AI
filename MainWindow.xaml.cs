@@ -1542,6 +1542,40 @@ public partial class MainWindow : Window
         }
     }
 
+    // Pre-frozen brushes for zero-allocation 30-FPS UI rendering (avoids WPF Freezable & DirectX render churn on mobile APUs)
+    private static readonly SolidColorBrush BrushWhite = CreateFrozenBrush(255, 255, 255);
+    private static readonly SolidColorBrush BrushEmerald = CreateFrozenBrush(16, 185, 129);
+    private static readonly SolidColorBrush BrushRose = CreateFrozenBrush(244, 63, 94);
+    private static readonly SolidColorBrush BrushAmber = CreateFrozenBrush(245, 158, 11);
+    private static readonly SolidColorBrush BrushSky = CreateFrozenBrush(56, 189, 248);
+    private static readonly SolidColorBrush BrushSlate = CreateFrozenBrush(148, 163, 184);
+    private static readonly SolidColorBrush BrushStandby = CreateFrozenBrush(100, 116, 139);
+    private static readonly SolidColorBrush BrushSlateBorder = CreateFrozenBrush(71, 85, 105);
+    private static readonly SolidColorBrush BrushPowerOnBg = CreateFrozenBrush(15, 46, 38);
+    private static readonly SolidColorBrush BrushPowerOffBg = CreateFrozenBrush(26, 32, 46);
+    private static readonly SolidColorBrush BrushVcOnBg = CreateFrozenBrush(42, 24, 78);
+    private static readonly SolidColorBrush BrushVcOnBorder = CreateFrozenBrush(139, 92, 246);
+    private static readonly SolidColorBrush BrushVcOffBg = CreateFrozenBrush(24, 31, 46);
+
+    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    private double _lastInMeterWidth = -1;
+    private double _lastSupMeterWidth = -1;
+    private double _lastSupPeakLeft = -1;
+    private double _lastOutMeterWidth = -1;
+    private int _lastInDbRounded = int.MinValue;
+    private int _lastOutDbRounded = int.MinValue;
+    private string _lastPerfBadge = "";
+    private string _lastAiAgcBadge = "";
+    private string _lastSupStatusText = "";
+    private string _lastLiveStateText = "";
+    private SolidColorBrush? _lastLiveDotBrush;
+
     private void UpdateMasterPowerVisuals()
     {
         MasterToggleButton.ApplyTemplate();
@@ -1554,33 +1588,35 @@ public partial class MainWindow : Window
         {
             if (bd != null)
             {
-                bd.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(15, 46, 38));
-                bd.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(16, 185, 129));
+                bd.Background = BrushPowerOnBg;
+                bd.BorderBrush = BrushEmerald;
             }
-            if (dot != null) dot.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(16, 185, 129));
+            if (dot != null) dot.Background = BrushEmerald;
             if (title != null) title.Text = Loc.Get("pwr_on_title");
             if (sub != null)
             {
                 sub.Text = _enrollment.IsEnrolled ? Loc.Get("pwr_on_sub") : Loc.Get("pwr_need_prof");
-                sub.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 255, 255));
+                sub.Foreground = BrushWhite;
             }
-            if (_trayIcon != null && _iconActive != null) _trayIcon.Icon = _iconActive;
+            if (_trayIcon != null && _iconActive != null && !ReferenceEquals(_trayIcon.Icon, _iconActive))
+                _trayIcon.Icon = _iconActive;
         }
         else
         {
             if (bd != null)
             {
-                bd.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(26, 32, 46));
-                bd.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(71, 85, 105));
+                bd.Background = BrushPowerOffBg;
+                bd.BorderBrush = BrushSlateBorder;
             }
-            if (dot != null) dot.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(71, 85, 105));
+            if (dot != null) dot.Background = BrushSlateBorder;
             if (title != null) title.Text = Loc.Get("pwr_off_title");
             if (sub != null)
             {
                 sub.Text = Loc.Get("pwr_off_sub");
-                sub.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 255, 255));
+                sub.Foreground = BrushWhite;
             }
-            if (_trayIcon != null && _iconPaused != null) _trayIcon.Icon = _iconPaused;
+            if (_trayIcon != null && _iconPaused != null && !ReferenceEquals(_trayIcon.Icon, _iconPaused))
+                _trayIcon.Icon = _iconPaused;
         }
     }
 
@@ -1619,8 +1655,8 @@ public partial class MainWindow : Window
         {
             if (bd != null)
             {
-                bd.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(42, 24, 78));
-                bd.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(139, 92, 246));
+                bd.Background = BrushVcOnBg;
+                bd.BorderBrush = BrushVcOnBorder;
             }
             string activeName = GetActiveVoicePresetDisplayName();
             if (title != null) title.Text = Loc.Fmt("vc_on_title", activeName);
@@ -1630,8 +1666,8 @@ public partial class MainWindow : Window
         {
             if (bd != null)
             {
-                bd.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(24, 31, 46));
-                bd.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(71, 85, 105));
+                bd.Background = BrushVcOffBg;
+                bd.BorderBrush = BrushSlateBorder;
             }
             if (title != null) title.Text = Loc.Get("vc_off_title");
             if (sub != null) sub.Text = Loc.Get("vc_off_sub");
@@ -1643,79 +1679,134 @@ public partial class MainWindow : Window
         if (WindowState == WindowState.Minimized || !IsVisible)
             return;
 
-        UpdateMasterPowerVisuals();
-        UpdateVoiceChangerVisuals();
-
         var tel = _audioEngine.Processor.Telemetry;
-        PerfBadgeText.Text = $"{Loc.Get("cpu_lbl")}: {tel.CpuUsagePercent:F1}%  •  {Loc.Get("lat_lbl")}: ~{tel.LatencyMs:F0} {Loc.Get("ms_lbl")}";
+        string perfText = $"{Loc.Get("cpu_lbl")}: {tel.CpuUsagePercent:F1}%  •  {Loc.Get("lat_lbl")}: ~{tel.LatencyMs:F0} {Loc.Get("ms_lbl")}";
+        if (perfText != _lastPerfBadge)
+        {
+            _lastPerfBadge = perfText;
+            PerfBadgeText.Text = perfText;
+        }
 
         static double DbToFraction(float db) => Math.Clamp((db + 65.0) / 65.0, 0.0, 1.0);
 
         double inW = InputMeterTrack.ActualWidth;
         if (inW > 10)
-            InputMeterFill.Width = inW * DbToFraction(tel.InputDb);
+        {
+            double newInW = inW * DbToFraction(tel.InputDb);
+            if (Math.Abs(newInW - _lastInMeterWidth) >= 0.25)
+            {
+                _lastInMeterWidth = newInW;
+                InputMeterFill.Width = newInW;
+            }
+        }
 
         double supW = SuppressedMeterTrack.ActualWidth;
         if (supW > 10)
         {
-            SuppressedMeterFill.Width = supW * DbToFraction(tel.SuppressedOtherDb);
-            SuppressedPeakMarker.Margin = new Thickness(Math.Clamp(supW * DbToFraction(tel.SuppressedPeakDb) - 1.0, 0, supW - 3), 0, 0, 0);
+            double newSupW = supW * DbToFraction(tel.SuppressedOtherDb);
+            if (Math.Abs(newSupW - _lastSupMeterWidth) >= 0.25)
+            {
+                _lastSupMeterWidth = newSupW;
+                SuppressedMeterFill.Width = newSupW;
+            }
+            double peakLeft = Math.Clamp(supW * DbToFraction(tel.SuppressedPeakDb) - 1.0, 0, supW - 3);
+            if (Math.Abs(peakLeft - _lastSupPeakLeft) >= 0.25)
+            {
+                _lastSupPeakLeft = peakLeft;
+                SuppressedPeakMarker.Margin = new Thickness(peakLeft, 0, 0, 0);
+            }
         }
 
         double outW = OutputMeterTrack.ActualWidth;
         if (outW > 10)
-            OutputMeterFill.Width = outW * DbToFraction(tel.OutputDb);
+        {
+            double newOutW = outW * DbToFraction(tel.OutputDb);
+            if (Math.Abs(newOutW - _lastOutMeterWidth) >= 0.25)
+            {
+                _lastOutMeterWidth = newOutW;
+                OutputMeterFill.Width = newOutW;
+            }
+        }
 
-        InputDbText.Text = $"{tel.InputDb:F0} dB";
-        OutputDbText.Text = tel.OutputDb <= -64f ? "-∞" : $"{tel.OutputDb:F0} dB";
+        int inDbInt = (int)MathF.Round(tel.InputDb);
+        if (inDbInt != _lastInDbRounded)
+        {
+            _lastInDbRounded = inDbInt;
+            InputDbText.Text = $"{inDbInt} dB";
+        }
+
+        int outDbInt = tel.OutputDb <= -64f ? -999 : (int)MathF.Round(tel.OutputDb);
+        if (outDbInt != _lastOutDbRounded)
+        {
+            _lastOutDbRounded = outDbInt;
+            OutputDbText.Text = outDbInt == -999 ? "-∞" : $"{outDbInt} dB";
+        }
 
         string engineLabel = tel.IsNeuralTseActive
             ? (tel.IsRnNoiseActive ? "AI TSE + RNNoise" : "AI TSE: ON")
             : (_enrollment.IsEnrolled ? Loc.Get("ai_paused") : Loc.Get("no_profile"));
         string sign = tel.AgcGainDb >= 0 ? "+" : "";
-        AiAgcBadgeText.Text = $"{engineLabel}  •  AGC: {sign}{tel.AgcGainDb:F1} dB";
-
-        SuppressedStatusText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 255, 255));
-        if (tel.IsOtherVoiceSuppressed)
+        string aiBadge = $"{engineLabel}  •  AGC: {sign}{tel.AgcGainDb:F1} dB";
+        if (aiBadge != _lastAiAgcBadge)
         {
-            SuppressedStatusText.Text = Loc.Fmt("sup_active", tel.SuppressionReductionDb, tel.SuppressedOtherDb);
-        }
-        else
-        {
-            SuppressedStatusText.Text = tel.SuppressedOtherDb > -52f
-                ? Loc.Fmt("sup_amb", tel.SuppressedOtherDb)
-                : Loc.Get("sup_clean");
+            _lastAiAgcBadge = aiBadge;
+            AiAgcBadgeText.Text = aiBadge;
         }
 
+        if (!ReferenceEquals(SuppressedStatusText.Foreground, BrushWhite))
+            SuppressedStatusText.Foreground = BrushWhite;
+
+        string supText = tel.IsOtherVoiceSuppressed
+            ? Loc.Fmt("sup_active", tel.SuppressionReductionDb, tel.SuppressedOtherDb)
+            : (tel.SuppressedOtherDb > -52f ? Loc.Fmt("sup_amb", tel.SuppressedOtherDb) : Loc.Get("sup_clean"));
+        if (supText != _lastSupStatusText)
+        {
+            _lastSupStatusText = supText;
+            SuppressedStatusText.Text = supText;
+        }
+
+        SolidColorBrush dotBrush;
+        string stateText;
         if (!string.IsNullOrEmpty(_audioEngine.ActiveError))
         {
-            LiveStateDot.Fill = new SolidColorBrush(System.Windows.Media.Color.FromRgb(244, 63, 94));
-            LiveStateText.Text = _audioEngine.ActiveError;
+            dotBrush = BrushRose;
+            stateText = _audioEngine.ActiveError;
         }
         else if (!_settings.FilterEnabled)
         {
-            LiveStateDot.Fill = new SolidColorBrush(System.Windows.Media.Color.FromRgb(148, 163, 184));
-            LiveStateText.Text = Loc.Get("st_paused");
+            dotBrush = BrushSlate;
+            stateText = Loc.Get("st_paused");
         }
         else if (!_enrollment.IsEnrolled)
         {
-            LiveStateDot.Fill = new SolidColorBrush(System.Windows.Media.Color.FromRgb(245, 158, 11));
-            LiveStateText.Text = Loc.Get("st_need_enr");
+            dotBrush = BrushAmber;
+            stateText = Loc.Get("st_need_enr");
         }
         else if (tel.IsUserSpeaking)
         {
-            LiveStateDot.Fill = new SolidColorBrush(System.Windows.Media.Color.FromRgb(16, 185, 129));
-            LiveStateText.Text = Loc.Get("st_speaking");
+            dotBrush = BrushEmerald;
+            stateText = Loc.Get("st_speaking");
         }
         else if (tel.IsOtherVoiceSuppressed)
         {
-            LiveStateDot.Fill = new SolidColorBrush(System.Windows.Media.Color.FromRgb(56, 189, 248));
-            LiveStateText.Text = Loc.Get("st_suppressed");
+            dotBrush = BrushSky;
+            stateText = Loc.Get("st_suppressed");
         }
         else
         {
-            LiveStateDot.Fill = new SolidColorBrush(System.Windows.Media.Color.FromRgb(100, 116, 139));
-            LiveStateText.Text = Loc.Get("st_standby");
+            dotBrush = BrushStandby;
+            stateText = Loc.Get("st_standby");
+        }
+
+        if (!ReferenceEquals(dotBrush, _lastLiveDotBrush))
+        {
+            _lastLiveDotBrush = dotBrush;
+            LiveStateDot.Fill = dotBrush;
+        }
+        if (stateText != _lastLiveStateText)
+        {
+            _lastLiveStateText = stateText;
+            LiveStateText.Text = stateText;
         }
 
         if (_audioEngine.Processor.IsRecordingEnrollment)
@@ -1761,6 +1852,15 @@ public partial class MainWindow : Window
             chrome.ResizeBorderThickness = isMax ? new Thickness(0) : new Thickness(6);
             chrome.CaptionHeight = isMax ? 57 : 44;
             chrome.CornerRadius = isMax ? new CornerRadius(0) : new CornerRadius(14);
+        }
+
+        if (WindowState == WindowState.Minimized)
+        {
+            _uiTimer.Stop();
+        }
+        else if (IsVisible && !_uiTimer.IsEnabled)
+        {
+            _uiTimer.Start();
         }
     }
 
@@ -1857,6 +1957,7 @@ public partial class MainWindow : Window
         _uiTimer.Stop();
         ShowInTaskbar = false;
         Hide();
+        GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
     }
 
     private void RestoreFromTray()
@@ -1865,6 +1966,8 @@ public partial class MainWindow : Window
         Show();
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;
+        UpdateMasterPowerVisuals();
+        UpdateVoiceChangerVisuals();
         Activate();
         _uiTimer.Start();
     }
@@ -2225,6 +2328,8 @@ public partial class MainWindow : Window
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
+        UpdateMasterPowerVisuals();
+        UpdateVoiceChangerVisuals();
         GitHubAutoUpdater.CleanupOldTempDownloads();
 
         if (!_hasStartedInitialUpdateCheck)

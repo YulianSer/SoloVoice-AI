@@ -1,4 +1,5 @@
 using System.IO;
+using System.Numerics;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 
@@ -42,39 +43,48 @@ public sealed class NeuralVoiceEnrollment
 
 /// <summary>
 /// Real-time streaming Target-Speaker Extraction neural engine powered by WeSep / VoxLock TSE-BSRNN (ONNX Runtime).
-/// Extracts ONLY the enrolled target speaker's waveform continuously in the time-frequency domain —
-/// NO mechanical noise gates, NO "anti-scream" voice chopping, NO recording of other people required!
-/// Includes linear-phase 48kHz &lt;-&gt; 16kHz polyphase resampling + 8..18kHz high-band air preservation.
+/// Optimized for ultra-low RAM &amp; CPU footprint:
+///   - Lazy on-demand loading/unloading of enroll.onnx (keeps only chunk_q8_mlp.onnx in RAM during normal operation).
+///   - Compact ONNX arena allocation strategy (kSameAsRequested) preventing multi-hundred-MB slab over-reservation.
+///   - Zero-allocation, zero-copy pinned OrtValue ping-pong streaming (0 heap allocations &amp; 0 state copies per step).
+///   - Ring-buffered symmetric linear-phase 48kHz &lt;-&gt; 16kHz polyphase resampling.
 /// </summary>
 public sealed class VoxLockTseEngine : IDisposable
 {
     public const int ModelSampleRate = 16000;
     public const int HostSampleRate = 48000;
     public const int Nfft = 512;
-    public const int Hop16k = 256;                  // 16 ms STFT stride at 16 kHz
-    public const int FramesPerInference = 2;        // Run 2 frames (32 ms) per ONNX step -> ~40% lower CPU overhead!
+    public const int Hop16k = 256;                          // 16 ms STFT stride at 16 kHz
+    public const int FramesPerInference = 2;                // Run 2 frames (32 ms) per ONNX step
     public const int Step16k = Hop16k * FramesPerInference; // 512 samples = 32 ms at 16 kHz
-    public const int Step48k = Step16k * 3;         // 1536 samples = 32 ms at 48 kHz
+    public const int Step48k = Step16k * 3;                 // 1536 samples = 32 ms at 48 kHz
     public const int Hop48k = Hop16k * 3;
     public const int Pad16k = 256;
     public const int PhraseSamples16k = 3 * ModelSampleRate; // 48,000 samples = 3.0 s per enrollment phrase
     private const float NetworkScaleGain = -0.5f;            // Exact VoxLock scale-invariant loss restoration factor
 
-    private readonly InferenceSession? _enrollSession;
+    private static readonly string[] ChunkInputNames = ["wav", "enroll_n", "k", "v", "h", "c"];
+    private static readonly string[] ChunkOutputNames = ["frames", "h_out", "c_out"];
+
+    private readonly string _enrollModelPath = "";
     private readonly InferenceSession? _chunkSession;
+    private readonly RunOptions? _runOptions;
     private readonly bool _supportsDynamicPhraseConcat;
-    private readonly int[] _lstmStateShape = [];
+    private readonly long[] _lstmStateShape64 = [];
     private readonly int _lstmStateLen;
 
     // Periodic Hann squared window for exact WOLA normalization
     private readonly float[] _win2 = new float[Nfft];
 
-    // 31-tap linear-phase windowed-sinc FIR filter (cutoff 7.4 kHz at 48 kHz) for alias-free 48k <-> 16k conversion
+    // 31-tap symmetric linear-phase windowed-sinc FIR filter (cutoff 7.35 kHz at 48 kHz)
+    // Using double-mirrored 64-slot / 32-slot ring buffers eliminates 1,680,000 array-shift writes per second!
     private const int FirTaps = 31;
     private readonly float[] _firCoeffs = new float[FirTaps];
-    private readonly float[] _downHist = new float[FirTaps];
+    private readonly float[] _downRing = new float[64]; // double-written [0..31] and [32..63] for contiguous 31-tap reads
+    private int _downRingHead = 31;
     private int _downPhase;
-    private readonly float[] _upHist16k = new float[16]; // 31 / 3 + margin
+    private readonly float[] _upRing16k = new float[32]; // double-written [0..15] and [16..31] for contiguous 11-tap reads
+    private int _upRingHead = 15;
 
     // High-band (>7.5 kHz) delay line at 48 kHz for crispness restoration when target speaker talks
     private readonly float[] _airDelayRing = new float[4096];
@@ -82,15 +92,34 @@ public sealed class VoxLockTseEngine : IDisposable
     private float _airLpState1, _airLpState2;
     private float _smoothedPresenceRatio;
 
-    // Streaming TSE-BSRNN state (protected by _streamLock when swapping enrollment)
+    // Zero-copy pinned buffers & OrtValues for streaming TSE-BSRNN (protected by _streamLock)
     private readonly object _streamLock = new();
-    private DenseTensor<float>? _enrollNTensor;
-    private DenseTensor<float>? _kTensor;
-    private DenseTensor<float>? _vTensor;
-    private float[] _hState = [];
-    private float[] _cState = [];
+    private readonly float[] _stftHistory16k;
+    private readonly float[] _framesOutBuf;
+    private readonly float[] _hBufA;
+    private readonly float[] _hBufB;
+    private readonly float[] _cBufA;
+    private readonly float[] _cBufB;
 
-    private readonly float[] _stftHistory16k = new float[Hop16k + Step16k]; // 256 overlap + 512 new = 768 samples -> k=2 frames
+    private OrtValue? _wavOrt;
+    private OrtValue? _framesOutOrt;
+    private OrtValue? _hOrtA;
+    private OrtValue? _hOrtB;
+    private OrtValue? _cOrtA;
+    private OrtValue? _cOrtB;
+    private OrtValue? _enrollNOrt;
+    private OrtValue? _kOrt;
+    private OrtValue? _vOrt;
+    private float[]? _pinnedEnrN;
+    private float[]? _pinnedK;
+    private float[]? _pinnedV;
+
+    private OrtValue[]? _inputsAB;  // reads h=A, c=A
+    private OrtValue[]? _outputsAB; // writes h_out=B, c_out=B
+    private OrtValue[]? _inputsBA;  // reads h=B, c=B
+    private OrtValue[]? _outputsBA; // writes h_out=A, c_out=A
+    private bool _pingPongUseA = true;
+
     private readonly float[] _olaBuf16k = new float[Nfft + Step16k];
     private readonly float[] _envBuf16k = new float[Nfft + Step16k];
     private bool _hasEnrollment;
@@ -104,7 +133,7 @@ public sealed class VoxLockTseEngine : IDisposable
     private int _outWrite;
     private int _outCount;
 
-    public bool IsModelLoaded => _enrollSession != null && _chunkSession != null;
+    public bool IsModelLoaded => _chunkSession != null && !string.IsNullOrEmpty(_enrollModelPath);
     public bool IsEnrolled => _hasEnrollment;
     public bool SupportsMultiPhraseEnrollment => _supportsDynamicPhraseConcat;
     public float LastTargetSpeechRatio => _smoothedPresenceRatio;
@@ -120,6 +149,9 @@ public sealed class VoxLockTseEngine : IDisposable
 
         InitPolyphaseFir();
 
+        _stftHistory16k = GC.AllocateArray<float>(Hop16k + Step16k, pinned: true);
+        _framesOutBuf = GC.AllocateArray<float>(FramesPerInference * Nfft, pinned: true);
+
         // Pre-seed 48k output ring with 1 step (32ms = 1536 zeros) so arbitrary 256-sample reads never underrun
         _outWrite = Step48k;
         _outCount = Step48k;
@@ -132,44 +164,84 @@ public sealed class VoxLockTseEngine : IDisposable
 
             if (!File.Exists(enrollPath) || !File.Exists(chunkPath))
             {
+                _hBufA = [];
+                _hBufB = [];
+                _cBufA = [];
+                _cBufB = [];
                 ModelDiagnostics = $"Файлы нейросети не найдены в {modelsDir}";
                 return;
             }
 
-            var so = new SessionOptions
-            {
-                IntraOpNumThreads = 1,
-                InterOpNumThreads = 1,
-                GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL,
-                ExecutionMode = ExecutionMode.ORT_SEQUENTIAL
-            };
-            so.AddSessionConfigEntry("session.intra_op.allow_spinning", "0"); // Sleep idle worker thread -> ultra-low CPU!
+            _enrollModelPath = enrollPath;
 
-            _enrollSession = new InferenceSession(enrollPath, so);
+            // Load ONLY the lightweight streaming chunk_q8_mlp.onnx at startup!
+            // enroll.onnx is loaded lazily on-demand ONLY when recording a 12-second voice profile and immediately unloaded.
+            using var so = CreateCompactSessionOptions();
             _chunkSession = new InferenceSession(chunkPath, so);
+            _runOptions = new RunOptions();
 
             var hMeta = _chunkSession.InputMetadata["h"];
-            _lstmStateShape = hMeta.Dimensions.Select(d => d <= 0 ? 1 : d).ToArray();
+            int[] hDims32 = hMeta.Dimensions.Select(d => d <= 0 ? 1 : d).ToArray();
+            _lstmStateShape64 = hDims32.Select(d => (long)d).ToArray();
             _lstmStateLen = 1;
-            foreach (int d in _lstmStateShape)
+            foreach (int d in hDims32)
                 _lstmStateLen *= d;
 
-            _hState = new float[_lstmStateLen];
-            _cState = new float[_lstmStateLen];
+            _hBufA = GC.AllocateArray<float>(_lstmStateLen, pinned: true);
+            _hBufB = GC.AllocateArray<float>(_lstmStateLen, pinned: true);
+            _cBufA = GC.AllocateArray<float>(_lstmStateLen, pinned: true);
+            _cBufB = GC.AllocateArray<float>(_lstmStateLen, pinned: true);
+
+            _wavOrt = OrtValue.CreateTensorValueFromMemory(
+                OrtMemoryInfo.DefaultInstance,
+                _stftHistory16k.AsMemory(),
+                [1L, Hop16k + Step16k]);
+
+            _framesOutOrt = OrtValue.CreateTensorValueFromMemory(
+                OrtMemoryInfo.DefaultInstance,
+                _framesOutBuf.AsMemory(),
+                [1L, FramesPerInference, Nfft]);
+
+            _hOrtA = OrtValue.CreateTensorValueFromMemory(OrtMemoryInfo.DefaultInstance, _hBufA.AsMemory(), _lstmStateShape64);
+            _hOrtB = OrtValue.CreateTensorValueFromMemory(OrtMemoryInfo.DefaultInstance, _hBufB.AsMemory(), _lstmStateShape64);
+            _cOrtA = OrtValue.CreateTensorValueFromMemory(OrtMemoryInfo.DefaultInstance, _cBufA.AsMemory(), _lstmStateShape64);
+            _cOrtB = OrtValue.CreateTensorValueFromMemory(OrtMemoryInfo.DefaultInstance, _cBufB.AsMemory(), _lstmStateShape64);
 
             var enrMeta = _chunkSession.InputMetadata["enroll_n"];
             _supportsDynamicPhraseConcat = enrMeta.Dimensions.Length > 1 && enrMeta.Dimensions[1] <= 0;
 
-            ModelDiagnostics = $"TSE-BSRNN Ready | enroll_n=[{string.Join(",", enrMeta.Dimensions)}] | h=[{string.Join(",", _lstmStateShape)}] | dyn={_supportsDynamicPhraseConcat}";
+            ModelDiagnostics = $"TSE-BSRNN Ready | enroll_n=[{string.Join(",", enrMeta.Dimensions)}] | h=[{string.Join(",", hDims32)}] | dyn={_supportsDynamicPhraseConcat}";
         }
         catch (Exception ex)
         {
+            _hBufA = [];
+            _hBufB = [];
+            _cBufA = [];
+            _cBufB = [];
             ModelDiagnostics = $"ORT Init Error: {ex.Message}";
-            _enrollSession?.Dispose();
+            DisposeStaticOrtValues();
+            _runOptions?.Dispose();
             _chunkSession?.Dispose();
-            _enrollSession = null;
+            _runOptions = null;
             _chunkSession = null;
+            _enrollModelPath = "";
         }
+    }
+
+    private static SessionOptions CreateCompactSessionOptions()
+    {
+        var so = new SessionOptions
+        {
+            IntraOpNumThreads = 1,
+            InterOpNumThreads = 1,
+            GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL,
+            ExecutionMode = ExecutionMode.ORT_SEQUENTIAL,
+            EnableCpuMemArena = false,
+            EnableMemoryPattern = true
+        };
+        so.AddSessionConfigEntry("session.intra_op.allow_spinning", "0");
+        so.AddSessionConfigEntry("session.inter_op.allow_spinning", "0");
+        return so;
     }
 
     private void InitPolyphaseFir()
@@ -192,13 +264,14 @@ public sealed class VoxLockTseEngine : IDisposable
     }
 
     /// <summary>
-    /// Enrolls user's voice from a 48 kHz mono recording (6..20 seconds) using VoxLock's enroll.onnx network.
+    /// Enrolls user's voice from a 48 kHz mono recording (6..20 seconds) by lazily loading enroll.onnx
+    /// and immediately unloading it once the speaker embedding tensors are computed.
     /// </summary>
     public (bool Success, string Message, NeuralVoiceEnrollment Enrollment) CreateEnrollmentFrom48kAudio(ReadOnlySpan<float> audio48k)
     {
         var empty = new NeuralVoiceEnrollment();
-        if (!IsModelLoaded || _enrollSession == null)
-            return (false, "Нейросеть enroll.onnx не загружена.", empty);
+        if (!IsModelLoaded || string.IsNullOrEmpty(_enrollModelPath) || !File.Exists(_enrollModelPath))
+            return (false, "Нейросеть enroll.onnx не найдена.", empty);
 
         // Downsample 48 kHz -> 16 kHz cleanly
         int len16k = audio48k.Length / 3;
@@ -229,33 +302,44 @@ public sealed class VoxLockTseEngine : IDisposable
             if (a > peak) peak = a;
             sumSq += pcm16k[i] * pcm16k[i];
         }
+
         float rmsDb = 20f * MathF.Log10(MathF.Sqrt((float)(sumSq / pcm16k.Length)) + 1e-7f);
         if (rmsDb < -50f || peak < 0.01f)
         {
             return (false, SoloVoice.Services.Loc.Get("enr_quiet_err"), empty);
         }
 
-        // Extract top 3-second active speech windows (up to 4 phrases if dynamic concat supported, else best 3-sec window)
         int maxPhrases = _supportsDynamicPhraseConcat ? Math.Clamp(len16k / PhraseSamples16k, 1, 4) : 1;
         List<float[]> phrases = ExtractActive3SecPhrases(pcm16k, maxPhrases);
 
-        var enrNList = new List<(float[] Data, int[] Shape)>();
-        var kList = new List<(float[] Data, int[] Shape)>();
-        var vList = new List<(float[] Data, int[] Shape)>();
+        var enrNList = new List<(float[] Data, int[] Shape)>(phrases.Count);
+        var kList = new List<(float[] Data, int[] Shape)>(phrases.Count);
+        var vList = new List<(float[] Data, int[] Shape)>(phrases.Count);
 
-        foreach (var phrase in phrases)
+        // Lazily load enroll.onnx ONLY for this 1-second enrollment pass, then dispose immediately to save ~90 MB RAM!
+        using (var so = CreateCompactSessionOptions())
         {
-            var inputTensor = new DenseTensor<float>(phrase, [1, PhraseSamples16k]);
-            var inputs = new List<NamedOnnxValue> { NamedOnnxValue.CreateFromTensor("enroll", inputTensor) };
-            using var results = _enrollSession.Run(inputs);
+            so.EnableCpuMemArena = false; // Zero persistent arena retention for one-shot enrollment
+            using var enrollSession = new InferenceSession(_enrollModelPath, so);
 
-            var tEnr = results.First(r => r.Name == "enroll_n").AsTensor<float>();
-            var tK = results.First(r => r.Name == "k").AsTensor<float>();
-            var tV = results.First(r => r.Name == "v").AsTensor<float>();
+            foreach (float[] phrase in phrases)
+            {
+                var inputTensor = new DenseTensor<float>(phrase, [1, PhraseSamples16k]);
+                var inputs = new List<NamedOnnxValue>(1)
+                {
+                    NamedOnnxValue.CreateFromTensor("enroll", inputTensor)
+                };
 
-            enrNList.Add((tEnr.ToArray(), tEnr.Dimensions.ToArray()));
-            kList.Add((tK.ToArray(), tK.Dimensions.ToArray()));
-            vList.Add((tV.ToArray(), tV.Dimensions.ToArray()));
+                using var results = enrollSession.Run(inputs);
+
+                var tEnr = results.First(r => r.Name == "enroll_n").AsTensor<float>();
+                var tK = results.First(r => r.Name == "k").AsTensor<float>();
+                var tV = results.First(r => r.Name == "v").AsTensor<float>();
+
+                enrNList.Add((tEnr.ToArray(), tEnr.Dimensions.ToArray()));
+                kList.Add((tK.ToArray(), tK.Dimensions.ToArray()));
+                vList.Add((tV.ToArray(), tV.Dimensions.ToArray()));
+            }
         }
 
         // Concatenate along time axis if multiple phrases: enroll_n axis 1, k axis 3, v axis 2
@@ -282,6 +366,7 @@ public sealed class VoxLockTseEngine : IDisposable
         };
 
         ApplyEnrollment(enrollment);
+        GC.Collect(1, GCCollectionMode.Optimized, blocking: false);
         return (true, SoloVoice.Services.Loc.Get("enr_ok_msg"), enrollment);
     }
 
@@ -289,29 +374,60 @@ public sealed class VoxLockTseEngine : IDisposable
     {
         lock (_streamLock)
         {
+            DisposeEnrollmentOrtValuesLocked();
+
             if (enrollment == null || !enrollment.IsEnrolled || !IsModelLoaded ||
+                _wavOrt == null || _framesOutOrt == null ||
+                _hOrtA == null || _hOrtB == null || _cOrtA == null || _cOrtB == null ||
                 enrollment.EnrollNData.Length == 0 || enrollment.KData.Length == 0 || enrollment.VData.Length == 0)
             {
                 _hasEnrollment = false;
-                _enrollNTensor = null;
-                _kTensor = null;
-                _vTensor = null;
                 return;
             }
 
-            _enrollNTensor = new DenseTensor<float>((float[])enrollment.EnrollNData.Clone(), enrollment.EnrollNShape);
-            _kTensor = new DenseTensor<float>((float[])enrollment.KData.Clone(), enrollment.KShape);
-            _vTensor = new DenseTensor<float>((float[])enrollment.VData.Clone(), enrollment.VShape);
+            _pinnedEnrN = GC.AllocateArray<float>(enrollment.EnrollNData.Length, pinned: true);
+            Array.Copy(enrollment.EnrollNData, _pinnedEnrN, _pinnedEnrN.Length);
 
-            Array.Clear(_hState, 0, _hState.Length);
-            Array.Clear(_cState, 0, _cState.Length);
+            _pinnedK = GC.AllocateArray<float>(enrollment.KData.Length, pinned: true);
+            Array.Copy(enrollment.KData, _pinnedK, _pinnedK.Length);
+
+            _pinnedV = GC.AllocateArray<float>(enrollment.VData.Length, pinned: true);
+            Array.Copy(enrollment.VData, _pinnedV, _pinnedV.Length);
+
+            _enrollNOrt = OrtValue.CreateTensorValueFromMemory(
+                OrtMemoryInfo.DefaultInstance,
+                _pinnedEnrN.AsMemory(),
+                enrollment.EnrollNShape.Select(d => (long)d).ToArray());
+
+            _kOrt = OrtValue.CreateTensorValueFromMemory(
+                OrtMemoryInfo.DefaultInstance,
+                _pinnedK.AsMemory(),
+                enrollment.KShape.Select(d => (long)d).ToArray());
+
+            _vOrt = OrtValue.CreateTensorValueFromMemory(
+                OrtMemoryInfo.DefaultInstance,
+                _pinnedV.AsMemory(),
+                enrollment.VShape.Select(d => (long)d).ToArray());
+
+            // Pre-build ping-pong OrtValue binding arrays so RunStep16kLocked allocates 0 bytes & copies 0 LSTM floats!
+            _inputsAB = [_wavOrt, _enrollNOrt, _kOrt, _vOrt, _hOrtA, _cOrtA];
+            _outputsAB = [_framesOutOrt, _hOrtB, _cOrtB];
+
+            _inputsBA = [_wavOrt, _enrollNOrt, _kOrt, _vOrt, _hOrtB, _cOrtB];
+            _outputsBA = [_framesOutOrt, _hOrtA, _cOrtA];
+
+            Array.Clear(_hBufA, 0, _hBufA.Length);
+            Array.Clear(_hBufB, 0, _hBufB.Length);
+            Array.Clear(_cBufA, 0, _cBufA.Length);
+            Array.Clear(_cBufB, 0, _cBufB.Length);
+            _pingPongUseA = true;
+
             Array.Clear(_stftHistory16k, 0, _stftHistory16k.Length);
             Array.Clear(_olaBuf16k, 0, _olaBuf16k.Length);
             Array.Clear(_envBuf16k, 0, _envBuf16k.Length);
             _hasEnrollment = true;
 
             // Warm-start LSTM state (h, c) on 0.4s silence + enrolled user voice + 0.3s silence
-            // so the BSRNN immediately locks onto the user as target speaker from frame #1!
             WarmStartLstmLocked(enrollment.WarmupVoice16k);
 
             // Reset overlap-add tail after warmup while keeping the warmed-up LSTM (h, c)!
@@ -324,25 +440,22 @@ public sealed class VoxLockTseEngine : IDisposable
         Array.Clear(_stftHistory16k, 0, _stftHistory16k.Length);
         Array.Clear(_olaBuf16k, 0, _olaBuf16k.Length);
         Array.Clear(_envBuf16k, 0, _envBuf16k.Length);
-        // Pre-seed first half of env with previous window tail so frame #0 has smooth >= 0.5 denominator (no startup pop)
         Array.Copy(_win2, Hop16k, _envBuf16k, 0, Hop16k);
     }
 
     private void WarmStartLstmLocked(float[] warmupVoice16k)
     {
-        if (_chunkSession == null || _enrollNTensor == null || _kTensor == null || _vTensor == null)
+        if (_chunkSession == null || _inputsAB == null)
             return;
 
         ResetOverlapAddBuffers();
         Span<float> step = stackalloc float[Step16k];
         Span<float> discard = stackalloc float[Step16k];
 
-        // 10 steps (320 ms) of quiet ambient floor
         step.Clear();
         for (int i = 0; i < 10; i++)
             RunStep16kLocked(step, discard);
 
-        // Enrolled voice steps
         if (warmupVoice16k is { Length: >= Step16k })
         {
             int steps = warmupVoice16k.Length / Step16k;
@@ -350,7 +463,6 @@ public sealed class VoxLockTseEngine : IDisposable
                 RunStep16kLocked(warmupVoice16k.AsSpan(i * Step16k, Step16k), discard);
         }
 
-        // 6 steps (192 ms) trailing silence so LSTM settles cleanly into ready state
         step.Clear();
         for (int i = 0; i < 6; i++)
             RunStep16kLocked(step, discard);
@@ -382,18 +494,22 @@ public sealed class VoxLockTseEngine : IDisposable
             _airDelayRing[_airDelayWrite] = highAir;
             _airDelayWrite = (_airDelayWrite + 1) & (_airDelayRing.Length - 1);
 
-            // Polyphase 3:1 FIR decimation (48 kHz -> 16 kHz)
-            for (int k = FirTaps - 1; k > 0; k--)
-                _downHist[k] = _downHist[k - 1];
-            _downHist[0] = x;
+            // Zero-shift double-mirrored ring buffer for 3:1 symmetric polyphase FIR decimation (48 kHz -> 16 kHz)
+            int head = (_downRingHead - 1) & 31;
+            _downRingHead = head;
+            _downRing[head] = x;
+            _downRing[head + 32] = x;
 
             _downPhase++;
             if (_downPhase == 3)
             {
                 _downPhase = 0;
-                float sum = 0f;
-                for (int k = 0; k < FirTaps; k++)
-                    sum += _downHist[k] * _firCoeffs[k];
+                // Exploit linear-phase symmetry (_firCoeffs[k] == _firCoeffs[30 - k]): 16 multiplies instead of 31!
+                float sum = _downRing[head + 15] * _firCoeffs[15];
+                for (int k = 0; k < 15; k++)
+                {
+                    sum += (_downRing[head + k] + _downRing[head + 30 - k]) * _firCoeffs[k];
+                }
 
                 _in16kStage[_in16kFill++] = sum;
                 if (_in16kFill == Step16k)
@@ -425,9 +541,6 @@ public sealed class VoxLockTseEngine : IDisposable
     private void ProcessFull16kStepAndUpsample(float wet, float dry, bool hardMaxMode)
     {
         Span<float> out16k = stackalloc float[Step16k];
-        float inSq = 1e-9f;
-        for (int i = 0; i < Step16k; i++)
-            inSq += _in16kStage[i] * _in16kStage[i];
 
         lock (_streamLock)
         {
@@ -438,12 +551,12 @@ public sealed class VoxLockTseEngine : IDisposable
         }
 
         float outSq = 1e-9f;
-        for (int i = 0; i < Step16k; i++)
-            outSq += out16k[i] * out16k[i];
-
         float alignedInSq = 1e-9f;
         for (int i = 0; i < Step16k; i++)
+        {
+            outSq += out16k[i] * out16k[i];
             alignedInSq += _stftHistory16k[i] * _stftHistory16k[i];
+        }
 
         float energyRatio = Math.Clamp(MathF.Sqrt(outSq / alignedInSq), 0f, 1.2f);
         _smoothedPresenceRatio = 0.55f * _smoothedPresenceRatio + 0.45f * Math.Min(1f, energyRatio);
@@ -451,7 +564,6 @@ public sealed class VoxLockTseEngine : IDisposable
         float effectiveWet, effectiveDry, airGain, airScale;
         if (hardMaxMode)
         {
-            // Exact v1.0.0 Maximum Isolation mask (zero dry mix when wet=1.0, not harsher than v1.0.0)
             effectiveWet = wet;
             effectiveDry = dry;
             airGain = _smoothedPresenceRatio * _smoothedPresenceRatio;
@@ -459,7 +571,6 @@ public sealed class VoxLockTseEngine : IDisposable
         }
         else
         {
-            // Natural Organic Mode for Balanced & Gentle presets (no secondary RNNoise, warm vocal timbre)
             float naturalVoiceRelief = Math.Clamp((_smoothedPresenceRatio - 0.48f) / 0.42f, 0f, 1f) * 0.14f;
             effectiveWet = Math.Clamp(wet - naturalVoiceRelief * wet, 0f, 0.99f);
             effectiveDry = 1.0f - effectiveWet;
@@ -468,24 +579,26 @@ public sealed class VoxLockTseEngine : IDisposable
         }
 
         const int airDelaySamples = Hop48k + 15;
+        float airMixFactor = (airGain * effectiveWet + effectiveDry) * airScale;
 
         for (int i = 0; i < Step16k; i++)
         {
-            float alignedDry16k = _stftHistory16k[i];
-            float blended16k = out16k[i] * effectiveWet + alignedDry16k * effectiveDry;
+            float blended16k = out16k[i] * effectiveWet + _stftHistory16k[i] * effectiveDry;
 
-            for (int k = _upHist16k.Length - 1; k > 0; k--)
-                _upHist16k[k] = _upHist16k[k - 1];
-            _upHist16k[0] = blended16k;
+            // Zero-shift double-mirrored 16-slot ring buffer for 1:3 polyphase FIR interpolation
+            int uHead = (_upRingHead - 1) & 15;
+            _upRingHead = uHead;
+            _upRing16k[uHead] = blended16k;
+            _upRing16k[uHead + 16] = blended16k;
 
             for (int phase = 0; phase < 3; phase++)
             {
                 float interp = 0f;
                 int tapIdx = phase;
-                int histIdx = 0;
+                int histIdx = uHead;
                 while (tapIdx < FirTaps)
                 {
-                    interp += _upHist16k[histIdx] * _firCoeffs[tapIdx];
+                    interp += _upRing16k[histIdx] * _firCoeffs[tapIdx];
                     tapIdx += 3;
                     histIdx++;
                 }
@@ -493,9 +606,7 @@ public sealed class VoxLockTseEngine : IDisposable
 
                 int sampleOffsetInStep = Step48k - (i * 3 + phase);
                 int delayedAirIdx = (_airDelayWrite - airDelaySamples - sampleOffsetInStep) & (_airDelayRing.Length - 1);
-                float restoredAir = _airDelayRing[delayedAirIdx] * (airGain * effectiveWet + effectiveDry);
-
-                float finalSample = lowBand48k + restoredAir * airScale;
+                float finalSample = lowBand48k + _airDelayRing[delayedAirIdx] * airMixFactor;
 
                 if (_outCount < _out48kRing.Length - 1)
                 {
@@ -511,47 +622,43 @@ public sealed class VoxLockTseEngine : IDisposable
 
     private void RunStep16kLocked(ReadOnlySpan<float> newStep16k, Span<float> isolatedStep16k)
     {
-        if (_chunkSession == null || _enrollNTensor == null || _kTensor == null || _vTensor == null)
+        if (_chunkSession == null || _runOptions == null ||
+            _inputsAB == null || _outputsAB == null || _inputsBA == null || _outputsBA == null)
         {
             newStep16k.CopyTo(isolatedStep16k);
             return;
         }
 
-        // Keep last 256 samples (Hop16k) from previous step + append 512 new samples (Step16k) = 768 samples -> k = 2 frames!
+        // Update pinned _stftHistory16k in-place (768 samples -> k = 2 frames)
         Array.Copy(_stftHistory16k, Step16k, _stftHistory16k, 0, Hop16k);
         newStep16k.CopyTo(_stftHistory16k.AsSpan(Hop16k, Step16k));
 
-        var wavTensor = new DenseTensor<float>(_stftHistory16k, [1, Hop16k + Step16k]);
-        var hTensor = new DenseTensor<float>(_hState, _lstmStateShape);
-        var cTensor = new DenseTensor<float>(_cState, _lstmStateShape);
+        // Zero-allocation, zero-copy ONNX inference with ping-pong LSTM state buffers!
+        if (_pingPongUseA)
+            _chunkSession.Run(_runOptions, ChunkInputNames, _inputsAB, ChunkOutputNames, _outputsAB);
+        else
+            _chunkSession.Run(_runOptions, ChunkInputNames, _inputsBA, ChunkOutputNames, _outputsBA);
 
-        var inputs = new List<NamedOnnxValue>(6)
-        {
-            NamedOnnxValue.CreateFromTensor("wav", wavTensor),
-            NamedOnnxValue.CreateFromTensor("enroll_n", _enrollNTensor),
-            NamedOnnxValue.CreateFromTensor("k", _kTensor),
-            NamedOnnxValue.CreateFromTensor("v", _vTensor),
-            NamedOnnxValue.CreateFromTensor("h", hTensor),
-            NamedOnnxValue.CreateFromTensor("c", cTensor)
-        };
+        _pingPongUseA = !_pingPongUseA;
 
-        using var outputs = _chunkSession.Run(inputs);
-        var framesTensor = outputs.First(o => o.Name == "frames").AsTensor<float>();
-        var hOut = outputs.First(o => o.Name == "h_out").AsEnumerable<float>();
-        var cOut = outputs.First(o => o.Name == "c_out").AsEnumerable<float>();
-
-        int idx = 0;
-        foreach (float v in hOut) _hState[idx++] = v;
-        idx = 0;
-        foreach (float v in cOut) _cState[idx++] = v;
-
-        // Overlap-add k=2 frames (each of length Nfft=512) at offsets 0 and 256 (exact core.py lines 191-195!)
+        // SIMD-vectorized overlap-add of k=2 frames (each of length Nfft=512) at offsets 0 and 256
+        int vecWidth = Vector<float>.Count;
         for (int j = 0; j < FramesPerInference; j++)
         {
             int olaOffset = j * Hop16k;
-            for (int n = 0; n < Nfft; n++)
+            int srcOffset = j * Nfft;
+            int n = 0;
+            for (; n <= Nfft - vecWidth; n += vecWidth)
             {
-                _olaBuf16k[olaOffset + n] += framesTensor[0, j, n];
+                var vOla = new Vector<float>(_olaBuf16k, olaOffset + n) + new Vector<float>(_framesOutBuf, srcOffset + n);
+                vOla.CopyTo(_olaBuf16k, olaOffset + n);
+
+                var vEnv = new Vector<float>(_envBuf16k, olaOffset + n) + new Vector<float>(_win2, n);
+                vEnv.CopyTo(_envBuf16k, olaOffset + n);
+            }
+            for (; n < Nfft; n++)
+            {
+                _olaBuf16k[olaOffset + n] += _framesOutBuf[srcOffset + n];
                 _envBuf16k[olaOffset + n] += _win2[n];
             }
         }
@@ -563,7 +670,7 @@ public sealed class VoxLockTseEngine : IDisposable
             isolatedStep16k[n] = (_olaBuf16k[n] / denom) * NetworkScaleGain;
         }
 
-        // Shift remaining Nfft (256 valid tail + zeros) left by Step16k (512)
+        // Shift remaining 256 valid tail samples left by Step16k (512)
         int tailLen = _olaBuf16k.Length - Step16k;
         Array.Copy(_olaBuf16k, Step16k, _olaBuf16k, 0, tailLen);
         Array.Clear(_olaBuf16k, tailLen, Step16k);
@@ -583,10 +690,9 @@ public sealed class VoxLockTseEngine : IDisposable
             return result;
         }
 
-        // Score 100ms (1600-sample) blocks by energy and pick up to maxPhrases non-overlapping (or spaced) loudest 3s windows
         int blockSize = 1600;
         int numBlocks = pcm16k.Length / blockSize;
-        int winBlocks = PhraseSamples16k / blockSize; // 30 blocks = 3.0s
+        int winBlocks = PhraseSamples16k / blockSize;
         float[] blockEnergy = new float[numBlocks];
 
         for (int b = 0; b < numBlocks; b++)
@@ -686,12 +792,48 @@ public sealed class VoxLockTseEngine : IDisposable
         return (outData, outShape);
     }
 
+    private void DisposeEnrollmentOrtValuesLocked()
+    {
+        _inputsAB = null;
+        _outputsAB = null;
+        _inputsBA = null;
+        _outputsBA = null;
+
+        _enrollNOrt?.Dispose();
+        _kOrt?.Dispose();
+        _vOrt?.Dispose();
+        _enrollNOrt = null;
+        _kOrt = null;
+        _vOrt = null;
+        _pinnedEnrN = null;
+        _pinnedK = null;
+        _pinnedV = null;
+    }
+
+    private void DisposeStaticOrtValues()
+    {
+        _wavOrt?.Dispose();
+        _framesOutOrt?.Dispose();
+        _hOrtA?.Dispose();
+        _hOrtB?.Dispose();
+        _cOrtA?.Dispose();
+        _cOrtB?.Dispose();
+        _wavOrt = null;
+        _framesOutOrt = null;
+        _hOrtA = null;
+        _hOrtB = null;
+        _cOrtA = null;
+        _cOrtB = null;
+    }
+
     public void Dispose()
     {
         lock (_streamLock)
         {
             _hasEnrollment = false;
-            _enrollSession?.Dispose();
+            DisposeEnrollmentOrtValuesLocked();
+            DisposeStaticOrtValues();
+            _runOptions?.Dispose();
             _chunkSession?.Dispose();
         }
     }

@@ -194,13 +194,39 @@ public sealed class AppMicrophoneRouter
     }
 
     private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+    private const uint TH32CS_SNAPPROCESS = 0x00000002;
+    private static readonly IntPtr INVALID_HANDLE_VALUE = new(-1);
     private const string DevInterfaceAudioCapture = "{2eef81be-33fa-4800-9670-1cd474972c3f}";
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private unsafe struct PROCESSENTRY32W
+    {
+        public uint dwSize;
+        public uint cntUsage;
+        public uint th32ProcessID;
+        public nuint th32DefaultHeapID;
+        public uint th32ModuleID;
+        public uint cntThreads;
+        public uint th32ParentProcessID;
+        public int pcPriClassBase;
+        public uint dwFlags;
+        public fixed char szExeFile[260];
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr CreateToolhelp32Snapshot(uint dwFlags, uint th32ProcessID);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool Process32FirstW(IntPtr hSnapshot, ref PROCESSENTRY32W lppe);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool Process32NextW(IntPtr hSnapshot, ref PROCESSENTRY32W lppe);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, uint dwProcessId);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool QueryFullProcessImageNameW(IntPtr hProcess, uint dwFlags, char[] lpExeName, ref uint lpdwSize);
+    private static extern unsafe bool QueryFullProcessImageNameW(IntPtr hProcess, uint dwFlags, char* lpExeName, ref uint lpdwSize);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CloseHandle(IntPtr hObject);
@@ -665,7 +691,9 @@ public sealed class AppMicrophoneRouter
     private readonly object _stateLock = new();
     private readonly HashSet<uint> _redirectedPids = [];
     private readonly Dictionary<uint, (int Attempts, long LastRawActiveTick)> _rawBypassState = [];
+    private readonly Dictionary<uint, ProcessClassification> _persistentPidCache = [];
     private int _scanCounter;
+    private long _lastProactiveSnapshotTick;
 
     private static string BuildWindowsDirectoryPrefix()
     {
@@ -879,15 +907,19 @@ public sealed class AppMicrophoneRouter
 
         EnumerateCaptureSessions(cableOutEndpointId, allSessionPids, allOnCablePids, activeOnCablePids, allOnRawMicPids, activeOnRawMicPids);
 
-        var pidClassificationCache = new Dictionary<uint, ProcessClassification>();
         ProcessClassification GetClassification(uint pid)
         {
-            if (!pidClassificationCache.TryGetValue(pid, out var cached))
+            lock (_stateLock)
             {
-                cached = ClassifyPid(pid);
-                pidClassificationCache[pid] = cached;
+                if (_persistentPidCache.TryGetValue(pid, out var cached))
+                    return cached;
             }
-            return cached;
+            var computed = ClassifyPid(pid);
+            lock (_stateLock)
+            {
+                _persistentPidCache[pid] = computed;
+            }
+            return computed;
         }
 
         // Build target PIDs for gentle default-endpoint routing (excluding built-in Windows OS / Settings processes!)
@@ -898,7 +930,12 @@ public sealed class AppMicrophoneRouter
                 targetPids.Add(sPid);
         }
 
-        CollectProactiveVoiceProcessIds(targetPids);
+        long nowSnapTick = Environment.TickCount64;
+        if (_lastProactiveSnapshotTick == 0 || nowSnapTick - _lastProactiveSnapshotTick >= 8_400)
+        {
+            _lastProactiveSnapshotTick = nowSnapTick;
+            CollectProactiveVoiceProcessIds(targetPids);
+        }
 
         foreach (uint rawPid in allOnRawMicPids)
         {
@@ -1124,35 +1161,44 @@ public sealed class AppMicrophoneRouter
         }
     }
 
-    private void CollectProactiveVoiceProcessIds(HashSet<uint> targetPids)
+    private unsafe void CollectProactiveVoiceProcessIds(HashSet<uint> targetPids)
     {
-        Process[] processes;
+        IntPtr snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if (snap == IntPtr.Zero || snap == INVALID_HANDLE_VALUE)
+            return;
+
         try
         {
-            processes = Process.GetProcesses();
+            var spanLookup = ProactiveVoiceProcessNameSet.GetAlternateLookup<ReadOnlySpan<char>>();
+            PROCESSENTRY32W entry = default;
+            entry.dwSize = (uint)sizeof(PROCESSENTRY32W);
+
+            if (!Process32FirstW(snap, ref entry))
+                return;
+
+            do
+            {
+                uint pid = entry.th32ProcessID;
+                if (pid != 0 && pid != _ownPid)
+                {
+                    ReadOnlySpan<char> exeSpan = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(entry.szExeFile);
+                    if (exeSpan.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                        exeSpan = exeSpan[..^4];
+
+                    if (!exeSpan.IsEmpty && spanLookup.Contains(exeSpan))
+                    {
+                        targetPids.Add(pid);
+                    }
+                }
+            }
+            while (Process32NextW(snap, ref entry));
         }
         catch
         {
-            return;
         }
-
-        foreach (Process proc in processes)
+        finally
         {
-            try
-            {
-                int id = proc.Id;
-                if (id > 0 && (uint)id != _ownPid && ProactiveVoiceProcessNameSet.Contains(proc.ProcessName))
-                {
-                    targetPids.Add((uint)id);
-                }
-            }
-            catch
-            {
-            }
-            finally
-            {
-                proc.Dispose();
-            }
+            CloseHandle(snap);
         }
     }
 
@@ -1309,28 +1355,46 @@ public sealed class AppMicrophoneRouter
         return null;
     }
 
-    private void AddSiblingProcessIds(uint pid, HashSet<uint> targetSet)
+    private unsafe void AddSiblingProcessIds(uint pid, HashSet<uint> targetSet)
     {
+        string? exePath = TryQueryProcessExecutablePath(pid);
+        if (string.IsNullOrWhiteSpace(exePath))
+            return;
+
+        ReadOnlySpan<char> targetExeName = Path.GetFileName(exePath.AsSpan());
+        if (targetExeName.IsEmpty)
+            return;
+
+        IntPtr snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if (snap == IntPtr.Zero || snap == INVALID_HANDLE_VALUE)
+            return;
+
         try
         {
-            using var proc = Process.GetProcessById((int)pid);
-            string name = proc.ProcessName;
-            if (string.IsNullOrWhiteSpace(name))
+            PROCESSENTRY32W entry = default;
+            entry.dwSize = (uint)sizeof(PROCESSENTRY32W);
+            if (!Process32FirstW(snap, ref entry))
                 return;
 
-            foreach (var sib in Process.GetProcessesByName(name))
+            do
             {
-                try
+                uint sPid = entry.th32ProcessID;
+                if (sPid != 0 && sPid != _ownPid)
                 {
-                    uint sPid = (uint)sib.Id;
-                    if (sPid != 0 && sPid != _ownPid)
+                    ReadOnlySpan<char> exeSpan = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(entry.szExeFile);
+                    if (exeSpan.Equals(targetExeName, StringComparison.OrdinalIgnoreCase))
                         targetSet.Add(sPid);
                 }
-                catch { }
-                finally { sib.Dispose(); }
             }
+            while (Process32NextW(snap, ref entry));
         }
-        catch { }
+        catch
+        {
+        }
+        finally
+        {
+            CloseHandle(snap);
+        }
     }
 
     private void PruneExitedProcessesLocked()
@@ -1339,6 +1403,12 @@ public sealed class AppMicrophoneRouter
         {
             _redirectedPids.Remove(pid);
             _rawBypassState.Remove(pid);
+            _persistentPidCache.Remove(pid);
+        }
+        if (_persistentPidCache.Count > 64)
+        {
+            foreach (uint pid in _persistentPidCache.Keys.Where(p => !IsProcessAlive(p)).ToList())
+                _persistentPidCache.Remove(pid);
         }
     }
 
@@ -1397,7 +1467,7 @@ public sealed class AppMicrophoneRouter
         return ClassifyProcess(rawName, exePath);
     }
 
-    private static string? TryQueryProcessExecutablePath(uint pid)
+    private static unsafe string? TryQueryProcessExecutablePath(uint pid)
     {
         if (pid == 0)
             return null;
@@ -1408,8 +1478,8 @@ public sealed class AppMicrophoneRouter
 
         try
         {
-            char[] buffer = new char[1024];
-            uint size = (uint)buffer.Length;
+            char* buffer = stackalloc char[1024];
+            uint size = 1024;
             if (QueryFullProcessImageNameW(hProc, 0, buffer, ref size) && size > 0)
                 return new string(buffer, 0, (int)size);
             return null;
