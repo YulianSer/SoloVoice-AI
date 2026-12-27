@@ -897,6 +897,12 @@ public sealed class AppMicrophoneRouter
         });
     }
 
+    public Task RestoreAllAppsToSystemDefaultAsync(string? cableOutEndpointId = null)
+    {
+        string? targetId = cableOutEndpointId;
+        return Task.Run(() => RestoreCoreMta(targetId));
+    }
+
     private AppMicRoutingSnapshot EnforceCoreMta(string cableOutEndpointId)
     {
         var allSessionPids = new HashSet<uint>();
@@ -1499,6 +1505,34 @@ public sealed class AppMicrophoneRouter
         if (Thread.CurrentThread.GetApartmentState() == ApartmentState.MTA)
             return func();
 
-        return Task.Run(func).GetAwaiter().GetResult();
+        // Execute COM AudioPolicyConfig work on a dedicated short-lived MTA thread with bounded timeout
+        // instead of blocking on ThreadPool Task.GetResult() (immune to ThreadPool starvation on shutdown).
+        T? result = default;
+        Exception? capturedEx = null;
+        var mtaThread = new Thread(() =>
+        {
+            try
+            {
+                result = func();
+            }
+            catch (Exception ex)
+            {
+                capturedEx = ex;
+            }
+        })
+        {
+            Name = "SoloVoice-AudioPolicy-MTA",
+            IsBackground = true
+        };
+        mtaThread.SetApartmentState(ApartmentState.MTA);
+        mtaThread.Start();
+
+        if (!mtaThread.Join(2500))
+            return result!;
+
+        if (capturedEx != null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(capturedEx).Throw();
+
+        return result!;
     }
 }

@@ -18,8 +18,6 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("SoloVoice AI Setup")]
 [assembly: AssemblyProduct("SoloVoice AI")]
 [assembly: AssemblyDescription("SoloVoice AI Multilingual Installer & Updater (26 Languages)")]
-[assembly: AssemblyVersion("1.0.15.0")]
-[assembly: AssemblyFileVersion("1.0.15.0")]
 
 namespace SoloVoiceSetup
 {
@@ -542,7 +540,70 @@ namespace SoloVoiceSetup
 
     internal static class Program
     {
-        public const string AppVersion = "1.0.15";
+        public const string AppVersion = SoloVoiceCommon.BuildInfo.AppVersion;
+        private const string GracefulExitEventName = @"Local\SoloVoiceAI_GracefulExit_Event";
+
+        public static void StopRunningSoloVoiceGracefully()
+        {
+            bool signaled = false;
+            try
+            {
+                using (System.Threading.EventWaitHandle evt = System.Threading.EventWaitHandle.OpenExisting(GracefulExitEventName))
+                {
+                    evt.Set();
+                    signaled = true;
+                }
+            }
+            catch { }
+
+            if (signaled)
+            {
+                Stopwatch sw = Stopwatch.StartNew();
+                while (sw.ElapsedMilliseconds < 3500)
+                {
+                    Process[] running = Process.GetProcessesByName("SoloVoice");
+                    bool anyAlive = false;
+                    for (int i = 0; i < running.Length; i++)
+                    {
+                        try
+                        {
+                            if (!running[i].HasExited)
+                                anyAlive = true;
+                        }
+                        catch { }
+                        finally
+                        {
+                            running[i].Dispose();
+                        }
+                    }
+                    if (!anyAlive)
+                        break;
+                    System.Threading.Thread.Sleep(120);
+                }
+            }
+
+            foreach (var p in Process.GetProcessesByName("SoloVoice"))
+            {
+                try
+                {
+                    if (!p.HasExited)
+                    {
+                        if (p.CloseMainWindow())
+                            p.WaitForExit(1200);
+                        if (!p.HasExited)
+                        {
+                            p.Kill();
+                            p.WaitForExit(2000);
+                        }
+                    }
+                }
+                catch { }
+                finally
+                {
+                    p.Dispose();
+                }
+            }
+        }
 
         [DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();
@@ -572,14 +633,28 @@ namespace SoloVoiceSetup
                 string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
                 if (!string.IsNullOrEmpty(localApp))
                 {
-                    string cfgFile = Path.Combine(localApp, "SoloVoice", "solovoice_tse_v2.json");
-                    if (File.Exists(cfgFile))
+                    string seedFile = Path.Combine(localApp, "SoloVoice", "setup_seed.json");
+                    if (File.Exists(seedFile))
                     {
-                        string json = File.ReadAllText(cfgFile);
-                        Match m = Regex.Match(json, "\"Language\"\\s*:\\s*\"([a-zA-Z]{2})\"");
-                        if (m.Success)
+                        string seedJson = File.ReadAllText(seedFile);
+                        Match ms = Regex.Match(seedJson, "\"Language\"\\s*:\\s*\"([a-zA-Z]{2})\"");
+                        if (ms.Success)
                         {
-                            savedLang = SetupLoc.NormalizeCode(m.Groups[1].Value);
+                            savedLang = SetupLoc.NormalizeCode(ms.Groups[1].Value);
+                        }
+                    }
+
+                    if (string.IsNullOrEmpty(savedLang))
+                    {
+                        string cfgFile = Path.Combine(localApp, "SoloVoice", "solovoice_tse_v2.json");
+                        if (File.Exists(cfgFile))
+                        {
+                            string json = File.ReadAllText(cfgFile);
+                            Match m = Regex.Match(json, "\"Language\"\\s*:\\s*\"([a-zA-Z]{2})\"");
+                            if (m.Success)
+                            {
+                                savedLang = SetupLoc.NormalizeCode(m.Groups[1].Value);
+                            }
                         }
                     }
                 }
@@ -719,20 +794,7 @@ namespace SoloVoiceSetup
                     catch { }
                 }
 
-                foreach (var p in Process.GetProcessesByName("SoloVoice"))
-                {
-                    try
-                    {
-                        if (p.CloseMainWindow())
-                            p.WaitForExit(1200);
-                        if (!p.HasExited)
-                        {
-                            p.Kill();
-                            p.WaitForExit(2000);
-                        }
-                    }
-                    catch { }
-                }
+                Program.StopRunningSoloVoiceGracefully();
 
                 System.Threading.Thread.Sleep(250);
 
@@ -1543,23 +1605,7 @@ namespace SoloVoiceSetup
             {
                 SetStatus(_isUpdateMode ? L("st_closing") : L("st_prep"), 5);
 
-                await Task.Run(() =>
-                {
-                    foreach (var p in Process.GetProcessesByName("SoloVoice"))
-                    {
-                        try
-                        {
-                            if (p.CloseMainWindow())
-                                p.WaitForExit(1200);
-                            if (!p.HasExited)
-                            {
-                                p.Kill();
-                                p.WaitForExit(2000);
-                            }
-                        }
-                        catch { }
-                    }
-                });
+                await Task.Run(() => Program.StopRunningSoloVoiceGracefully());
 
                 if (needDotNet)
                 {
@@ -1645,41 +1691,65 @@ namespace SoloVoiceSetup
             }
         }
 
+        private static void WriteTextAtomically(string targetPath, string content)
+        {
+            string dir = Path.GetDirectoryName(targetPath);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
+
+            string tmpPath = targetPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                using (var fs = new FileStream(tmpPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                using (var sw = new StreamWriter(fs, new System.Text.UTF8Encoding(false)))
+                {
+                    sw.Write(content);
+                    sw.Flush();
+                    fs.Flush(true);
+                }
+
+                if (File.Exists(targetPath))
+                {
+                    try
+                    {
+                        File.Replace(tmpPath, targetPath, null, true);
+                        return;
+                    }
+                    catch { }
+                }
+
+                File.Copy(tmpPath, targetPath, true);
+            }
+            finally
+            {
+                try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { }
+            }
+        }
+
         private static void SaveSelectedPreferences(string langCode, bool isFreshInstall, bool enableAutostart, string exePath)
         {
             try
             {
+                string safeLang = SetupLoc.NormalizeCode(langCode);
                 string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
                 if (!string.IsNullOrWhiteSpace(localAppData))
                 {
                     string cfgDir = Path.Combine(localAppData, "SoloVoice");
                     Directory.CreateDirectory(cfgDir);
                     string cfgPath = Path.Combine(cfgDir, "solovoice_tse_v2.json");
+                    string seedPath = Path.Combine(cfgDir, "setup_seed.json");
 
                     string autoBool = enableAutostart ? "true" : "false";
+                    string freshBool = isFreshInstall ? "true" : "false";
+
+                    // Never regex-edit an existing solovoice_tse_v2.json containing neural voice tensors!
+                    // Write a tiny atomic setup_seed.json that SoloVoice merges via System.Text.Json on startup.
+                    string seedJson = "{\"Language\":\"" + safeLang + "\",\"StartWithWindows\":" + autoBool + ",\"ApplyAutostart\":" + freshBool + "}";
+                    WriteTextAtomically(seedPath, seedJson);
+
                     if (!File.Exists(cfgPath))
                     {
-                        File.WriteAllText(cfgPath, "{\"Settings\":{\"Language\":\"" + langCode + "\",\"StartWithWindows\":" + autoBool + "}}");
-                    }
-                    else
-                    {
-                        string existing = File.ReadAllText(cfgPath);
-                        if (Regex.IsMatch(existing, "\"Language\"\\s*:\\s*\"[^\"]*\""))
-                        {
-                            existing = Regex.Replace(existing, "\"Language\"\\s*:\\s*\"[^\"]*\"", "\"Language\":\"" + langCode + "\"");
-                        }
-                        if (isFreshInstall)
-                        {
-                            if (Regex.IsMatch(existing, "\"StartWithWindows\"\\s*:\\s*(true|false)"))
-                            {
-                                existing = Regex.Replace(existing, "\"StartWithWindows\"\\s*:\\s*(true|false)", "\"StartWithWindows\":" + autoBool);
-                            }
-                            else
-                            {
-                                existing = Regex.Replace(existing, "\"Settings\"\\s*:\\s*\\{", "\"Settings\":{\"StartWithWindows\":" + autoBool + ",");
-                            }
-                        }
-                        File.WriteAllText(cfgPath, existing);
+                        WriteTextAtomically(cfgPath, "{\"Settings\":{\"Language\":\"" + safeLang + "\",\"StartWithWindows\":" + autoBool + "}}");
                     }
                 }
 

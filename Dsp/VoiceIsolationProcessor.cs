@@ -80,8 +80,37 @@ public sealed class VoiceIsolationProcessor : IDisposable
     private int _abMaxSamples;
 
     private RealtimeTelemetry _telemetry;
+    private long _telemetrySeq;
 
-    public RealtimeTelemetry Telemetry => _telemetry;
+    /// <summary>
+    /// Lock-free, zero-allocation SeqLock snapshot of real-time telemetry (prevents torn struct reads on 30-FPS UI thread).
+    /// </summary>
+    public RealtimeTelemetry Telemetry
+    {
+        get
+        {
+            var spin = new SpinWait();
+            while (true)
+            {
+                long s1 = Volatile.Read(ref _telemetrySeq);
+                if ((s1 & 1L) != 0L)
+                {
+                    spin.SpinOnce();
+                    continue;
+                }
+
+                Interlocked.MemoryBarrier();
+                RealtimeTelemetry snapshot = _telemetry;
+                Interlocked.MemoryBarrier();
+
+                long s2 = Volatile.Read(ref _telemetrySeq);
+                if (s1 == s2)
+                    return snapshot;
+
+                spin.SpinOnce();
+            }
+        }
+    }
     public VoxLockTseEngine TseEngine => _tseEngine;
     public RnNoiseAiFilter RnNoise => _rnNoise;
     public AcousticEchoCanceller EchoCanceller => _echoCanceller;
@@ -476,7 +505,7 @@ public sealed class VoiceIsolationProcessor : IDisposable
 
         bool otherVoiceSuppressed = active && alignedInDb > -46f && suppressionReductionDb > 8.5f;
 
-        _telemetry = new RealtimeTelemetry
+        var nextTelemetry = new RealtimeTelemetry
         {
             InputDb = Math.Clamp(inputDb, -70f, 0f),
             OutputDb = Math.Clamp(outputDb, -70f, 0f),
@@ -493,6 +522,13 @@ public sealed class VoiceIsolationProcessor : IDisposable
             CpuUsagePercent = cpuLoadPercent,
             LatencyMs = baseLatencyMs + 5.3f + (tseRunning ? 16f : 0f) + (rnRunning ? 10f : 0f)
         };
+
+        long seq = Volatile.Read(ref _telemetrySeq);
+        Volatile.Write(ref _telemetrySeq, seq + 1L);
+        Interlocked.MemoryBarrier();
+        _telemetry = nextTelemetry;
+        Interlocked.MemoryBarrier();
+        Volatile.Write(ref _telemetrySeq, seq + 2L);
     }
 
     public void Dispose()
