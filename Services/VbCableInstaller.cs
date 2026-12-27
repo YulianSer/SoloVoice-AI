@@ -82,13 +82,13 @@ public static class VbCableInstaller
                 bytes = await File.ReadAllBytesAsync(localZip);
             }
 
-            // 2. Download official package from vb-audio.com over HTTPS only
+            // 2. Download official package from vb-audio.com
             if (bytes == null || bytes.Length < 100_000)
             {
                 status?.Report(Loc.Get("vb_dl_msg"));
 
                 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
-                http.DefaultRequestHeaders.UserAgent.ParseAdd($"Mozilla/5.0 (Windows NT 10.0; Win64; x64) SoloVoice/{GitHubAutoUpdater.CurrentDisplayVersion}");
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) SoloVoice/1.1");
 
                 var urlsToTry = new List<string>(CandidateUrls);
 
@@ -96,11 +96,9 @@ public static class VbCableInstaller
                 try
                 {
                     string html = await http.GetStringAsync(OfficialWebsiteUrl);
-                    var match = Regex.Match(html, @"https://[^""'\s>]*VBCABLE_Driver_Pack\d*\.zip", RegexOptions.IgnoreCase);
-                    if (match.Success && AuthenticodeVerifier.IsTrustedHttpsUrl(match.Value, "vb-audio.com"))
-                    {
+                    var match = Regex.Match(html, @"https?://[^""'\s>]*VBCABLE_Driver_Pack\d*\.zip", RegexOptions.IgnoreCase);
+                    if (match.Success)
                         urlsToTry.Insert(0, match.Value);
-                    }
                     else
                     {
                         var relMatch = Regex.Match(html, @"href=[""']([^""']*VBCABLE_Driver_Pack\d*\.zip)[""']", RegexOptions.IgnoreCase);
@@ -109,8 +107,7 @@ public static class VbCableInstaller
                             string link = relMatch.Groups[1].Value;
                             if (!link.StartsWith("http", StringComparison.OrdinalIgnoreCase))
                                 link = "https://download.vb-audio.com/Download_CABLE/" + Path.GetFileName(link);
-                            if (AuthenticodeVerifier.IsTrustedHttpsUrl(link, "vb-audio.com"))
-                                urlsToTry.Insert(0, link);
+                            urlsToTry.Insert(0, link);
                         }
                     }
                 }
@@ -118,9 +115,6 @@ public static class VbCableInstaller
 
                 foreach (string url in urlsToTry.Distinct(StringComparer.OrdinalIgnoreCase))
                 {
-                    if (!AuthenticodeVerifier.IsTrustedHttpsUrl(url, "vb-audio.com"))
-                        continue;
-
                     try
                     {
                         using var resp = await http.GetAsync(url);
@@ -146,26 +140,7 @@ public static class VbCableInstaller
 
             await File.WriteAllBytesAsync(zipPath, bytes);
             status?.Report(Loc.Get("vb_ext_msg"));
-
-            string normalizedTemp = Path.GetFullPath(tempDir);
-            using (var archive = ZipFile.OpenRead(zipPath))
-            {
-                foreach (var entry in archive.Entries)
-                {
-                    string fullDest = Path.GetFullPath(Path.Combine(tempDir, entry.FullName));
-                    if (!fullDest.StartsWith(normalizedTemp, StringComparison.OrdinalIgnoreCase))
-                        continue;
-                    if (string.IsNullOrEmpty(entry.Name))
-                    {
-                        Directory.CreateDirectory(fullDest);
-                        continue;
-                    }
-                    string? parent = Path.GetDirectoryName(fullDest);
-                    if (!string.IsNullOrEmpty(parent))
-                        Directory.CreateDirectory(parent);
-                    entry.ExtractToFile(fullDest, overwrite: true);
-                }
-            }
+            ZipFile.ExtractToDirectory(zipPath, tempDir, overwriteFiles: true);
 
             string setupExe = Environment.Is64BitOperatingSystem
                 ? Path.Combine(tempDir, "VBCABLE_Setup_x64.exe")
@@ -176,15 +151,8 @@ public static class VbCableInstaller
                 string? found = Directory.GetFiles(tempDir, "*Setup*x64*.exe", SearchOption.AllDirectories).FirstOrDefault()
                                 ?? Directory.GetFiles(tempDir, "*Setup*.exe", SearchOption.AllDirectories).FirstOrDefault();
                 if (found == null)
-                    return (false, Loc.Get("vb_err_no_exe"));
+                    return (false, Loc.Pick("Установщик внутри архива не найден.", "Installer executable not found in archive."));
                 setupExe = found;
-            }
-
-            // Strictly verify PE header & valid Authenticode signature before elevating with Verb = "runas"!
-            if (!AuthenticodeVerifier.HasValidPeHeader(setupExe) ||
-                AuthenticodeVerifier.VerifyExecutableSignature(setupExe) != AuthenticodeStatus.ValidTrusted)
-            {
-                return (false, Loc.Get("vb_err_sig"));
             }
 
             status?.Report(Loc.Get("vb_adm_msg"));
@@ -195,7 +163,9 @@ public static class VbCableInstaller
 
             if (!installed)
             {
-                status?.Report(Loc.Get("vb_manual_prompt"));
+                status?.Report(Loc.Pick(
+                    "Нажмите «Install Driver» в открывшемся окне установщика VB-Cable.",
+                    "Please click 'Install Driver' in the VB-Cable setup window."));
                 await RunInstallerProcessAsync(setupExe, "");
                 await Task.Delay(2000);
                 installed = AudioDeviceManager.GetRenderDevices().Any(d => d.IsVirtualCable);
@@ -226,7 +196,7 @@ public static class VbCableInstaller
         }
         catch (Exception ex)
         {
-            return (false, Loc.Fmt("vb_err_fmt", ex.Message));
+            return (false, $"Ошибка при установке: {ex.Message}");
         }
         finally
         {

@@ -1,25 +1,3 @@
-## What's New in v1.0.16 (EN)
-
-### Fixed & Hardened
-* **Clean Uninstaller Microphone Restoration & Self-Deletion Fix (`Uninstall.exe`):** Uninstalling SoloVoice AI now gracefully signals any running tray/window instance (`Local\SoloVoiceAI_GracefulExit_Event`) and runs `--restore-mic` before removing binaries—ensuring Windows default recording roles and per-app `AudioPolicyConfig` bindings always revert cleanly to your physical microphone instead of staying stuck on `CABLE Output`. Fixed a race condition where `Uninstall.exe` triggered directory removal before its completion dialog was dismissed, and added an optional 26-language prompt to remove saved voice profile data.
-* **Cryptographic `SHA-256` & `Authenticode` Digital Signature Verification on Updates:** `GitHubAutoUpdater` and `VbCableInstaller` now enforce strict HTTPS origin validation, PE header verification, `SHA-256` release digest matching, and Win32 `WinVerifyTrust` Authenticode signature validation (including pre-elevation TOCTOU re-verification) before running any installer.
-* **Crash-Safe Atomic Voice Profile Storage & `.bak` Recovery (`AppStorage`):** Voiceprint tensors and settings in `solovoice_tse_v2.json` are now written atomically via flushed temporary files with automatic `.bak` fallback recovery on corruption, and `SoloVoice_AI_Setup.exe` passes initial preferences via an atomic `setup_seed.json` file instead of regex-editing neural tensor JSON.
-* **Respect OS Default Microphone Selection:** Removed hardcoded brand prioritization in `AudioDeviceManager.SelectBestInputMicrophone` so fresh launches always respect your active Windows default physical microphone.
-* **Lock-Free Zero-Allocation `SeqLock` Telemetry, Non-Blocking AudioPolicy Exit & Complete 26-Language Error Localization:** Eliminated cross-thread struct tearing on `RealtimeTelemetry` via a zero-allocation `SeqLock`, replaced unbounded `Task.GetResult()` waits in `AppMicrophoneRouter` with bounded MTA execution and async UI helpers, localized all remaining WASAPI/ONNX/installer error strings across all 26 languages, and unified version stamping from `SoloVoice.csproj`.
-
----
-
-## Что нового в v1.0.16 (RU)
-
-### Исправлено и улучшено
-* **Корректный возврат физического микрофона и полное удаление папки в `Uninstall.exe`:** Деинсталлятор теперь плавно завершает запущенный в трее экземпляр (`Local\SoloVoiceAI_GracefulExit_Event`) и выполняет `--restore-mic` перед удалением файлов — микрофон Windows по умолчанию и привязки приложений (`AudioPolicyConfig`) гарантированно возвращаются на ваш физический микрофон, а не остаются на пустом `CABLE Output`. Устранена гонка самоудаления папки, из-за которой `rmdir` срабатывал до нажатия «ОК» в финальном окне, и добавлен локализованный на 26 языков выбор удаления сохранённого голосового профиля.
-* **Криптографическая проверка `SHA-256` и цифровой подписи `Authenticode` при автообновлении:** В `GitHubAutoUpdater` и `VbCableInstaller` добавлена строгая проверка доверенных HTTPS-доменов, PE-заголовка, контрольной суммы `SHA-256` релиза и цифровой подписи Windows `WinVerifyTrust` (`Authenticode`) непосредственно перед запуском установщика.
-* **Атомарное сохранение голосового профиля с автовосстановлением из `.bak` (`AppStorage`):** Файл настроек и голосового отпечатка `solovoice_tse_v2.json` теперь сохраняется атомарно со сбросом буферов на диск и автоматическим резервным восстановлением из `.bak` при сбое питания, а установщик передаёт выбранный язык через отдельный атомарный `setup_seed.json` без правки JSON регулярными выражениями.
-* **Приоритет системного микрофона пользователя:** Из `AudioDeviceManager.SelectBestInputMicrophone` убран жёсткий приоритет конкретного бренда микрофона — при первом запуске программа всегда уважает выбранный вами в Windows физический микрофон по умолчанию.
-* **Потокобезопасная телеметрия `SeqLock` (0 аллокаций), неблокирующий роутер и 100% перевод ошибок на 26 языков:** Чтение `RealtimeTelemetry` в 30-FPS таймере защищено от частичного чтения полей через неблокирующий `SeqLock` без выделения памяти, в `AppMicrophoneRouter` убраны блокировки UI-потока при переключении настроек, все оставшиеся системные ошибки WASAPI/ONNX переведены на 26 языков, а номер версии синхронизирован из единого источника `SoloVoice.csproj`.
-
----
-
 ## What's New in v1.0.15 (EN)
 
 ### Performance & Memory Optimization

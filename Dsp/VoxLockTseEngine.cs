@@ -168,7 +168,7 @@ public sealed class VoxLockTseEngine : IDisposable
                 _hBufB = [];
                 _cBufA = [];
                 _cBufB = [];
-                ModelDiagnostics = SoloVoice.Services.Loc.Fmt("err_models_missing", modelsDir);
+                ModelDiagnostics = $"Файлы нейросети не найдены в {modelsDir}";
                 return;
             }
 
@@ -271,7 +271,7 @@ public sealed class VoxLockTseEngine : IDisposable
     {
         var empty = new NeuralVoiceEnrollment();
         if (!IsModelLoaded || string.IsNullOrEmpty(_enrollModelPath) || !File.Exists(_enrollModelPath))
-            return (false, SoloVoice.Services.Loc.Get("err_enroll_missing"), empty);
+            return (false, "Нейросеть enroll.onnx не найдена.", empty);
 
         // Downsample 48 kHz -> 16 kHz cleanly
         int len16k = audio48k.Length / 3;

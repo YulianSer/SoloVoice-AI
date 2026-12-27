@@ -894,7 +894,7 @@ public sealed class AudioEngine : IDisposable
             if (capDevice.Activate(ref iidClient, NativeMethods.CLSCTX_ALL, IntPtr.Zero, out object clientObj) != 0 ||
                 clientObj is not IAudioClient cClient)
             {
-                ActiveError = SoloVoice.Services.Loc.Get("err_mic_client");
+                ActiveError = "Не удалось активировать аудиоклиент микрофона.";
                 _running = false;
                 return;
             }
@@ -923,7 +923,7 @@ public sealed class AudioEngine : IDisposable
                         capChannels = 2;
                         if (!InitializeFloat48k(capClient, 2, capFlags, capBufferHns))
                         {
-                            ActiveError = SoloVoice.Services.Loc.Get("err_mic_wasapi");
+                            ActiveError = "Драйвер микрофона не поддержал стандартный режим захвата WASAPI.";
                             _running = false;
                             return;
                         }
@@ -939,7 +939,7 @@ public sealed class AudioEngine : IDisposable
             Guid iidCap = WasapiGuids.IID_IAudioCaptureClient;
             if (capClient.GetService(ref iidCap, out object capObj) != 0 || capObj is not IAudioCaptureClient cService)
             {
-                ActiveError = SoloVoice.Services.Loc.Get("err_mic_capture");
+                ActiveError = "Не удалось запустить поток чтения с микрофона.";
                 _running = false;
                 return;
             }
@@ -1139,7 +1139,7 @@ public sealed class AudioEngine : IDisposable
         }
         catch (Exception ex)
         {
-            ActiveError = SoloVoice.Services.Loc.Fmt("err_stream_fmt", ex.Message);
+            ActiveError = $"Ошибка аудиопотока: {ex.Message}";
         }
         finally
         {

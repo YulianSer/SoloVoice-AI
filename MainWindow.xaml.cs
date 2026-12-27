@@ -179,8 +179,6 @@ public partial class MainWindow : Window
 
     public void BringToFrontFromExternalLaunch() => RestoreFromTray();
 
-    public void ExitFromExternalInstaller() => ExitApplication();
-
     public void PrepareForWindowsShutdown()
     {
         _forceExit = true;
@@ -496,8 +494,10 @@ public partial class MainWindow : Window
         _settings.UseVoicemeeterSdk = wantVm;
         if (wantVm)
         {
-            // Restore real Windows mic asynchronously if we were previously routing through VB-Cable
-            _ = RestoreRealMicInWindowsAsync();
+            // Restore real Windows mic if we were previously routing through VB-Cable
+            _windowsMicRestoredOnExit = false;
+            RestoreRealMicInWindowsSafe();
+            _windowsMicRestoredOnExit = false;
         }
 
         PopulateDevicesAndStartEngine();
@@ -530,7 +530,9 @@ public partial class MainWindow : Window
         }
         else
         {
-            _ = RestoreRealMicInWindowsAsync();
+            _windowsMicRestoredOnExit = false;
+            RestoreRealMicInWindowsSafe();
+            _windowsMicRestoredOnExit = false;
         }
         SaveConfiguration();
     }
@@ -1922,37 +1924,6 @@ public partial class MainWindow : Window
         catch { }
     }
 
-    private async Task RestoreRealMicInWindowsAsync()
-    {
-        _latestAppRouting = AppMicRoutingSnapshot.Empty;
-        _notifiedDirectBypassAppTicks.Clear();
-
-        string? preferredRealId = _settings.LastRealMicDeviceId ?? _settings.PreferredInputDeviceId;
-        var fallbackHp = _defaultHeadphones;
-
-        await Task.Run(() =>
-        {
-            try
-            {
-                var freshCaptures = AudioDeviceManager.GetCaptureDevices();
-                var freshRenders = AudioDeviceManager.GetRenderDevices();
-                var cableOutMic = AudioDeviceManager.FindVirtualCableCaptureEndpoint(freshCaptures);
-                _appMicRouter.RestoreAllAppsToSystemDefault(cableOutMic?.Id);
-
-                var realHeadphones = AudioDeviceManager.GetDefaultHeadphones(freshRenders) ?? fallbackHp;
-                if (realHeadphones is { IsVirtualCable: false })
-                {
-                    RescueWindowsRenderDefaultIfVirtualCable(freshRenders, realHeadphones.Id);
-                }
-
-                var realMic = AudioDeviceManager.SelectBestInputMicrophone(freshCaptures, preferredRealId);
-                if (realMic is { IsVirtualCable: false })
-                    AudioDeviceManager.SetWindowsDefaultDevice(realMic.Id);
-            }
-            catch { }
-        });
-    }
-
     public void RestoreRealMicInWindowsSafe()
     {
         if (_windowsMicRestoredOnExit)
@@ -2654,10 +2625,12 @@ public partial class MainWindow : Window
         VbInstallStatusText.Text = Loc.Get("vb_win_ok");
     }
 
-    private async void RestoreRealMicDefaultBtn_Click(object sender, RoutedEventArgs e)
+    private void RestoreRealMicDefaultBtn_Click(object sender, RoutedEventArgs e)
     {
         _manualRealMicOverride = true;
-        await RestoreRealMicInWindowsAsync();
+        _windowsMicRestoredOnExit = false;
+        RestoreRealMicInWindowsSafe();
+        _windowsMicRestoredOnExit = false;
         VbInstallStatusText.Text = Loc.Get("vb_rest_ok");
     }
 
