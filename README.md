@@ -1,11 +1,9 @@
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/yuliansersolovoice)
 
-<img width="1200" height="950" alt="Screenshot 2026-12-21 141612" src="https://github.com/user-attachments/assets/ccf24aff-2953-45cc-b279-609439e0e00a" />
-<img width="1200" height="950" alt="Screenshot 2026-12-21 141821" src="https://github.com/user-attachments/assets/8e3d5675-3b81-42bd-a680-1366b1a50fb8" />
-<img width="1200" height="950" alt="Screenshot 2026-12-21 141717" src="https://github.com/user-attachments/assets/3bbd2031-076a-4c27-96c8-1eba002a000a" />
-<img width="1200" height="950" alt="Screenshot 2026-12-21 141733" src="https://github.com/user-attachments/assets/dca6f871-bf53-473a-a198-a7f7535dd72b" />
-<img width="245" height="145" alt="Screenshot 2026-12-21 141804" src="https://github.com/user-attachments/assets/04e4af5f-7cdb-481a-a6a0-3518ee9e7e79" />
-
+<img width="1200" height="950" alt="Annotation 2026-12-27 171705" src="https://github.com/user-attachments/assets/2e048f17-25d4-4a90-a6aa-323cc1c26168" />
+<img width="1200" height="950" alt="Annotation 2026-12-27 172359" src="https://github.com/user-attachments/assets/845c9274-f033-4299-8990-214f7e491f08" />
+<img width="1200" height="950" alt="Annotation 2026-12-27 171730" src="https://github.com/user-attachments/assets/a8f650db-8bd4-4025-9d59-38e841d3da41" />
+<img width="198" height="131" alt="Annotation 2026-12-27 171814" src="https://github.com/user-attachments/assets/8641a4ac-db84-499e-8917-8c8c6715411b" />
 
 🎥 [Video Demonstration — SoloVoice AI in Action (Before & After)]
 (https://github.com/user-attachments/assets/a90e8793-2489-484a-9dbd-fae24c12fc71)
