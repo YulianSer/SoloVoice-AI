@@ -716,7 +716,16 @@ public sealed class AppMicrophoneRouter
         RunOnMta(() =>
         {
             using var handle = PolicyFactoryHandle.TryOpen();
-            return handle != null;
+            if (handle == null)
+                return false;
+
+            // Exercise both GetPersistedDefaultAudioEndpoint (vtable[26]) and SetPersistedDefaultAudioEndpoint (vtable[25])
+            // on our own PID (no-op when unbound) to guarantee COM vtable alignment on both Windows 10 and Windows 11.
+            uint selfPid = (uint)Environment.ProcessId;
+            string cur = handle.GetPersistedCapture(selfPid, ERole.eConsole);
+            if (string.IsNullOrEmpty(cur))
+                _ = handle.SetCaptureAllRoles(selfPid, IntPtr.Zero);
+            return true;
         });
 
     /// <summary>
@@ -895,6 +904,12 @@ public sealed class AppMicrophoneRouter
             RestoreCoreMta(targetId);
             return true;
         });
+    }
+
+    public Task RestoreAllAppsToSystemDefaultAsync(string? cableOutEndpointId = null)
+    {
+        string? targetId = cableOutEndpointId;
+        return Task.Run(() => RestoreCoreMta(targetId));
     }
 
     private AppMicRoutingSnapshot EnforceCoreMta(string cableOutEndpointId)
@@ -1499,6 +1514,32 @@ public sealed class AppMicrophoneRouter
         if (Thread.CurrentThread.GetApartmentState() == ApartmentState.MTA)
             return func();
 
-        return Task.Run(func).GetAwaiter().GetResult();
+        T? result = default;
+        Exception? capturedEx = null;
+        var mtaThread = new Thread(() =>
+        {
+            try
+            {
+                result = func();
+            }
+            catch (Exception ex)
+            {
+                capturedEx = ex;
+            }
+        })
+        {
+            Name = "SoloVoice-AudioPolicy-MTA",
+            IsBackground = true
+        };
+        mtaThread.SetApartmentState(ApartmentState.MTA);
+        mtaThread.Start();
+
+        if (!mtaThread.Join(2500))
+            return result!;
+
+        if (capturedEx != null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(capturedEx).Throw();
+
+        return result!;
     }
 }

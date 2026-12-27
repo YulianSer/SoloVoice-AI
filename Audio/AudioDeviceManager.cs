@@ -39,18 +39,7 @@ public static class AudioDeviceManager
             if (exact != null) return exact;
         }
 
-        // Explicitly prioritize Fifine AM8 first, then any Fifine microphone!
-        var fifineAm8 = captureDevices.FirstOrDefault(d =>
-            !d.IsVirtualCable &&
-            d.Name.Contains("AM8", StringComparison.OrdinalIgnoreCase));
-        if (fifineAm8 != null) return fifineAm8;
-
-        var anyFifine = captureDevices.FirstOrDefault(d =>
-            !d.IsVirtualCable &&
-            d.Name.Contains("fifine", StringComparison.OrdinalIgnoreCase));
-        if (anyFifine != null) return anyFifine;
-
-        // Next prefer real hardware mic that isn't a virtual cable or phone webcam app
+        // Respect the user's Windows default hardware microphone first (excluding virtual cables and phone/stereo-mix inputs)
         var defaultReal = captureDevices.FirstOrDefault(d => d.IsDefault && !d.IsVirtualCable && !d.IsLikelyWebcamOrPhone);
         if (defaultReal != null) return defaultReal;
 
@@ -214,7 +203,7 @@ public static class AudioDeviceManager
                         {
                             if (dev.GetId(out string id) == 0)
                             {
-                                string name = GetFriendlyName(dev) ?? $"Аудиоустройство {i + 1}";
+                                string name = GetFriendlyName(dev) ?? SoloVoice.Services.Loc.Fmt("dev_generic_fmt", i + 1);
                                 string lower = name.ToLowerInvariant();
                                 bool isVirtual = VirtualKeywords.Any(k => lower.Contains(k));
                                 bool isSecondary = SecondaryMicKeywords.Any(k => lower.Contains(k));

@@ -429,6 +429,8 @@ internal interface IAudioPolicyConfigFactoryDownlevel
     [PreserveSig] int R14();
     [PreserveSig] int R15();
     [PreserveSig] int R16();
+    [PreserveSig] int R17();
+    [PreserveSig] int R18();
     [PreserveSig] int SetPersistedDefaultAudioEndpoint(uint processId, EDataFlow flow, ERole role, IntPtr deviceId);
     [PreserveSig] int GetPersistedDefaultAudioEndpoint(uint processId, EDataFlow flow, ERole role, out IntPtr deviceId);
     [PreserveSig] int ClearAllPersistedApplicationDefaultEndpoints();

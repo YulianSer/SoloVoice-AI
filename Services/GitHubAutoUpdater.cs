@@ -14,17 +14,20 @@ public sealed record GitHubUpdateInfo(
     string AssetName,
     string DownloadUrl,
     long ExpectedSizeBytes,
-    string RawReleaseNotes = "");
+    string RawReleaseNotes = "",
+    string? ExpectedSha256 = null);
 
-/// <summary>
-/// Checks GitHub Releases (YulianSer/SoloVoice-AI) on startup, automatically downloads new SoloVoice_AI_Setup.exe
-/// builds with progress reporting, and triggers seamless in-place silent updating while preserving voice profile & settings.
-/// </summary>
 public static class GitHubAutoUpdater
 {
     public const string RepoOwner = "YulianSer";
     public const string RepoName = "SoloVoice-AI";
     public const string LatestReleaseApiUrl = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest";
+
+    private static readonly string[] AllowedDownloadHosts =
+    [
+        "github.com",
+        "githubusercontent.com"
+    ];
 
     private static readonly HttpClient SharedHttp = CreateHttpClient();
 
@@ -43,7 +46,7 @@ public static class GitHubAutoUpdater
     {
         get
         {
-            var v = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 2, 0);
+            var v = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 16, 0);
             return NormalizeVersion(v);
         }
     }
@@ -85,6 +88,36 @@ public static class GitHubAutoUpdater
         normalized = new Version(major, minor, build, rev);
         displayVer = rev > 0 ? $"{major}.{minor}.{build}.{rev}" : $"{major}.{minor}.{build}";
         return true;
+    }
+
+    public static string? TryExtractSha256ForAsset(string? text, string? assetName)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return null;
+
+        if (!string.IsNullOrWhiteSpace(assetName))
+        {
+            string escapedName = Regex.Escape(assetName);
+            var targeted = Regex.Match(
+                text,
+                @"(?im)(?:([0-9a-fA-F]{64})\s+\*?" + escapedName + @"|" + escapedName + @"[^\r\n0-9a-fA-F]*([0-9a-fA-F]{64}))");
+            if (targeted.Success)
+            {
+                string raw = targeted.Groups[1].Success ? targeted.Groups[1].Value : targeted.Groups[2].Value;
+                if (AuthenticodeVerifier.TryNormalizeSha256Hex(raw, out string norm))
+                    return norm;
+            }
+        }
+
+        var labeled = Regex.Match(text, @"(?i)sha-?256\s*[:=]\s*([0-9a-fA-F]{64})");
+        if (labeled.Success && AuthenticodeVerifier.TryNormalizeSha256Hex(labeled.Groups[1].Value, out string normLabeled))
+            return normLabeled;
+
+        var standalone = Regex.Match(text.Trim(), @"^([0-9a-fA-F]{64})(?:\s+.*)?$");
+        if (standalone.Success && AuthenticodeVerifier.TryNormalizeSha256Hex(standalone.Groups[1].Value, out string normSingle))
+            return normSingle;
+
+        return null;
     }
 
     public static string GetTempUpdateDirectory() =>
@@ -138,16 +171,32 @@ public static class GitHubAutoUpdater
 
             string? bestUrl = null;
             string? bestName = null;
+            string? bestDigestSha256 = null;
             long bestSize = 0;
+            var checksumAssetUrls = new List<(string Name, string Url)>();
 
             foreach (var asset in assetsProp.EnumerateArray())
             {
                 string? name = asset.TryGetProperty("name", out var nProp) ? nProp.GetString() : null;
                 string? url = asset.TryGetProperty("browser_download_url", out var uProp) ? uProp.GetString() : null;
                 long size = asset.TryGetProperty("size", out var sProp) && sProp.TryGetInt64(out long sz) ? sz : 0;
+                string? digest = asset.TryGetProperty("digest", out var dProp) && dProp.ValueKind == JsonValueKind.String
+                    ? dProp.GetString()
+                    : null;
 
                 if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(url))
                     continue;
+
+                if (!AuthenticodeVerifier.IsTrustedHttpsUrl(url, AllowedDownloadHosts))
+                    continue;
+
+                if (name.EndsWith(".sha256", StringComparison.OrdinalIgnoreCase) ||
+                    name.Contains("SHA256", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (size <= 65536)
+                        checksumAssetUrls.Add((name, url));
+                    continue;
+                }
 
                 if (!name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                     continue;
@@ -157,6 +206,9 @@ public static class GitHubAutoUpdater
                     bestName = name;
                     bestUrl = url;
                     bestSize = size;
+                    bestDigestSha256 = AuthenticodeVerifier.TryNormalizeSha256Hex(digest, out string normDig)
+                        ? normDig
+                        : null;
                     if (name.Contains("Setup", StringComparison.OrdinalIgnoreCase))
                         break;
                 }
@@ -169,6 +221,26 @@ public static class GitHubAutoUpdater
                 ? (bodyProp.GetString() ?? "").Trim()
                 : "";
 
+            string? expectedSha256 = bestDigestSha256;
+
+            if (string.IsNullOrEmpty(expectedSha256) && checksumAssetUrls.Count > 0)
+            {
+                var preferredChecksum = checksumAssetUrls
+                    .OrderByDescending(c => c.Name.StartsWith(bestName, StringComparison.OrdinalIgnoreCase))
+                    .First();
+                try
+                {
+                    string shaText = await SharedHttp.GetStringAsync(preferredChecksum.Url, checkCts.Token);
+                    expectedSha256 = TryExtractSha256ForAsset(shaText, bestName);
+                }
+                catch { }
+            }
+
+            if (string.IsNullOrEmpty(expectedSha256))
+            {
+                expectedSha256 = TryExtractSha256ForAsset(releaseBody, bestName);
+            }
+
             return new GitHubUpdateInfo(
                 tagName ?? $"v{remoteDisplay}",
                 remoteDisplay,
@@ -176,7 +248,8 @@ public static class GitHubAutoUpdater
                 bestName,
                 bestUrl,
                 bestSize,
-                releaseBody);
+                releaseBody,
+                expectedSha256);
         }
         catch
         {
@@ -189,23 +262,34 @@ public static class GitHubAutoUpdater
         IProgress<(int Percent, double DownloadedMb, double TotalMb)>? progress = null,
         CancellationToken ct = default)
     {
+        if (!AuthenticodeVerifier.IsTrustedHttpsUrl(info.DownloadUrl, AllowedDownloadHosts))
+            return null;
+
         string dir = GetTempUpdateDirectory();
         Directory.CreateDirectory(dir);
 
         string safeVer = Regex.Replace(info.DisplayVersion, @"[^0-9A-Za-z\._-]", "_");
         string finalPath = Path.Combine(dir, $"SoloVoice_AI_Setup_v{safeVer}.exe");
         string partPath = finalPath + ".part";
+        string shaMarkerPath = finalPath + ".verified.sha256";
 
         if (File.Exists(finalPath))
         {
-            long existingLen = new FileInfo(finalPath).Length;
-            if (existingLen > 1_000_000 && (info.ExpectedSizeBytes <= 0 || existingLen == info.ExpectedSizeBytes))
+            if (AuthenticodeVerifier.VerifyDownloadedExecutable(
+                    finalPath,
+                    info.ExpectedSizeBytes,
+                    info.ExpectedSha256,
+                    requireSignatureWhenHashMissing: true,
+                    out _))
             {
+                long existingLen = new FileInfo(finalPath).Length;
                 double mb = existingLen / 1048576.0;
+                WriteVerifiedShaMarker(finalPath, shaMarkerPath);
                 progress?.Report((100, mb, mb));
                 return finalPath;
             }
             try { File.Delete(finalPath); } catch { }
+            try { File.Delete(shaMarkerPath); } catch { }
         }
 
         if (File.Exists(partPath))
@@ -245,24 +329,62 @@ public static class GitHubAutoUpdater
                     progress?.Report((pct, totalRead / 1048576.0, totalMb));
                 }
             }
+            await fileStream.FlushAsync(ct);
         }
 
-        long downloadedBytes = new FileInfo(partPath).Length;
-        if (downloadedBytes < 1_000_000 || (info.ExpectedSizeBytes > 0 && downloadedBytes != info.ExpectedSizeBytes))
+        if (!AuthenticodeVerifier.VerifyDownloadedExecutable(
+                partPath,
+                info.ExpectedSizeBytes,
+                info.ExpectedSha256,
+                requireSignatureWhenHashMissing: true,
+                out _))
         {
             try { File.Delete(partPath); } catch { }
             return null;
         }
 
+        long downloadedBytes = new FileInfo(partPath).Length;
         File.Move(partPath, finalPath, overwrite: true);
+        WriteVerifiedShaMarker(finalPath, shaMarkerPath);
         progress?.Report((100, downloadedBytes / 1048576.0, downloadedBytes / 1048576.0));
         return finalPath;
+    }
+
+    private static void WriteVerifiedShaMarker(string exePath, string markerPath)
+    {
+        try
+        {
+            string sha = AuthenticodeVerifier.ComputeFileSha256Hex(exePath);
+            File.WriteAllText(markerPath, sha);
+        }
+        catch { }
     }
 
     public static bool LaunchSilentUpdater(string downloadedSetupExePath, bool relaunchInTray = false)
     {
         if (!File.Exists(downloadedSetupExePath))
             return false;
+
+        string markerPath = downloadedSetupExePath + ".verified.sha256";
+        string? recordedSha = null;
+        try
+        {
+            if (File.Exists(markerPath))
+                recordedSha = File.ReadAllText(markerPath).Trim();
+        }
+        catch { }
+
+        if (!AuthenticodeVerifier.VerifyDownloadedExecutable(
+                downloadedSetupExePath,
+                expectedSizeBytes: 0,
+                expectedSha256Hex: recordedSha,
+                requireSignatureWhenHashMissing: true,
+                out _))
+        {
+            try { File.Delete(downloadedSetupExePath); } catch { }
+            try { File.Delete(markerPath); } catch { }
+            return false;
+        }
 
         string appDir = AppContext.BaseDirectory.TrimEnd('\\', '/');
         bool needsAdmin = !IsDirectoryWritable(appDir);
@@ -299,8 +421,6 @@ public static class GitHubAutoUpdater
 
         string text = rawMarkdown.Replace("\r\n", "\n").Replace('\r', '\n').Trim();
 
-        // If release notes contain bilingual sections separated by '---' (e.g. "## What's New ... (EN)" and "## Что нового ... (RU)"),
-        // automatically pick the matching language section so it stays concise and readable!
         string[] blocks = Regex.Split(text, @"\n\s*---+\s*\n");
         if (blocks.Length >= 2)
         {
@@ -332,7 +452,6 @@ public static class GitHubAutoUpdater
             if (Regex.IsMatch(trimmed, @"^---+$"))
                 continue;
 
-            // Skip top-level release version heading (already shown in AutoUpdateChangelogHeader)
             if (trimmed.StartsWith("## "))
                 continue;
 
@@ -377,9 +496,7 @@ public static class GitHubAutoUpdater
 
     private static string CleanInlineMarkdown(string s)
     {
-        // Links [label](url) -> label
         s = Regex.Replace(s, @"\[([^\]]+)\]\([^\)]+\)", "$1");
-        // Bold/italic markers & inline code backticks
         s = s.Replace("**", "").Replace("__", "").Replace("`", "");
         s = Regex.Replace(s, @"(?<!\w)\*([^\*\n]+)\*(?!\w)", "$1");
         return s.Trim();

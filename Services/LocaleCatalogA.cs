@@ -1379,5 +1379,106 @@ public static partial class Loc
             "Onderdruk luidsprekergeluid en pc-systeemgeluiden (akoestische echo-onderdrukking AEC)",
             "Suprimă sunetul din boxe și sunetele de sistem ale PC-ului (anulare ecou AEC)",
             "Hangszóróból érkező és PC-rendszerhangok elnyomása (AEC visszhangszűrés)");
+
+        AddA(m, "dev_generic_fmt",
+            "Audio Device {0}", "Аудіопристрій {0}", "Zvukové zařízení {0}", "Zvukové zariadenie {0}",
+            "Urządzenie audio {0}", "Audiogerät {0}", "Périphérique audio {0}", "Dispositivo de audio {0}",
+            "Dispositivo audio {0}", "Dispositivo de áudio {0}", "Audioapparaat {0}", "Dispozitiv audio {0}", "Audioeszköz {0}");
+
+        AddA(m, "err_mic_client",
+            "Failed to activate microphone audio client.", "Не вдалося активувати аудіоклієнт мікрофона.",
+            "Nepodařilo se aktivovat zvukového klienta mikrofonu.", "Nepodarilo sa aktivovať zvukového klienta mikrofónu.",
+            "Nie udało się aktywować klienta audio mikrofonu.", "Audio-Client des Mikrofons konnte nicht aktiviert werden.",
+            "Impossible d'activer le client audio du microphone.", "No se pudo activar el cliente de audio del micrófono.",
+            "Impossibile attivare il client audio del microfono.", "Não foi possível ativar o cliente de áudio do microfone.",
+            "Kan audioclient van microfoon niet activeren.", "Nu s-a putut activa clientul audio al microfonului.",
+            "Nem sikerült aktiválni a mikrofon audiokliensét.");
+
+        AddA(m, "err_mic_wasapi",
+            "Microphone driver does not support standard WASAPI capture mode.",
+            "Драйвер мікрофона не підтримує стандартний режим захоплення WASAPI.",
+            "Ovladač mikrofonu nepodporuje standardní režim záznamu WASAPI.",
+            "Ovládač mikrofónu nepodporuje štandardný režim záznamu WASAPI.",
+            "Sterownik mikrofonu nie obsługuje standardowego trybu przechwytywania WASAPI.",
+            "Der Mikrofontreiber unterstützt den Standard-WASAPI-Aufnahmemodus nicht.",
+            "Le pilote du microphone ne prend pas en charge le mode de capture WASAPI standard.",
+            "El controlador del micrófono no admite el modo de captura estándar WASAPI.",
+            "Il driver del microfono non supporta la modalità di acquisizione standard WASAPI.",
+            "O controlador do microfone não suporta o modo de captura padrão WASAPI.",
+            "Microfoonstuurprogramma ondersteunt de standaard WASAPI-opnamemodus niet.",
+            "Driverul microfonului nu acceptă modul standard de captură WASAPI.",
+            "A mikrofon illesztőprogramja nem támogatja a szabványos WASAPI felvételi módot.");
+
+        AddA(m, "err_mic_capture",
+            "Failed to start microphone capture stream.", "Не вдалося запустити потік читання з мікрофона.",
+            "Nepodařilo se spustit záznamový proud mikrofonu.", "Nepodarilo sa spustiť záznamový prúd mikrofónu.",
+            "Nie udało się uruchomić strumienia przechwytywania mikrofonu.", "Aufnahmestream des Mikrofons konnte nicht gestartet werden.",
+            "Impossible de démarrer le flux de capture du microphone.", "No se pudo iniciar el flujo de captura del micrófono.",
+            "Impossibile avviare il flusso di acquisizione del microfono.", "Não foi possível iniciar o fluxo de captura do microfone.",
+            "Kan opnamestream van microfoon niet starten.", "Nu s-a putut porni fluxul de captură al microfonului.",
+            "Nem sikerült elindítani a mikrofon felvételi adatfolyamát.");
+
+        AddA(m, "err_stream_fmt",
+            "Audio stream error: {0}", "Помилка аудіопотоку: {0}", "Chyba zvukového proudu: {0}", "Chyba zvukového prúdu: {0}",
+            "Błąd strumienia audio: {0}", "Audiostream-Fehler: {0}", "Erreur du flux audio : {0}", "Error del flujo de audio: {0}",
+            "Errore del flusso audio: {0}", "Erro no fluxo de áudio: {0}", "Audiostreamfout: {0}", "Eroare flux audio: {0}",
+            "Audiofolyam-hiba: {0}");
+
+        AddA(m, "err_models_missing",
+            "Neural model files not found in {0}", "Файли нейромережі не знайдено в {0}",
+            "Soubory neuronové sítě nebyly nalezeny v {0}", "Súbory neurónovej siete sa nenašli v {0}",
+            "Nie znaleziono plików modelu neuronowego w {0}", "KI-Modelldateien nicht gefunden in {0}",
+            "Fichiers du modèle neuronal introuvables dans {0}", "Archivos del modelo neuronal no encontrados en {0}",
+            "File del modello neurale non trovati in {0}", "Ficheiros do modelo neuronal não encontrados em {0}",
+            "Neurale modelbestanden niet gevonden in {0}", "Fișierele modelului neuronal nu au fost găsite în {0}",
+            "A neurális modellfájlok nem találhatók itt: {0}");
+
+        AddA(m, "err_enroll_missing",
+            "Neural model enroll.onnx not found.", "Нейромережу enroll.onnx не знайдено.",
+            "Model enroll.onnx nebyl nalezen.", "Model enroll.onnx sa nenašiel.",
+            "Nie znaleziono modelu enroll.onnx.", "KI-Modell enroll.onnx nicht gefunden.",
+            "Modèle neuronal enroll.onnx introuvable.", "No se encontró el modelo enroll.onnx.",
+            "Modello neurale enroll.onnx non trovato.", "Modelo neuronal enroll.onnx não encontrado.",
+            "Neuraal model enroll.onnx niet gevonden.", "Modelul neuronal enroll.onnx nu a fost găsit.",
+            "Az enroll.onnx neurális modell nem található.");
+
+        AddA(m, "vb_err_no_exe",
+            "Installer executable not found in archive.", "Установник усередині архіву не знайдено.",
+            "Spustitelný instalátor nebyl v archivu nalezen.", "Spustiteľný inštalátor sa v archíve nenašiel.",
+            "Nie znaleziono pliku instalatora w archiwum.", "Installationsdatei im Archiv nicht gefunden.",
+            "Exécutable d'installation introuvable dans l'archive.", "Ejecutable del instalador no encontrado en el archivo.",
+            "Eseguibile di installazione non trovato nell'archivio.", "Executável do instalador não encontrado no arquivo.",
+            "Installatiebestand niet gevonden in archief.", "Executabilul instalatorului nu a fost găsit în arhivă.",
+            "A telepítőfájl nem található az archívumban.");
+
+        AddA(m, "vb_err_sig",
+            "Driver digital signature verification failed.", "Перевірку цифрового підпису драйвера не пройдено.",
+            "Ověření digitálního podpisu ovladače selhalo.", "Overenie digitálneho podpisu ovládača zlyhalo.",
+            "Weryfikacja podpisu cyfrowego sterownika nie powiodła się.", "Überprüfung der digitalen Treibersignatur fehlgeschlagen.",
+            "Échec de la vérification de la signature numérique du pilote.", "Falló la verificación de la firma digital del controlador.",
+            "Verifica della firma digitale del driver non riuscita.", "Falha na verificação da assinatura digital do controlador.",
+            "Verificatie van digitale handtekening van stuurprogramma mislukt.", "Verificarea semnăturii digitale a driverului a eșuat.",
+            "Az illesztőprogram digitális aláírásának ellenőrzése sikertelen.");
+
+        AddA(m, "vb_manual_prompt",
+            "Please click 'Install Driver' in the VB-Cable setup window.",
+            "Натисніть «Install Driver» у відкритому вікні установника VB-Cable.",
+            "Klikněte prosím na „Install Driver“ v okně instalátoru VB-Cable.",
+            "Kliknite prosím na „Install Driver“ v okne inštalátora VB-Cable.",
+            "Kliknij „Install Driver” w otwartym oknie instalatora VB-Cable.",
+            "Bitte klicken Sie im VB-Cable-Setupfenster auf „Install Driver“.",
+            "Veuillez cliquer sur « Install Driver » dans la fenêtre VB-Cable.",
+            "Pulse «Install Driver» en la ventana de instalación de VB-Cable.",
+            "Clicca su «Install Driver» nella finestra di installazione di VB-Cable.",
+            "Clique em «Install Driver» na janela de instalação do VB-Cable.",
+            "Klik op 'Install Driver' in het VB-Cable-installatievenster.",
+            "Apăsați «Install Driver» în fereastra de instalare VB-Cable.",
+            "Kattintson az „Install Driver” gombra a VB-Cable telepítőablakában.");
+
+        AddA(m, "vb_err_fmt",
+            "Installation error: {0}", "Помилка встановлення: {0}", "Chyba instalace: {0}", "Chyba inštalácie: {0}",
+            "Błąd instalacji: {0}", "Installationsfehler: {0}", "Erreur d'installation : {0}", "Error de instalación: {0}",
+            "Errore di installazione: {0}", "Erro de instalação: {0}", "Installatiefout: {0}", "Eroare la instalare: {0}",
+            "Telepítési hiba: {0}");
     }
 }

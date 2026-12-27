@@ -37,10 +37,14 @@ jobs:
       - name: Compute SHA-256 checksums
         shell: pwsh
         run: |
-          $tag = if ($env:GITHUB_REF_NAME -match '^v') { $env:GITHUB_REF_NAME } else { 'v1.0.15' }
+          [xml]$csprojXml = Get-Content .\SoloVoice.csproj
+          $csprojVer = ($csprojXml.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
+          $tag = if ($env:GITHUB_REF_NAME -match '^v') { $env:GITHUB_REF_NAME } else { "v$csprojVer" }
           $setupVersioned = "SoloVoice_AI_Setup_$tag.exe"
           Copy-Item ".\Installer\SoloVoice_AI_Setup.exe" $setupVersioned -Force
-          Get-FileHash $setupVersioned -Algorithm SHA256 | Format-List
+          $hash = (Get-FileHash $setupVersioned -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash *$setupVersioned" | Set-Content -Path "$setupVersioned.sha256" -NoNewline -Encoding ASCII
+          Write-Host "SHA-256 ($setupVersioned): $hash"
 
       - name: Upload Build Artifact (for SignPath / Verification)
         uses: actions/upload-artifact@v4
@@ -49,6 +53,7 @@ jobs:
           path: |
             Installer\SoloVoice_AI_Setup.exe
             SoloVoice_AI_Setup_*.exe
+            SoloVoice_AI_Setup_*.exe.sha256
           retention-days: 30
 
       - name: Create Draft GitHub Release on Tag
@@ -59,3 +64,4 @@ jobs:
           generate_release_notes: false
           files: |
             SoloVoice_AI_Setup_${{ github.ref_name }}.exe
+            SoloVoice_AI_Setup_${{ github.ref_name }}.exe.sha256

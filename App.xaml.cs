@@ -9,11 +9,14 @@ public partial class App : System.Windows.Application
 {
     private const string SingleInstanceMutexName = @"Local\SoloVoiceAI_SingleInstance_Mutex";
     private const string ActivateWindowEventName = @"Local\SoloVoiceAI_ActivateWindow_Event";
+    private const string GracefulExitEventName = @"Local\SoloVoiceAI_GracefulExit_Event";
 
     private Mutex? _instanceMutex;
     private bool _ownsMutex;
     private EventWaitHandle? _activateEvent;
     private RegisteredWaitHandle? _activateWaitRegistration;
+    private EventWaitHandle? _gracefulExitEvent;
+    private RegisteredWaitHandle? _gracefulExitWaitRegistration;
 
     protected override void OnStartup(System.Windows.StartupEventArgs e)
     {
@@ -22,6 +25,14 @@ public partial class App : System.Windows.Application
         if (e.Args.Any(a => string.Equals(a, "--check", StringComparison.OrdinalIgnoreCase)))
         {
             int code = RunSelfCheck();
+            Environment.ExitCode = code;
+            Shutdown(code);
+            return;
+        }
+
+        if (e.Args.Any(a => string.Equals(a, "--restore-mic", StringComparison.OrdinalIgnoreCase)))
+        {
+            int code = RestoreSystemMicrophoneHeadless();
             Environment.ExitCode = code;
             Shutdown(code);
             return;
@@ -86,6 +97,18 @@ public partial class App : System.Windows.Application
         }
         catch { }
 
+        try
+        {
+            _gracefulExitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, GracefulExitEventName);
+            _gracefulExitWaitRegistration = ThreadPool.RegisterWaitForSingleObject(
+                _gracefulExitEvent,
+                (_, _) => Dispatcher.BeginInvoke(() => mainWin.ExitFromExternalInstaller()),
+                null,
+                Timeout.Infinite,
+                executeOnlyOnce: true);
+        }
+        catch { }
+
         SessionEnding += (_, _) => mainWin.PrepareForWindowsShutdown();
         Exit += (_, _) =>
         {
@@ -107,6 +130,12 @@ public partial class App : System.Windows.Application
 
     private void ReleaseSingleInstanceHandles()
     {
+        try { _gracefulExitWaitRegistration?.Unregister(null); } catch { }
+        _gracefulExitWaitRegistration = null;
+
+        try { _gracefulExitEvent?.Dispose(); } catch { }
+        _gracefulExitEvent = null;
+
         try { _activateWaitRegistration?.Unregister(null); } catch { }
         _activateWaitRegistration = null;
 
@@ -122,6 +151,44 @@ public partial class App : System.Windows.Application
             }
             try { _instanceMutex.Dispose(); } catch { }
             _instanceMutex = null;
+        }
+    }
+
+    private static int RestoreSystemMicrophoneHeadless()
+    {
+        try
+        {
+            var saved = AppStorage.Load();
+            var captures = AudioDeviceManager.GetCaptureDevices();
+            var renders = AudioDeviceManager.GetRenderDevices();
+
+            var cableOutMic = AudioDeviceManager.FindVirtualCableCaptureEndpoint(captures);
+            var router = new AppMicrophoneRouter();
+            router.RestoreAllAppsToSystemDefault(cableOutMic?.Id);
+
+            var realHp = AudioDeviceManager.GetDefaultHeadphones(renders);
+            if (realHp is { IsVirtualCable: false })
+            {
+                string? curRenderConsole = AudioDeviceManager.GetDefaultDeviceId(EDataFlow.eRender, ERole.eConsole);
+                string? curRenderComm = AudioDeviceManager.GetDefaultDeviceId(EDataFlow.eRender, ERole.eCommunications);
+                bool consoleIsCable = !string.IsNullOrWhiteSpace(curRenderConsole) &&
+                                      renders.Any(d => d.IsVirtualCable && string.Equals(d.Id, curRenderConsole, StringComparison.OrdinalIgnoreCase));
+                bool commIsCable = !string.IsNullOrWhiteSpace(curRenderComm) &&
+                                   renders.Any(d => d.IsVirtualCable && string.Equals(d.Id, curRenderComm, StringComparison.OrdinalIgnoreCase));
+                if (consoleIsCable || commIsCable)
+                    AudioDeviceManager.SetWindowsDefaultDevice(realHp.Id);
+            }
+
+            string? preferredReal = saved.Settings.LastRealMicDeviceId ?? saved.Settings.PreferredInputDeviceId;
+            var realMic = AudioDeviceManager.SelectBestInputMicrophone(captures, preferredReal);
+            if (realMic is { IsVirtualCable: false })
+                AudioDeviceManager.SetWindowsDefaultDevice(realMic.Id);
+
+            return 0;
+        }
+        catch
+        {
+            return 1;
         }
     }
 
@@ -153,7 +220,6 @@ public partial class App : System.Windows.Application
                 Log("[SoloVoice v2 Check] Autostart CLI flag check failed!");
                 return 14;
             }
-            // Verify SelectBestInputMicrophone never selects a virtual cable when no hardware mic is present yet
             var onlyVirtual = new List<AudioDeviceInfo>
             {
                 new() { Id = "virt-1", Name = "CABLE Output (VB-Audio Virtual Cable)", IsVirtualCable = true }
@@ -162,6 +228,52 @@ public partial class App : System.Windows.Application
             {
                 Log("[SoloVoice v2 Check] SelectBestInputMicrophone must never pick a virtual cable!");
                 return 15;
+            }
+            var multiRealMics = new List<AudioDeviceInfo>
+            {
+                new() { Id = "mic-fifine", Name = "Microphone (Fifine AM8)", IsDefault = false, IsVirtualCable = false },
+                new() { Id = "mic-default", Name = "Shure MV7 XLR", IsDefault = true, IsVirtualCable = false }
+            };
+            if (AudioDeviceManager.SelectBestInputMicrophone(multiRealMics, null)?.Id != "mic-default")
+            {
+                Log("[SoloVoice v2 Check] SelectBestInputMicrophone failed to respect user's OS default hardware microphone!");
+                return 15;
+            }
+
+            string tempStoragePath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"sv_atomic_test_{Guid.NewGuid():N}.json");
+            try
+            {
+                var testSaved = new SavedAppData();
+                testSaved.Settings.Language = "cs";
+                testSaved.Settings.OutputGainDb = 4.25f;
+                AppStorage.SaveToPathAtomically(tempStoragePath, testSaved);
+                testSaved.Settings.Language = "uk";
+                AppStorage.SaveToPathAtomically(tempStoragePath, testSaved);
+                System.IO.File.WriteAllText(tempStoragePath, "{corrupted-truncated-json");
+                var recoveredData = AppStorage.LoadFromPathWithRecovery(tempStoragePath);
+                if (recoveredData.Settings.Language != "cs" || Math.Abs(recoveredData.Settings.OutputGainDb - 4.25f) > 0.01f)
+                {
+                    Log("[SoloVoice v2 Check] Atomic AppStorage .bak corruption recovery check failed!");
+                    return 29;
+                }
+            }
+            finally
+            {
+                try { System.IO.File.Delete(tempStoragePath); } catch { }
+                try { System.IO.File.Delete(tempStoragePath + ".bak"); } catch { }
+            }
+
+            const string sampleSha = "250e04025202693d7a87d2980d969d1d8e5a083f58303e08a8f4c59acb0550b0";
+            string? parsedSha = GitHubAutoUpdater.TryExtractSha256ForAsset(
+                $"{sampleSha} *SoloVoice_AI_Setup_v1.0.16.exe",
+                "SoloVoice_AI_Setup_v1.0.16.exe");
+            if (parsedSha != sampleSha ||
+                !AuthenticodeVerifier.IsTrustedHttpsUrl("https://github.com/YulianSer/SoloVoice-AI/releases/download/v1.0.16/SoloVoice_AI_Setup_v1.0.16.exe", "github.com", "githubusercontent.com") ||
+                AuthenticodeVerifier.IsTrustedHttpsUrl("http://github.com/YulianSer/SoloVoice-AI/SoloVoice.exe", "github.com") ||
+                AuthenticodeVerifier.IsTrustedHttpsUrl("https://evil-github.com/SoloVoice.exe", "github.com"))
+            {
+                Log("[SoloVoice v2 Check] Updater SHA-256 / HTTPS host verification check failed!");
+                return 30;
             }
             bool perAppPolicyOk = AppMicrophoneRouter.IsAudioPolicySupported();
             string swdSample = AppMicrophoneRouter.BuildCaptureInterfaceId("{0.0.1.00000000}.{test}");
