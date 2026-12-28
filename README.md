@@ -1,4 +1,5 @@
 Buy me a coffee: https://buymeacoffee.com/solovoiceai
+
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/yuliansersolovoice)
 
 <img width="1200" height="950" alt="Annotation 2026-12-27 171705" src="https://github.com/user-attachments/assets/2e048f17-25d4-4a90-a6aa-323cc1c26168" />
