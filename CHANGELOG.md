@@ -1,3 +1,31 @@
+## What's New in v1.0.17 (EN)
+
+### Added — Full Native Linux Port (`.deb`, `.rpm`, `.AppImage`)
+* **Native Linux Application (`Avalonia UI` + `PipeWire / PulseAudio`, `Linux Source Code/`):** Full native Linux port sharing 100% of SoloVoice AI's `48 kHz` neural DSP pipeline (`VoxLock TSE-BSRNN` + `RNNoise` + `AcousticEchoCanceller` + `StudioVoiceLeveler` + 12 Voice Changer presets + 10-second A/B Mic Test + 26 languages) using strictly permissive open-source libraries (**MIT / Apache 2.0 / BSD 3-Clause**).
+* **Zero-Driver Native Virtual Microphone (`SoloVoice AI Microphone`):** Automatically creates and manages a genuine Linux input source (`module-null-sink` + `module-remap-source` `Audio/Source`, not a raw `.monitor`) on **PipeWire** and **PulseAudio**, recognized natively as a real microphone in *Discord*, *Telegram*, *Chrome / Firefox (WebRTC)*, *OBS Studio*, and *Steam / CS2*—with automatic per-app `source-output` routing, speaker `.monitor` loopback capture for real-time speaker echo cancellation, and automatic restoration of your physical microphone on exit or uninstall.
+* **1-Click Graphical Software Center Installers (`.deb`, `.rpm`, `.AppImage`) without Terminal:**
+  * `SoloVoice_AI_v1.0.17_amd64.deb` — double-click installation in **Ubuntu App Center**, **GNOME Software**, **KDE Discover**, or **GDebi** on Ubuntu, Debian, Linux Mint, Pop!_OS, and Zorin OS (complete with AppStream metadata, desktop entry, and icons).
+  * `SoloVoice_AI_v1.0.17_x86_64.rpm` — double-click installation in **Fedora**, **RHEL / Rocky / AlmaLinux**, and **openSUSE** Software Centers.
+  * `SoloVoice_AI_v1.0.17_x86_64.AppImage` — self-contained single-file universal package for **Arch Linux**, **Manjaro**, **EndeavourOS**, **SteamOS**, and any `x86_64` Linux distro.
+* **Automatic Missing-Component Detection & Official-Repository Auto-Installer:** Both package metadata (`Depends` / `Requires`), the smart `/usr/bin/solovoice-ai` pre-flight launcher, and the built-in **Linux Component Checker** inside the app automatically detect any missing system libraries or audio tools (`libpulse0`, `pactl`, `pipewire-pulse`, `libX11`, `libXi`, `fontconfig`), notify the user clearly, and download/install them from the distribution's official repositories (`apt`, `dnf`, `pacman`, `zypper`, `apk`) via graphical Polkit (`pkexec`) without requiring terminal commands.
+* **Linux System Tray, XInput2 Global Hotkeys, Translucent Bottom OSD & Verified Auto-Updates:** Includes native Freedesktop system tray controls, pass-through X11 `XInput2` global hotkeys, translucent bottom HUD notifications, `~/.config/autostart` support, and `SHA-256`-verified GitHub auto-updates for `.deb`, `.rpm`, and `.AppImage`.
+
+---
+
+## Что нового в v1.0.17 (RU)
+
+### Добавлено — Полное нативное портирование под Linux (`.deb`, `.rpm`, `.AppImage`)
+* **Нативная версия для Linux (`Avalonia UI` + `PipeWire / PulseAudio`, папка `Linux Source Code/`):** Полноценный порт SoloVoice AI под Linux на базе исключительно открытых библиотек со свободными лицензиями (**MIT / Apache 2.0 / BSD 3-Clause**) с полным сохранением `48 кГц` нейросетевого движка (`VoxLock TSE-BSRNN` + `RNNoise` + эхоподавление колонок `AcousticEchoCanceller` + `StudioVoiceLeveler` + 12 пресетов модулятора голоса + 10-секундный A/B тест + все 26 языков).
+* **Встроенный виртуальный микрофон без внешних драйверов (`SoloVoice AI Microphone`):** Автоматически создаёт в **PipeWire** или **PulseAudio** полноценный виртуальный микрофон (`module-null-sink` + `module-remap-source` класса `Audio/Source`), который видится как настоящий микрофон в *Discord*, *Telegram*, *браузерах Chrome / Firefox (WebRTC)*, *OBS Studio* и играх *Steam / CS2* — с автоматическим переключением активных голосовых приложений, захватом системного звука колонок (`.monitor`) для подавления эха и гарантированным возвратом физического микрофона при выходе или удалении программы.
+* **Графические установщики в 1 клик через Магазин приложений без командной строки (`.deb`, `.rpm`, `.AppImage`):**
+  * `SoloVoice_AI_v1.0.17_amd64.deb` — установка двойным кликом через **Ubuntu App Center**, **GNOME Software**, **KDE Discover** или **GDebi** на Ubuntu, Debian, Linux Mint, Pop!_OS (как Chrome или Steam, с иконками и метаданными AppStream).
+  * `SoloVoice_AI_v1.0.17_x86_64.rpm` — графическая установка двойным кликом на **Fedora**, **RHEL / Rocky / AlmaLinux** и **openSUSE**.
+  * `SoloVoice_AI_v1.0.17_x86_64.AppImage` — универсальный автономный пакет из одного файла для **Arch Linux**, **Manjaro**, **SteamOS** и любых других дистрибутивов `x86_64`.
+* **Автоматическая проверка недостающих компонентов Linux и докачка из официальных репозиториев:** На уровне зависимостей пакета (`Depends` / `Requires`), умного стартового скрипта `/usr/bin/solovoice-ai` и встроенного в интерфейс **Мастера проверки компонентов Linux** приложение само проверяет наличие всех нужных системных библиотек (`libpulse0`, `pactl`, `pipewire-pulse`, `libX11`, `libXi`, `fontconfig`), сообщает пользователю, если в дистрибутиве чего-то не хватает, и автоматически докачивает их из официальных источников дистрибутива (`apt`, `dnf`, `pacman`, `zypper`, `apk`) через стандартное графическое окно пароля Polkit (`pkexec`) без единой команды в терминале.
+* **Системный трей Linux, глобальные горячие клавиши XInput2, плашка OSD и проверка `SHA-256` при автообновлении:** Поддержка иконки в системном трее Linux, глобальных сочетаний клавиш без перехвата управления в приложениях, всплывающего полупрозрачного HUD-уведомления внизу экрана, автозапуска через `~/.config/autostart` и безопасного автообновления `.deb`/`.rpm`/`.AppImage` с GitHub с проверкой `SHA-256`.
+
+---
+
 ## What's New in v1.0.16 (EN)
 
 ### Fixed & Hardened

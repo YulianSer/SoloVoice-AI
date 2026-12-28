@@ -10,13 +10,20 @@ neural network weights, runtimes, and public SDK interfaces:
      (Models/enroll.onnx, Models/chunk_q8_mlp.onnx)
      - License: Apache License, Version 2.0
 
-  2. Xiph.Org RNNoise Neural Denoiser (rnnoise.dll)
+  2. Xiph.Org RNNoise Neural Denoiser (rnnoise.dll / librnnoise.so)
      - License: BSD 3-Clause License
 
-  3. Microsoft ONNX Runtime (Microsoft.ML.OnnxRuntime)
+  3. Microsoft ONNX Runtime (Microsoft.ML.OnnxRuntime — onnxruntime.dll / libonnxruntime.so)
      - License: MIT License
 
-  4. VB-Audio Voicemeeter Remote API / Audio Callback SDK & VB-Cable
+  4. Avalonia UI Cross-Platform Desktop Framework (Linux Port)
+     (Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Fonts.Inter)
+     - License: MIT License
+
+  5. AppImage Type-2 Runtime (Linux .AppImage distribution)
+     - License: MIT License
+
+  6. VB-Audio Voicemeeter Remote API / Audio Callback SDK & VB-Cable (Windows only)
      - Interface Specification: vburel2018/Voicemeeter-SDK (Vincent Burel / VB-Audio)
      - Note: No VB-Audio binaries or drivers are bundled in SoloVoice AI.
        VoicemeeterRemote64.dll is loaded dynamically at runtime only if Voicemeeter
@@ -185,7 +192,7 @@ NOTICE:
 2. XIPH.ORG RNNOISE (BSD 3-CLAUSE LICENSE)
 ================================================================================
 
-Component: rnnoise.dll (Native/rnnoise.dll)
+Component: rnnoise.dll (Native/rnnoise.dll) & librnnoise.so (Linux Source Code/Native/librnnoise.so)
 Repository: https://github.com/xiph/rnnoise
 
 Copyright (c) 2017-2024, Jean-Marc Valin / Xiph.Org Foundation
@@ -222,7 +229,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 3. MICROSOFT ONNX RUNTIME & .NET RUNTIME LIBRARIES (MIT LICENSE)
 ================================================================================
 
-Component: Microsoft.ML.OnnxRuntime (onnxruntime.dll)
+Component: Microsoft.ML.OnnxRuntime (onnxruntime.dll / libonnxruntime.so)
 Repository: https://github.com/microsoft/onnxruntime
 
 Copyright (c) Microsoft Corporation. All rights reserved.
@@ -264,3 +271,44 @@ VB-Audio Virtual Cable:
   - Notice: SoloVoice AI does NOT bundle or redistribute VB-Cable driver binaries.
     When requested by the user, the official driver package is downloaded directly
     from VB-Audio Software's official server.
+
+================================================================================
+5. AVALONIA UI & APPIMAGE TYPE-2 RUNTIME — LINUX PORT (MIT LICENSE)
+================================================================================
+
+Component: Avalonia UI (Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Fonts.Inter)
+Repository: https://github.com/AvaloniaUI/Avalonia
+Copyright (c) AvaloniaUI OÜ. All rights reserved.
+
+Component: AppImage Type-2 Runtime (appimage-runtime-x86_64)
+Repository: https://github.com/AppImage/type2-runtime
+Copyright (c) Simon Peter and The AppImage Project Contributors.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Linux System Audio & X11 Dynamic Libraries Notice:
+  On Linux, SoloVoice AI dynamically links against standard distribution-provided
+  system shared libraries (libpulse-simple.so.0 / PipeWire-Pulse / PulseAudio,
+  libX11.so.6, libXi.so.6, libICE.so.6, libSM.so.6, and libfontconfig.so.1)
+  installed from the user's official distribution repositories without bundling them.
+
+Google Noto Monochrome Vector Fonts (Linux Port):
+  - NotoEmoji-Regular.ttf & NotoSansSymbols2-Regular.ttf
+  - Copyright (c) Google LLC (https://github.com/google/fonts)
+  - Licensed under the SIL Open Font License, Version 1.1 (http://scripts.sil.org/OFL).

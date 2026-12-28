@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=SoloVoice AI
+GenericName=AI Microphone Voice Isolation
+GenericName[ru]=ИИ-изоляция голоса микрофона
+Comment=Real-time neural target-speaker voice isolation, noise suppression & virtual microphone
+Comment[ru]=Нейросетевая изоляция целевого голоса, шумоподавление и виртуальный микрофон в реальном времени
+Exec=/usr/bin/solovoice-ai
+TryExec=/usr/bin/solovoice-ai
+Icon=solovoice-ai
+Terminal=false
+Categories=AudioVideo;Audio;Recorder;Utility;
+Keywords=microphone;voice;ai;noise;suppression;isolation;pipewire;pulseaudio;discord;
+StartupNotify=true
+StartupWMClass=SoloVoice

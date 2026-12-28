@@ -112,6 +112,7 @@ public sealed class VoiceIsolationProcessor : IDisposable
     public RnNoiseAiFilter RnNoise => _rnNoise;
     public AcousticEchoCanceller EchoCanceller => _echoCanceller;
     public bool IsRecordingEnrollment => _isRecordingEnrollment;
+    public bool IsSpeakerSuppressionEnabled => _settings.SuppressSystemSpeakerAudio;
 
     public float EnrollmentProgress
     {
@@ -124,6 +125,14 @@ public sealed class VoiceIsolationProcessor : IDisposable
 
     public VoiceIsolationProcessor()
     {
+        _telemetry = new RealtimeTelemetry
+        {
+            InputDb = -65f,
+            OutputDb = -65f,
+            SuppressedOtherDb = -65f,
+            SuppressedPeakDb = -65f,
+            LatencyMs = 21f
+        };
         UpdateHighPassForMic(MicrophoneType.Condenser);
     }
 

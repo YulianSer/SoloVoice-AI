@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DefineConstants>$(DefineConstants);LINUX_PACKAGER_CLI</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LTRData.DiscUtils.SquashFs" Version="1.0.93" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\Services\LinuxIconGenerator.cs" Link="LinuxIconGenerator.cs" />
+  </ItemGroup>
+</Project>

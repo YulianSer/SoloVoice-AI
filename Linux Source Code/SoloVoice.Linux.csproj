@@ -1,0 +1,70 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+    <AssemblyName>SoloVoice</AssemblyName>
+    <RootNamespace>SoloVoice</RootNamespace>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <GarbageCollectionAdaptationMode>1</GarbageCollectionAdaptationMode>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <Version>1.0.17</Version>
+    <AssemblyVersion>$(Version).0</AssemblyVersion>
+    <FileVersion>$(Version).0</FileVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Packaging\**" />
+    <EmbeddedResource Remove="Packaging\**" />
+    <None Remove="Packaging\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.3" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.20.1" />
+  </ItemGroup>
+
+  <!-- Shared cross-platform DSP, Neural TSE/RNNoise/AEC engine, Atomic Storage & 26-Language Localization -->
+  <ItemGroup>
+    <Compile Include="..\Dsp\AcousticEchoCanceller.cs" Link="Dsp\AcousticEchoCanceller.cs" />
+    <Compile Include="..\Dsp\FilterSettings.cs" Link="Dsp\FilterSettings.cs" />
+    <Compile Include="..\Dsp\RnNoiseAiFilter.cs" Link="Dsp\RnNoiseAiFilter.cs" />
+    <Compile Include="..\Dsp\StudioVoiceLeveler.cs" Link="Dsp\StudioVoiceLeveler.cs" />
+    <Compile Include="..\Dsp\VoiceChangerEffect.cs" Link="Dsp\VoiceChangerEffect.cs" />
+    <Compile Include="..\Dsp\VoiceIsolationProcessor.cs" Link="Dsp\VoiceIsolationProcessor.cs" />
+    <Compile Include="..\Dsp\VoxLockTseEngine.cs" Link="Dsp\VoxLockTseEngine.cs" />
+    <Compile Include="..\Services\AppStorage.cs" Link="Services\AppStorage.cs" />
+    <Compile Include="..\Services\Loc.cs" Link="Services\Loc.cs" />
+    <Compile Include="..\Services\LocaleCatalogA.cs" Link="Services\LocaleCatalogA.cs" />
+    <Compile Include="..\Services\LocaleCatalogB.cs" Link="Services\LocaleCatalogB.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\Fonts\NotoSansSymbols2-Regular.ttf" />
+    <AvaloniaResource Include="Assets\Fonts\NotoEmoji-Regular.ttf" />
+    <AvaloniaResource Include="..\SoloVoice.ico" Link="Assets\SoloVoice.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Native\librnnoise.so" Link="librnnoise.so">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Models\enroll.onnx" Link="Models\enroll.onnx">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Models\chunk_q8_mlp.onnx" Link="Models\chunk_q8_mlp.onnx">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\THIRD_PARTY_NOTICES.txt" Link="THIRD_PARTY_NOTICES.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+</Project>

@@ -16,7 +16,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <GarbageCollectionAdaptationMode>1</GarbageCollectionAdaptationMode>
-    <Version>1.0.16</Version>
+    <Version>1.0.17</Version>
     <AssemblyVersion>$(Version).0</AssemblyVersion>
     <FileVersion>$(Version).0</FileVersion>
   </PropertyGroup>
@@ -25,6 +25,11 @@
     <Compile Remove="Installer\**" />
     <EmbeddedResource Remove="Installer\**" />
     <None Remove="Installer\**" />
+    <Page Remove="Installer\**" />
+    <Compile Remove="Linux Source Code\**" />
+    <EmbeddedResource Remove="Linux Source Code\**" />
+    <None Remove="Linux Source Code\**" />
+    <Page Remove="Linux Source Code\**" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.20.1" />
   </ItemGroup>
 

@@ -1,0 +1,826 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SoloVoice.MainWindow"
+        Title="SoloVoice AI"
+        Width="1200" Height="950"
+        MinWidth="1180" MinHeight="940"
+        SystemDecorations="None"
+        WindowStartupLocation="CenterScreen"
+        Background="#0A0D14"
+        Foreground="#FFFFFF">
+
+    <Grid>
+        <Border x:Name="RootWindowBorder" BorderBrush="#243047" BorderThickness="1.2" Background="#0A0D14">
+            <Grid RowDefinitions="50,*">
+                <!-- HEADER BAR (Custom Dark Window Chrome — 1:1 Match with Windows MainWindow.xaml) -->
+                <Border x:Name="HeaderCaptionBar" Grid.Row="0" Background="#0E131D" BorderBrush="#1C2536" BorderThickness="0,0,0,1"
+                        PointerPressed="HeaderCaptionBar_PointerPressed">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="18,0,12,0">
+                        <!-- Brand -->
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="28" Height="28" CornerRadius="8" Margin="0,0,10,0">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                                        <GradientStop Color="#10B981" Offset="0"/>
+                                        <GradientStop Color="#4F46E5" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <PathIcon Data="{StaticResource IconStudioMic}" Width="14.5" Height="14.5" Foreground="#FFFFFF"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="SoloVoice AI" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="#FFFFFF"/>
+                            <Border Background="#151E30" BorderBrush="#26344F" BorderThickness="1" CornerRadius="6" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="HeaderVersionText" Text="v1.0.17" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                            </Border>
+                            <Border Background="#182235" CornerRadius="6" Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="HeaderSubtitleText" Text="Real-Time AI Voice Isolation" FontSize="11" Foreground="#FFFFFF" Opacity="0.92"/>
+                            </Border>
+                            <Button x:Name="HeaderUpdateBtn" Classes="primary" Background="#059669" BorderBrush="#10B981"
+                                    Padding="10,4" FontSize="11.5" Margin="10,0,0,0" IsVisible="False"
+                                    Content="⬇ Update" Click="HeaderUpdateBtn_Click"/>
+                        </StackPanel>
+
+                        <!-- Live CPU & Latency Badge -->
+                        <Border Grid.Column="2" Background="#131B2A" BorderBrush="#23304A" BorderThickness="1"
+                                CornerRadius="8" Padding="10,4" VerticalAlignment="Center" Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="7" Height="7" Fill="#10B981" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                <TextBlock x:Name="PerfBadgeText" Text="CPU: 1.5%  •  Latency: ~21 ms"
+                                           FontSize="11.5" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Settings, Tray, Exit & Window Controls (Exact 1:1 Match with Windows Top-Right Bar) -->
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="SettingsBtn" Classes="headerBtn" Margin="0,0,6,0" Click="OpenSettingsBtn_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <PathIcon Data="{StaticResource IconSettingsGear}" Width="13.5" Height="13.5" Foreground="#FFFFFF"/>
+                                    <TextBlock x:Name="SettingsBtnText" Text="Settings" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="TrayBtn" Classes="headerBtn" Margin="0,0,4,0" Click="HideToTrayButton_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <PathIcon Data="{StaticResource IconTrayChevron}" Width="8.5" Height="8.5" Foreground="#FFFFFF"/>
+                                    <TextBlock x:Name="TrayBtnText" Text="Tray" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="ExitBtn" Classes="headerBtn" Margin="0,0,6,0" Click="FullExitButton_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <PathIcon Data="{StaticResource IconPowerExit}" Width="12.5" Height="12.5" Foreground="#FFFFFF"/>
+                                    <TextBlock x:Name="ExitBtnText" Text="Exit" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button Classes="winCapBtn" Click="MinimizeButton_Click">
+                                <Border Width="11" Height="1.4" Background="#FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                            </Button>
+                            <Button x:Name="MaxRestoreBtn" Classes="winCapBtn" Click="MaxRestoreButton_Click">
+                                <Border x:Name="MaxRestoreBox" Width="10" Height="10" BorderBrush="#FFFFFF" BorderThickness="1.35" CornerRadius="1"/>
+                            </Button>
+                            <Button Classes="winCapBtn" Click="CloseButton_Click">
+                                <Path Data="M 0 0 L 9.5 9.5 M 9.5 0 L 0 9.5" Stroke="#FFFFFF" StrokeThickness="1.4"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- MAIN WORKSPACE -->
+                <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*" Margin="18,10,18,12">
+                    <!-- HERO STATUS & LIVE METERS CARD -->
+                    <Border Grid.Row="0" Background="#111622" BorderBrush="#232E45" BorderThickness="1" CornerRadius="14" Padding="18,12" Margin="0,0,0,9">
+                        <Grid ColumnDefinitions="300,*">
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,18,0">
+                                <Button x:Name="MasterToggleButton" Click="MasterToggleButton_Click" Cursor="Hand" Height="54"
+                                        Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch">
+                                    <Border x:Name="PowerBd" Background="#0F2E26" BorderBrush="#10B981" BorderThickness="1.5" CornerRadius="12" Padding="14,7">
+                                        <Grid ColumnDefinitions="Auto,*">
+                                            <Border x:Name="PowerDotWrap" Width="34" Height="34" CornerRadius="17" Background="#10B981" Margin="0,0,12,0">
+                                                <PathIcon Data="{StaticResource IconBolt}" Width="14" Height="15" Foreground="#FFFFFF"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock x:Name="MasterTitleText" Text="VOICE ISOLATION ACTIVE" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                                <TextBlock x:Name="MasterSubText" Text="Target speaker isolation enabled" FontSize="11" Foreground="#FFFFFF" Opacity="0.92" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </Button>
+
+                                <Border Background="#161D2C" BorderBrush="#25324C" BorderThickness="1"
+                                        CornerRadius="9" Padding="11,6" Margin="0,8,0,0">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse x:Name="LiveStateDot" Width="9" Height="9" Fill="#10B981" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="LiveStateText" Text="Standby" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- 3 Continuous Audio Meters -->
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="7">
+                                <!-- 1. Input Meter -->
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,3">
+                                        <TextBlock x:Name="LblMeterInput" Text="Microphone Input" FontSize="11.5" Foreground="#FFFFFF"/>
+                                        <TextBlock x:Name="InputDbText" Grid.Column="1" Text="-65 dB" FontSize="11.5" Foreground="#FFFFFF"/>
+                                    </Grid>
+                                    <Grid x:Name="InputMeterTrack" Height="10">
+                                        <Border Background="#1B2334" CornerRadius="5"/>
+                                        <Border x:Name="InputMeterFill" HorizontalAlignment="Left" Width="0" CornerRadius="5">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                                                    <GradientStop Color="#38BDF8" Offset="0"/>
+                                                    <GradientStop Color="#818CF8" Offset="0.75"/>
+                                                    <GradientStop Color="#F43F5E" Offset="1"/>
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                        </Border>
+                                    </Grid>
+                                </StackPanel>
+
+                                <!-- 2. Suppressed Background & Voices Meter -->
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,3">
+                                        <TextBlock x:Name="LblMeterSuppressed" Text="Suppressed Background &amp; Speech" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                        <TextBlock x:Name="SuppressedStatusText" Grid.Column="1" Text="Low ambient floor" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                    </Grid>
+                                    <Grid x:Name="SuppressedMeterTrack" Height="10">
+                                        <Border Background="#1B2334" CornerRadius="5"/>
+                                        <Border x:Name="SuppressedMeterFill" HorizontalAlignment="Left" Width="0" CornerRadius="5">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                                                    <GradientStop Color="#F59E0B" Offset="0"/>
+                                                    <GradientStop Color="#EF4444" Offset="0.65"/>
+                                                    <GradientStop Color="#F43F5E" Offset="1"/>
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                        </Border>
+                                        <Border x:Name="SuppressedPeakMarker" Width="2.5" Height="13" Background="#FFFFFF"
+                                                HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="1"/>
+                                    </Grid>
+                                </StackPanel>
+
+                                <!-- 3. Output Meter -->
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,3">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock x:Name="LblMeterOutput" Text="Processed Output (Clean Voice)" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                            <Border Background="#16283A" BorderBrush="#0EA5E9" BorderThickness="1" CornerRadius="5" Padding="6,1" Margin="8,0,0,0">
+                                                <TextBlock x:Name="AiAgcBadgeText" Text="AI TSE: ON • AGC: +0.0 dB" FontSize="10" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock x:Name="OutputDbText" Grid.Column="1" Text="-∞" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                    </Grid>
+                                    <Grid x:Name="OutputMeterTrack" Height="10">
+                                        <Border Background="#1B2334" CornerRadius="5"/>
+                                        <Border x:Name="OutputMeterFill" HorizontalAlignment="Left" Width="0" CornerRadius="5">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                                                    <GradientStop Color="#059669" Offset="0"/>
+                                                    <GradientStop Color="#10B981" Offset="0.7"/>
+                                                    <GradientStop Color="#34D399" Offset="1"/>
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                        </Border>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- TAB NAVIGATION BAR (Exact 1:1 Match with Windows Radio Tabs) -->
+                    <Border Grid.Row="1" Background="#101522" BorderBrush="#222D44" BorderThickness="1" CornerRadius="11" Padding="4" Margin="0,0,0,9" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <RadioButton x:Name="TabIsolationRadio" GroupName="MainTabGroup" Classes="tabIsoRadio" IsChecked="True" Click="TabIsoBtn_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                    <PathIcon Data="{StaticResource IconBrainIso}" Width="14" Height="14" Foreground="#FFFFFF"/>
+                                    <TextBlock x:Name="TabIsoTitleText" Text="Voice Isolation" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="TabVoiceChangerRadio" GroupName="MainTabGroup" Classes="tabVcRadio" Click="TabVcBtn_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                    <PathIcon Data="{StaticResource IconTheaterMasks}" Width="15" Height="14" Foreground="#FFFFFF"/>
+                                    <TextBlock x:Name="TabVcTitleText" Text="Voice Changer" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    <Border x:Name="VcActivePill" Background="#10B981" CornerRadius="5" Padding="6,1" Margin="4,0,0,0" IsVisible="False">
+                                        <TextBlock x:Name="VcActivePillText" Text="ON" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                    </Border>
+                                </StackPanel>
+                            </RadioButton>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- TAB 1: VOICE ISOLATION -->
+                    <Grid x:Name="IsolationTabGrid" Grid.Row="2" ColumnDefinitions="420,14,*">
+                        <!-- LEFT COLUMN -->
+                        <StackPanel Grid.Column="0" Spacing="10">
+                            <!-- Card 1: Audio Devices -->
+                            <Border Background="#111622" BorderBrush="#232E45" BorderThickness="1" CornerRadius="14" Padding="16,13">
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                                        <TextBlock x:Name="LblCardDevices" Text="Audio Devices" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                        <Button x:Name="RefreshDevicesBtn" Grid.Column="1" Classes="modern" Padding="9,4" FontSize="11.5" Click="RefreshDevicesButton_Click">
+                                            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                                <PathIcon Data="{StaticResource IconRefresh}" Width="11.5" Height="11.5" Foreground="#FFFFFF"/>
+                                                <TextBlock x:Name="RefreshDevicesBtnText" Text="Refresh" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+
+                                    <TextBlock x:Name="LblInputMic" Text="Input Device (Microphone):" FontSize="11.5" Foreground="#FFFFFF" Opacity="0.94" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="InputMicCombo" HorizontalAlignment="Stretch" SelectionChanged="InputMicCombo_SelectionChanged" Margin="0,0,0,9"/>
+
+                                    <TextBlock x:Name="LblOutputCable" Text="Virtual Audio Output:" FontSize="11.5" Foreground="#FFFFFF" Opacity="0.94" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="OutputCableCombo" HorizontalAlignment="Stretch" SelectionChanged="OutputCableCombo_SelectionChanged" Margin="0,0,0,9"/>
+
+                                    <Border x:Name="CableStatusCard" Background="#161D2C" BorderBrush="#4F46E5" BorderThickness="1" CornerRadius="10" Padding="11,8">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock x:Name="CableStatusText" Text="Checking virtual microphone..."
+                                                       FontSize="11.5" Foreground="#FFFFFF" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <Button x:Name="OpenCableWizardBtn" Grid.Column="1" Classes="primary" Padding="10,6" FontSize="11.5"
+                                                    Content="Guide" Click="OpenCableWizardBtn_Click"/>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Card 2: Voice Profile -->
+                            <Border Background="#111622" BorderBrush="#312E81" BorderThickness="1.3" CornerRadius="14" Padding="16,13">
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                                        <TextBlock x:Name="LblCardProfile" Text="Voice Profile" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                        <Button x:Name="ResetProfileBtn" Grid.Column="1" Classes="modern" Padding="8,3" FontSize="11" BorderBrush="#4C1D2E"
+                                                Content="Reset" Click="ResetEnrollmentBtn_Click"/>
+                                    </Grid>
+
+                                    <TextBlock x:Name="EnrollmentStatusText"
+                                               Text="Record a 12-second voice sample so the neural network locks onto your timbre."
+                                               FontSize="11.5" Foreground="#FFFFFF" Opacity="0.95" TextWrapping="Wrap" Margin="0,0,0,10"/>
+
+                                    <Button x:Name="EnrollVoiceBtn" Classes="primary" HorizontalAlignment="Stretch" Padding="12,10" FontSize="13" Click="StartVoiceEnrollmentBtn_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                            <PathIcon Data="{StaticResource IconStudioMic}" Width="14" Height="14" Foreground="#FFFFFF"/>
+                                            <TextBlock x:Name="EnrollVoiceBtnText" Text="Record Voice Sample (12s)" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Card 3: 10-Second A/B Mic Test -->
+                            <Border Background="#111622" BorderBrush="#232E45" BorderThickness="1" CornerRadius="14" Padding="16,13">
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,5">
+                                        <TextBlock x:Name="LblCardTest" Text="Microphone Test (10s)" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        <TextBlock x:Name="AbStatusText" Grid.Column="1" Text="" FontSize="11.5" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    </Grid>
+
+                                    <TextBlock x:Name="LblTestDesc"
+                                               Text="Record 10 seconds of speech to compare Original vs. Processed audio."
+                                               FontSize="11" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap" Margin="0,0,0,9"/>
+
+                                    <Grid ColumnDefinitions="*,8,*" Margin="0,0,0,8">
+                                        <Button x:Name="MonitorToggleBtn" Grid.Column="0" Classes="modern" HorizontalAlignment="Stretch" Padding="8,9" FontSize="12" Click="MonitorToggleBtn_Click">
+                                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                <PathIcon Data="{StaticResource IconHeadset}" Width="13" Height="13" Foreground="#FFFFFF"/>
+                                                <TextBlock x:Name="MonitorToggleBtnText" Text="Listen: OFF" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button x:Name="RecordAbBtn" Grid.Column="2" Classes="modern" HorizontalAlignment="Stretch" Padding="8,9" FontSize="12" Click="RecordAbBtn_Click">
+                                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                <Ellipse Width="10" Height="10" Fill="#FFFFFF" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="RecordAbBtnText" Text="Record Test (10s)" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+
+                                    <Grid ColumnDefinitions="*,8,*">
+                                        <Button x:Name="PlayRawBtn" Grid.Column="0" Classes="modern" HorizontalAlignment="Stretch" IsEnabled="False" Padding="10,8" FontSize="12" Click="PlayRawBtn_Click">
+                                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                <PathIcon Data="{StaticResource IconPlay}" Width="10" Height="10" Foreground="#FFFFFF"/>
+                                                <TextBlock x:Name="PlayRawBtnText" Text="Original" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button x:Name="PlayCleanBtn" Grid.Column="2" Classes="modern" HorizontalAlignment="Stretch" IsEnabled="False" Padding="10,8" FontSize="12" Click="PlayCleanBtn_Click">
+                                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                <PathIcon Data="{StaticResource IconPlay}" Width="10" Height="10" Foreground="#FFFFFF"/>
+                                                <TextBlock x:Name="PlayCleanBtnText" Text="Processed" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- RIGHT COLUMN: Processing Parameters -->
+                        <Border Grid.Column="2" Background="#111622" BorderBrush="#232E45" BorderThickness="1" CornerRadius="14" Padding="18,13">
+                            <Grid RowDefinitions="Auto,*,Auto">
+                                <TextBlock x:Name="LblRightHeader" Grid.Row="0" Text="Voice Processing Settings" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,8"/>
+
+                                <ScrollViewer Grid.Row="1">
+                                    <StackPanel Spacing="7">
+                                        <!-- 3 Presets -->
+                                        <UniformGrid Columns="3" Margin="-3,0,-3,0">
+                                            <RadioButton x:Name="PresetMaxRadio" GroupName="FilterPresetGroup" Classes="cardRadio" Click="PresetRadio_Click">
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <TextBlock x:Name="LblPresetMaxTitle" Text="Maximum" FontSize="12.3" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                                    <TextBlock x:Name="LblPresetMaxSub" Text="Dual AI (TSE + RNNoise)" FontSize="10.3" Foreground="#FFFFFF" Opacity="0.88" HorizontalAlignment="Center"/>
+                                                </StackPanel>
+                                            </RadioButton>
+                                            <RadioButton x:Name="PresetBalancedRadio" GroupName="FilterPresetGroup" Classes="cardRadio" IsChecked="True" Click="PresetRadio_Click">
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <TextBlock x:Name="LblPresetBalTitle" Text="Balanced" FontSize="12.3" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                                    <TextBlock x:Name="LblPresetBalSub" Text="Natural Voice (1 AI)" FontSize="10.3" Foreground="#FFFFFF" Opacity="0.88" HorizontalAlignment="Center"/>
+                                                </StackPanel>
+                                            </RadioButton>
+                                            <RadioButton x:Name="PresetSoftRadio" GroupName="FilterPresetGroup" Classes="cardRadio" Click="PresetRadio_Click">
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <TextBlock x:Name="LblPresetSoftTitle" Text="Gentle" FontSize="12.3" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                                    <TextBlock x:Name="LblPresetSoftSub" Text="Quiet Room (1 AI)" FontSize="10.3" Foreground="#FFFFFF" Opacity="0.88" HorizontalAlignment="Center"/>
+                                                </StackPanel>
+                                            </RadioButton>
+                                        </UniformGrid>
+
+                                        <Border Background="#0D111A" BorderBrush="#1F293D" BorderThickness="1" CornerRadius="8" Padding="11,5">
+                                            <TextBlock x:Name="LblPresetExplain" FontSize="10.8" Foreground="#FFFFFF" Opacity="0.93" TextWrapping="Wrap"/>
+                                        </Border>
+
+                                        <!-- 4 Microphone Types -->
+                                        <TextBlock x:Name="LblMicTypeHeader" Text="Your Microphone Type (Acoustic Calibration):" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        <UniformGrid Columns="4" Margin="-3,0,-3,0">
+                                            <RadioButton x:Name="MicHeadsetRadio" GroupName="MicTypeGroup" Classes="cardRadio" Tag="Headset" Click="MicTypeRadio_Click">
+                                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                    <PathIcon Data="{StaticResource IconHeadset}" Width="12.5" Height="12.5" Foreground="#FFFFFF"/>
+                                                    <TextBlock x:Name="LblMicHeadset" Text="Headset" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                                </StackPanel>
+                                            </RadioButton>
+                                            <RadioButton x:Name="MicCondenserRadio" GroupName="MicTypeGroup" Classes="cardRadio" Tag="Condenser" IsChecked="True" Click="MicTypeRadio_Click">
+                                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                    <PathIcon Data="{StaticResource IconStudioMic}" Width="12.5" Height="12.5" Foreground="#FFFFFF"/>
+                                                    <TextBlock x:Name="LblMicCondenser" Text="Condenser" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                                </StackPanel>
+                                            </RadioButton>
+                                            <RadioButton x:Name="MicDynamicRadio" GroupName="MicTypeGroup" Classes="cardRadio" Tag="Dynamic" Click="MicTypeRadio_Click">
+                                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                    <PathIcon Data="{StaticResource IconDynamicMic}" Width="12.5" Height="12.5" Foreground="#FFFFFF"/>
+                                                    <TextBlock x:Name="LblMicDynamic" Text="Dynamic" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                                </StackPanel>
+                                            </RadioButton>
+                                            <RadioButton x:Name="MicLaptopRadio" GroupName="MicTypeGroup" Classes="cardRadio" Tag="LaptopWebcam" Click="MicTypeRadio_Click">
+                                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                    <PathIcon Data="{StaticResource IconLaptop}" Width="13" Height="12.5" Foreground="#FFFFFF"/>
+                                                    <TextBlock x:Name="LblMicLaptop" Text="Laptop / Cam" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                                </StackPanel>
+                                            </RadioButton>
+                                        </UniformGrid>
+
+                                        <Border Background="#0D111A" BorderBrush="#1F293D" BorderThickness="1" CornerRadius="8" Padding="11,5">
+                                            <TextBlock x:Name="LblMicTypeExplain" FontSize="10.8" Foreground="#FFFFFF" Opacity="0.93" TextWrapping="Wrap"/>
+                                        </Border>
+
+                                        <!-- Sliders & Studio Tone (Identical Track & Thumb Styling to Windows) -->
+                                        <Border Background="#0E131E" BorderBrush="#3730A3" BorderThickness="1.2" CornerRadius="10" Padding="13,8">
+                                            <StackPanel>
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBlock x:Name="LblSliderTse" Text="Target Voice Isolation (AI TSE)" FontSize="12.2" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                                    <TextBlock x:Name="ValNeuralIsoText" Grid.Column="1" Text="84%" FontSize="12.2" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                                </Grid>
+                                                <TextBlock x:Name="LblSliderTseDesc" FontSize="10.8" Foreground="#FFFFFF" Opacity="0.92" TextWrapping="Wrap" Margin="0,2,0,4"/>
+                                                <Slider x:Name="SliderNeuralIso" Minimum="0" Maximum="100" Value="84" ValueChanged="AnySlider_ValueChanged"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Border Background="#0E131E" BorderBrush="#232E45" BorderThickness="1" CornerRadius="10" Padding="13,8">
+                                            <StackPanel>
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBlock x:Name="LblSliderAgc" Text="Volume Leveling (Auto Gain)" FontSize="12.2" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                                    <TextBlock x:Name="ValSmoothingText" Grid.Column="1" Text="58%" FontSize="12.2" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                                </Grid>
+                                                <TextBlock x:Name="LblSliderAgcDesc" FontSize="10.8" Foreground="#FFFFFF" Opacity="0.92" TextWrapping="Wrap" Margin="0,2,0,4"/>
+                                                <Slider x:Name="SliderSmoothing" Minimum="0" Maximum="100" Value="58" ValueChanged="AnySlider_ValueChanged"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Border Background="#0E131E" BorderBrush="#232E45" BorderThickness="1" CornerRadius="10" Padding="13,8">
+                                            <CheckBox x:Name="StudioToneCheck" IsChecked="True" VerticalContentAlignment="Top" Click="AnyToggle_Changed">
+                                                <StackPanel>
+                                                    <TextBlock x:Name="LblStudioToneTitle" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                                    <TextBlock x:Name="LblStudioToneDesc" FontSize="10.8" Foreground="#FFFFFF" Opacity="0.92" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                            </CheckBox>
+                                        </Border>
+
+                                        <Grid ColumnDefinitions="*,10,*">
+                                            <Border Grid.Column="0" Background="#0E131E" BorderBrush="#232E45" BorderThickness="1" CornerRadius="10" Padding="12,8">
+                                                <StackPanel>
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <TextBlock x:Name="LblSliderSilence" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                                        <TextBlock x:Name="ValSilenceText" Grid.Column="1" Text="35%" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                                    </Grid>
+                                                    <TextBlock x:Name="LblSliderSilenceDesc" FontSize="10.7" Foreground="#FFFFFF" Opacity="0.92" TextWrapping="Wrap" Margin="0,2,0,4"/>
+                                                    <Slider x:Name="SliderSilence" Minimum="0" Maximum="100" Value="35" ValueChanged="AnySlider_ValueChanged"/>
+                                                </StackPanel>
+                                            </Border>
+
+                                            <Border Grid.Column="2" Background="#0E131E" BorderBrush="#232E45" BorderThickness="1" CornerRadius="10" Padding="12,8">
+                                                <StackPanel>
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <TextBlock x:Name="LblSliderGain" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                                        <TextBlock x:Name="ValGainText" Grid.Column="1" Text="+1.5 dB" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                                    </Grid>
+                                                    <TextBlock x:Name="LblSliderGainDesc" FontSize="10.7" Foreground="#FFFFFF" Opacity="0.92" TextWrapping="Wrap" Margin="0,2,0,4"/>
+                                                    <Slider x:Name="SliderGain" Minimum="-10" Maximum="15" Value="1.5" ValueChanged="AnySlider_ValueChanged"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
+                                    </StackPanel>
+                                </ScrollViewer>
+
+                                <Border Grid.Row="2" Background="#0E131E" BorderBrush="#26344F" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,8,0,0">
+                                    <CheckBox x:Name="CloseToTrayCheck" IsChecked="True" VerticalContentAlignment="Top" Click="CloseToTrayCheck_Click">
+                                        <StackPanel>
+                                            <TextBlock x:Name="LblCloseToTrayTitle" FontSize="11.8" FontWeight="Bold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                            <TextBlock x:Name="LblAutoSwitchNote" FontSize="10.7" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </CheckBox>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- TAB 2: VOICE CHANGER (12 PRESETS — Identical Monochrome White Vector Icons) -->
+                    <Border x:Name="VoiceChangerTabGrid" Grid.Row="2" IsVisible="False"
+                            Background="#111622" BorderBrush="#232E45" BorderThickness="1" CornerRadius="14" Padding="20,16">
+                        <Grid RowDefinitions="Auto,Auto,*">
+                            <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,12">
+                                <Button x:Name="VcMasterToggleBtn" Grid.Column="0" Click="VcMasterToggleBtn_Click" Cursor="Hand" Height="52"
+                                        Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,10,0" HorizontalAlignment="Stretch">
+                                    <Border x:Name="VcPowerBd" Background="#181F2E" BorderBrush="#475569" BorderThickness="1.5" CornerRadius="11" Padding="16,7">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <PathIcon Data="{StaticResource IconTheaterMasks}" Width="20" Height="19" Foreground="#FFFFFF"
+                                                      Opacity="0.85" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock x:Name="VcMasterTitle" Text="VOICE CHANGER: DISABLED" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                                <TextBlock x:Name="VcMasterSub" Text="Click any preset below — all effects are pre-tuned out of the box" FontSize="11.5" Foreground="#FFFFFF" Opacity="0.9"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </Button>
+                                <Button x:Name="VcMonitorBtn" Grid.Column="1" Classes="modern" Height="52" Padding="16,0" Margin="0,0,10,0" Click="MonitorToggleBtn_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                        <PathIcon Data="{StaticResource IconHeadset}" Width="14" Height="14" Foreground="#FFFFFF"/>
+                                        <TextBlock x:Name="VcMonitorBtnText" Text="Listen: OFF" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="ResetVcBtn" Grid.Column="2" Classes="modern" Height="52" Padding="16,0" Click="ResetVoiceChangerBtn_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                        <PathIcon Data="{StaticResource IconResetArrow}" Width="13.5" Height="13.5" Foreground="#FFFFFF"/>
+                                        <TextBlock x:Name="ResetVcBtnText" Text="Normal Voice" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+
+                            <TextBlock x:Name="LblVcPresetsHeader" Grid.Row="1" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF" Margin="0,0,0,10"/>
+
+                            <UniformGrid Grid.Row="2" Columns="4" Rows="3" Margin="-5,-4">
+                                <RadioButton x:Name="VcPresetToughRadio" GroupName="VcPresetGroup" Classes="cardRadio" Margin="5,5" Tag="DeepToughGuy" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+                                            <PathIcon Data="{StaticResource IconVcBaritone}" Width="15" Height="15" Foreground="#FFFFFF"/>
+                                            <TextBlock x:Name="VcTitle1" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="VcSub1" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetRadioHost" GroupName="VcPresetGroup" Classes="cardRadio" Margin="5,5" Tag="RadioHost" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+                                            <PathIcon Data="{StaticResource IconStudioMic}" Width="14.5" Height="14.5" Foreground="#FFFFFF"/>
+                                            <TextBlock x:Name="VcTitle2" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="VcSub2" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetDemonRadio" GroupName="VcPresetGroup" Classes="cardRadio" Margin="5,5" Tag="DemonBoss" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+                                            <PathIcon Data="{StaticResource IconVcOverlord}" Width="15" Height="15" Foreground="#FFFFFF"/>
+                                            <TextBlock x:Name="VcTitle3" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="VcSub3" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetChipmunkRadio" GroupName="VcPresetGroup" Classes="cardRadio" Margin="5,5" Tag="Chipmunk" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+                                            <PathIcon Data="{StaticResource IconVcChipmunk}" Width="15" Height="15" Foreground="#FFFFFF"/>
+                                            <TextBlock x:Name="VcTitle4" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="VcSub4" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetAnimeRadio" GroupName="VcPresetGroup" Classes="cardRadio" Margin="5,5" Tag="HighAnime" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+                                            <PathIcon Data="{StaticResource IconVcFlower}" Width="15" Height="15" Foreground="#FFFFFF"/>
+                                            <TextBlock x:Name="VcTitle5" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="VcSub5" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetRobotRadio" GroupName="VcPresetGroup" Classes="cardRadio" Margin="5,5" Tag="CyborgRobot" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+                                            <PathIcon Data="{StaticResource IconVcRobot}" Width="15" Height="15" Foreground="#FFFFFF"/>
+                                            <TextBlock x:Name="VcTitle6" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="VcSub6" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetRadioSwat" GroupName="VcPresetGroup" Classes="cardRadio" Margin="5,5" Tag="SwatRadio" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+                                            <PathIcon Data="{StaticResource IconVcWalkie}" Width="15" Height="15" Foreground="#FFFFFF"/>
+                                            <TextBlock x:Name="VcTitle7" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="VcSub7" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetPhoneRadio" GroupName="VcPresetGroup" Classes="cardRadio" Margin="5,5" Tag="VintagePhone" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+                                            <PathIcon Data="{StaticResource IconVcPhone}" Width="15" Height="15" Foreground="#FFFFFF"/>
+                                            <TextBlock x:Name="VcTitle8" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="VcSub8" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetMegaphoneRadio" GroupName="VcPresetGroup" Classes="cardRadio" Margin="5,5" Tag="Megaphone" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+                                            <PathIcon Data="{StaticResource IconVcMegaphone}" Width="15" Height="15" Foreground="#FFFFFF"/>
+                                            <TextBlock x:Name="VcTitle9" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="VcSub9" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetGiantRadio" GroupName="VcPresetGroup" Classes="cardRadio" Margin="5,5" Tag="CaveGiant" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+                                            <PathIcon Data="{StaticResource IconVcGiant}" Width="15" Height="15" Foreground="#FFFFFF"/>
+                                            <TextBlock x:Name="VcTitle10" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="VcSub10" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetAlienRadio" GroupName="VcPresetGroup" Classes="cardRadio" Margin="5,5" Tag="AlienUfo" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+                                            <PathIcon Data="{StaticResource IconVcAlien}" Width="15" Height="15" Foreground="#FFFFFF"/>
+                                            <TextBlock x:Name="VcTitle11" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="VcSub11" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="VcPresetGhostRadio" GroupName="VcPresetGroup" Classes="cardRadio" Margin="5,5" Tag="GhostHorror" Click="VcPresetRadio_Click">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+                                            <PathIcon Data="{StaticResource IconVcGhost}" Width="15" Height="15" Foreground="#FFFFFF"/>
+                                            <TextBlock x:Name="VcTitle12" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="VcSub12" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                            </UniformGrid>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- MODAL 1: 12-SECOND VOICE PROFILE ENROLLMENT -->
+                <Grid x:Name="EnrollmentModal" Grid.Row="0" Grid.RowSpan="2" Background="#D906090F" IsVisible="False">
+                    <Border Width="610" VerticalAlignment="Center" HorizontalAlignment="Center"
+                            Background="#121722" BorderBrush="#4F46E5" BorderThickness="1.5" CornerRadius="16" Padding="26,24">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+                                <PathIcon Data="{StaticResource IconStudioMic}" Width="17" Height="17" Foreground="#FFFFFF"/>
+                                <TextBlock x:Name="EnrollModalTitle" FontSize="18" FontWeight="Bold" Foreground="#FFFFFF"/>
+                            </StackPanel>
+                            <TextBlock x:Name="EnrollModalInstruction" FontSize="12.5" Foreground="#FFFFFF" Opacity="0.92" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                            <Border Background="#0B0F18" BorderBrush="#26334D" BorderThickness="1" CornerRadius="12" Padding="18,15" Margin="0,0,0,16">
+                                <TextBlock x:Name="EnrollSamplePassage" FontSize="14" LineHeight="22" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                            </Border>
+                            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                                <TextBlock x:Name="EnrollProgressStatus" FontSize="12" Foreground="#FFFFFF"/>
+                                <TextBlock x:Name="EnrollPercentLabel" Grid.Column="1" Text="0%" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
+                            </Grid>
+                            <ProgressBar x:Name="EnrollProgressBar" Height="10" Minimum="0" Maximum="100" Value="0" Margin="0,0,0,18"/>
+                            <Button x:Name="CancelEnrollBtn" Classes="modern" HorizontalAlignment="Right" Width="130" Content="Cancel" Click="CancelEnrollmentBtn_Click"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- MODAL 2: LINUX VIRTUAL MICROPHONE & SYSTEM COMPONENTS GUIDE -->
+                <Grid x:Name="CableModal" Grid.Row="0" Grid.RowSpan="2" Background="#D906090F" IsVisible="False">
+                    <Border Width="660" MaxHeight="680" VerticalAlignment="Center" HorizontalAlignment="Center"
+                            Background="#121722" BorderBrush="#37486B" BorderThickness="1.5" CornerRadius="16" Padding="24,20">
+                        <Grid RowDefinitions="Auto,*,Auto">
+                            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                                <TextBlock x:Name="CableModalHeader" Text="Virtual Microphone Setup"
+                                           FontSize="17.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Classes="winCapBtn" Click="CloseCableModalBtn_Click">
+                                    <Path Data="M 0 0 L 9.5 9.5 M 9.5 0 L 0 9.5" Stroke="#FFFFFF" StrokeThickness="1.4"/>
+                                </Button>
+                            </Grid>
+
+                            <ScrollViewer Grid.Row="1">
+                                <StackPanel Spacing="11">
+                                    <Border x:Name="VbInstallBox" Background="#0D121D" BorderBrush="#4F46E5" BorderThickness="1.2" CornerRadius="12" Padding="15,12">
+                                        <StackPanel>
+                                            <TextBlock x:Name="VbStepHeaderText" Text="1. PipeWire / PulseAudio Virtual Microphone"
+                                                       FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,5"/>
+                                            <TextBlock x:Name="VbInstallStatusText" Text="Checking Linux system components..."
+                                                       FontSize="12" Foreground="#FFFFFF" Opacity="0.92" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                            <ProgressBar x:Name="VbInstallProgressBar" Height="7" IsIndeterminate="True" IsVisible="False" Margin="0,0,0,10"/>
+
+                                            <WrapPanel Orientation="Horizontal">
+                                                <Button x:Name="AutoInstallVbBtn" Classes="primary" Padding="12,7" FontSize="12" Margin="0,0,8,6"
+                                                        Content="Check &amp; Install Components" Click="AutoInstallLinuxDepsBtn_Click"/>
+                                                <Button x:Name="ApplyWinDefBtn" Classes="modern" Padding="11,7" FontSize="12" Margin="0,0,8,6"
+                                                        Content="Configure Linux Audio" Click="ApplyLinuxDefaultsBtn_Click"/>
+                                                <Button x:Name="OpenSoundCplBtn" Classes="modern" Padding="11,7" FontSize="12" Margin="0,0,8,6"
+                                                        Content="Sound Settings" Click="OpenLinuxSoundBtn_Click"/>
+                                                <Button x:Name="RestoreMicBtn" Classes="modern" Padding="11,7" FontSize="12" Margin="0,0,0,6"
+                                                        Content="Restore Default Mic" Click="RestoreRealMicDefaultBtn_Click"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="#0D121D" BorderBrush="#24314A" BorderThickness="1" CornerRadius="11" Padding="15,12">
+                                        <StackPanel>
+                                            <TextBlock x:Name="CableGuideStep2Title" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,6"/>
+                                            <TextBlock x:Name="CableGuideStep2Body" FontSize="12" Foreground="#FFFFFF" Opacity="0.92" TextWrapping="Wrap" LineHeight="19"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+
+                            <Button x:Name="CloseGuideBtn" Grid.Row="2" Classes="primary" HorizontalAlignment="Right" Width="180" Margin="0,14,0,0"
+                                    Content="Close" Click="CloseCableModalBtn_Click"/>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- MODAL 3: DARK DIALOG -->
+                <Grid x:Name="DarkDialogModal" Grid.Row="0" Grid.RowSpan="2" Background="#D906090F" IsVisible="False">
+                    <Border Width="440" VerticalAlignment="Center" HorizontalAlignment="Center"
+                            Background="#121722" BorderBrush="#3B4A6B" BorderThickness="1.5" CornerRadius="15" Padding="24,20">
+                        <StackPanel>
+                            <TextBlock x:Name="DarkDialogTitle" Text="SoloVoice AI" FontSize="16" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,10"/>
+                            <TextBlock x:Name="DarkDialogBody" Text="" FontSize="13" Foreground="#FFFFFF" Opacity="0.94" TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,18"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                                <Button x:Name="DarkDialogSecondaryBtn" Classes="modern" MinWidth="105" Padding="14,8" IsVisible="False" Click="DarkDialogSecondaryBtn_Click"/>
+                                <Button x:Name="DarkDialogPrimaryBtn" Classes="primary" MinWidth="105" Padding="14,8" Content="OK" Click="DarkDialogPrimaryBtn_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- MODAL 4: GITHUB AUTO-UPDATE -->
+                <Grid x:Name="AutoUpdateModal" Grid.Row="0" Grid.RowSpan="2" Background="#D906090F" IsVisible="False">
+                    <Border Width="560" VerticalAlignment="Center" HorizontalAlignment="Center"
+                            Background="#121722" BorderBrush="#10B981" BorderThickness="1.5" CornerRadius="16" Padding="24,22">
+                        <StackPanel>
+                            <TextBlock x:Name="AutoUpdateTitle" FontSize="16.5" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="AutoUpdateDesc" FontSize="12.2" Foreground="#FFFFFF" Opacity="0.93" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                            <Border x:Name="AutoUpdateChangelogBox" IsVisible="False"
+                                    Background="#0B0F18" BorderBrush="#24324B" BorderThickness="1" CornerRadius="11" Padding="14,11" Margin="0,0,0,16">
+                                <StackPanel>
+                                    <TextBlock x:Name="AutoUpdateChangelogHeader" FontSize="12.2" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,6"/>
+                                    <ScrollViewer MaxHeight="210">
+                                        <TextBlock x:Name="AutoUpdateChangelogText" FontSize="11.6" Foreground="#FFFFFF" Opacity="0.93" TextWrapping="Wrap"/>
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </Border>
+
+                            <StackPanel x:Name="AutoUpdateProgressPanel" Margin="0,0,0,18">
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                                    <TextBlock x:Name="AutoUpdateStatusText" FontSize="12" Foreground="#FFFFFF"/>
+                                    <TextBlock x:Name="AutoUpdatePercentText" Grid.Column="1" Text="0%" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                </Grid>
+                                <ProgressBar x:Name="AutoUpdateProgressBar" Height="10" Minimum="0" Maximum="100" Value="0"/>
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                                <Button x:Name="PostponeAutoUpdateBtn" Classes="modern" MinWidth="135" Padding="14,8" Click="PostponeAutoUpdateBtn_Click"/>
+                                <Button x:Name="UpdateNowBtn" Classes="primary" Background="#059669" BorderBrush="#10B981" MinWidth="145" Padding="14,8" IsVisible="False" Click="UpdateNowBtn_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- MODAL 5: SETTINGS, 26 LANGUAGES & GLOBAL HOTKEYS -->
+                <Grid x:Name="SettingsModal" Grid.Row="0" Grid.RowSpan="2" Background="#D906090F" IsVisible="False">
+                    <Border Width="570" MaxHeight="840" VerticalAlignment="Center" HorizontalAlignment="Center"
+                            Background="#121722" BorderBrush="#3B4A6B" BorderThickness="1.5" CornerRadius="16" Padding="24,18">
+                        <Grid RowDefinitions="Auto,*,Auto">
+                            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <PathIcon Data="{StaticResource IconSettingsGear}" Width="16" Height="16" Foreground="#FFFFFF"/>
+                                    <TextBlock x:Name="SettingsModalTitle" FontSize="17.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <Button Grid.Column="1" Classes="winCapBtn" Click="CloseSettingsModalBtn_Click">
+                                    <Path Data="M 0 0 L 9.5 9.5 M 9.5 0 L 0 9.5" Stroke="#FFFFFF" StrokeThickness="1.4"/>
+                                </Button>
+                            </Grid>
+
+                            <ScrollViewer Grid.Row="1">
+                                <StackPanel Spacing="10">
+                                    <!-- Language -->
+                                    <Border Background="#0D121D" BorderBrush="#4F46E5" BorderThickness="1.2" CornerRadius="12" Padding="15,11">
+                                        <StackPanel>
+                                            <TextBlock x:Name="LblSettingsLangHeader" FontSize="13.2" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,3"/>
+                                            <TextBlock x:Name="LblSettingsLangDesc" FontSize="11.2" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                            <ComboBox x:Name="SettingsLangCombo" HorizontalAlignment="Stretch" SelectionChanged="SettingsLangCombo_SelectionChanged"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Global Hotkeys -->
+                                    <Border Background="#0D121D" BorderBrush="#312E81" BorderThickness="1.2" CornerRadius="12" Padding="15,11">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock x:Name="LblHotkeysHeader" FontSize="13.2" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                            <TextBlock x:Name="LblHotkeysDesc" FontSize="11" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap" Margin="0,0,0,3"/>
+
+                                            <Grid ColumnDefinitions="*,156,34">
+                                                <TextBlock x:Name="LblHkToggle" Grid.Column="0" FontSize="11.8" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                                <Button x:Name="HkToggleBtn" Grid.Column="1" Classes="modern" Padding="10,6" FontSize="11.5" Tag="ToggleIsolation" Click="HotkeyRecordBtn_Click"/>
+                                                <Button Grid.Column="2" Classes="modern" Padding="0" Width="28" Height="28" HorizontalAlignment="Right" Tag="ToggleIsolation" Content="✕" Click="HotkeyClearBtn_Click"/>
+                                            </Grid>
+                                            <Grid ColumnDefinitions="*,156,34">
+                                                <TextBlock x:Name="LblHkMax" Grid.Column="0" FontSize="11.8" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                                <Button x:Name="HkMaxBtn" Grid.Column="1" Classes="modern" Padding="10,6" FontSize="11.5" Tag="PresetMax" Click="HotkeyRecordBtn_Click"/>
+                                                <Button Grid.Column="2" Classes="modern" Padding="0" Width="28" Height="28" HorizontalAlignment="Right" Tag="PresetMax" Content="✕" Click="HotkeyClearBtn_Click"/>
+                                            </Grid>
+                                            <Grid ColumnDefinitions="*,156,34">
+                                                <TextBlock x:Name="LblHkBal" Grid.Column="0" FontSize="11.8" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                                <Button x:Name="HkBalBtn" Grid.Column="1" Classes="modern" Padding="10,6" FontSize="11.5" Tag="PresetBalanced" Click="HotkeyRecordBtn_Click"/>
+                                                <Button Grid.Column="2" Classes="modern" Padding="0" Width="28" Height="28" HorizontalAlignment="Right" Tag="PresetBalanced" Content="✕" Click="HotkeyClearBtn_Click"/>
+                                            </Grid>
+                                            <Grid ColumnDefinitions="*,156,34">
+                                                <TextBlock x:Name="LblHkSoft" Grid.Column="0" FontSize="11.8" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                                <Button x:Name="HkSoftBtn" Grid.Column="1" Classes="modern" Padding="10,6" FontSize="11.5" Tag="PresetSoft" Click="HotkeyRecordBtn_Click"/>
+                                                <Button Grid.Column="2" Classes="modern" Padding="0" Width="28" Height="28" HorizontalAlignment="Right" Tag="PresetSoft" Content="✕" Click="HotkeyClearBtn_Click"/>
+                                            </Grid>
+
+                                            <CheckBox x:Name="SettingsOsdOverlayCheck" IsChecked="True" FontSize="11.5" Click="SettingsOsdOverlayCheck_Click"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- System Behavior -->
+                                    <Border Background="#0D121D" BorderBrush="#24314A" BorderThickness="1" CornerRadius="12" Padding="15,11">
+                                        <StackPanel Spacing="7">
+                                            <TextBlock x:Name="LblSettingsSysHeader" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                            <CheckBox x:Name="SettingsAutostartCheck" IsChecked="False" FontSize="11.8" Click="SettingsAutostartCheck_Click"/>
+                                            <CheckBox x:Name="SettingsAutoSwitchMicCheck" IsChecked="True" FontSize="11.8" Click="SettingsAutoSwitchMicCheck_Changed"/>
+                                            <CheckBox x:Name="SettingsSuppressSpeakerEchoCheck" IsChecked="True" FontSize="11.8" Click="SettingsSuppressSpeakerEchoCheck_Changed"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Updates -->
+                                    <Border Background="#0D121D" BorderBrush="#24314A" BorderThickness="1" CornerRadius="12" Padding="15,11">
+                                        <StackPanel>
+                                            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,9">
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                    <TextBlock x:Name="LblSettingsUpdateHeader" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                                    <TextBlock x:Name="SettingsUpdateStatusText" FontSize="11.2" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                                <Button x:Name="CheckUpdatesNowBtn" Grid.Column="1" Classes="modern" Padding="12,7" FontSize="11.8" Click="CheckUpdatesNowBtn_Click"/>
+                                            </Grid>
+                                            <CheckBox x:Name="SettingsAutoUpdateCheck" IsChecked="True" VerticalContentAlignment="Top" Click="SettingsAutoUpdateCheck_Changed">
+                                                <StackPanel>
+                                                    <TextBlock x:Name="LblSettingsAutoUpdateTitle" FontSize="11.8" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                                    <TextBlock x:Name="LblSettingsAutoUpdateDesc" FontSize="10.8" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                                </StackPanel>
+                                            </CheckBox>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+
+                            <Button x:Name="CloseSettingsBtn" Grid.Row="2" Classes="primary" HorizontalAlignment="Right" MinWidth="140" Padding="16,8" Margin="0,12,0,0"
+                                    Content="Done" Click="CloseSettingsModalBtn_Click"/>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- Invisible 5px Borderless Window Resize Grips (8 Edges/Corners, matching Windows WindowChrome) -->
+        <Border Height="5" VerticalAlignment="Top" Margin="8,0" Background="Transparent" Cursor="TopSide" Tag="North" PointerPressed="ResizeGrip_PointerPressed"/>
+        <Border Height="5" VerticalAlignment="Bottom" Margin="8,0" Background="Transparent" Cursor="BottomSide" Tag="South" PointerPressed="ResizeGrip_PointerPressed"/>
+        <Border Width="5" HorizontalAlignment="Left" Margin="0,8" Background="Transparent" Cursor="LeftSide" Tag="West" PointerPressed="ResizeGrip_PointerPressed"/>
+        <Border Width="5" HorizontalAlignment="Right" Margin="0,8" Background="Transparent" Cursor="RightSide" Tag="East" PointerPressed="ResizeGrip_PointerPressed"/>
+        <Border Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent" Cursor="TopLeftCorner" Tag="NorthWest" PointerPressed="ResizeGrip_PointerPressed"/>
+        <Border Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Top" Background="Transparent" Cursor="TopRightCorner" Tag="NorthEast" PointerPressed="ResizeGrip_PointerPressed"/>
+        <Border Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomLeftCorner" Tag="SouthWest" PointerPressed="ResizeGrip_PointerPressed"/>
+        <Border Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomRightCorner" Tag="SouthEast" PointerPressed="ResizeGrip_PointerPressed"/>
+    </Grid>
+</Window>
