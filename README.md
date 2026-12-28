@@ -1,4 +1,4 @@
-Buy me a coffee: https://buymeacoffee.com/solovoiceai
+[![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/solovoiceai)
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/yuliansersolovoice)
 
