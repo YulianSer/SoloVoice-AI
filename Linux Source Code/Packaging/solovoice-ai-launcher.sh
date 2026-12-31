@@ -14,11 +14,19 @@ fi
 APP_BIN="${APP_DIR}/SoloVoice"
 export LD_LIBRARY_PATH="${APP_DIR}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
-# Automatic ICU fallback so .NET 9 never aborts on minimal/custom distros without libicu
-if ! ls /usr/lib*/libicuuc.so.* /usr/lib/*-linux-gnu/libicuuc.so.* /lib*/libicuuc.so.* >/dev/null 2>&1; then
-    if ! (command -v ldconfig >/dev/null 2>&1 && ldconfig -p 2>/dev/null | grep -qF "libicuuc.so"); then
-        export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
+has_icu_lib() {
+    if ls /usr/lib*/libicuuc.so.* /usr/lib/*-linux-gnu/libicuuc.so.* /lib*/libicuuc.so.* >/dev/null 2>&1; then
+        return 0
     fi
+    if command -v ldconfig >/dev/null 2>&1 && ldconfig -p 2>/dev/null | grep -qF "libicuuc.so"; then
+        return 0
+    fi
+    return 1
+}
+
+# Headless CLI flags enable automatic ICU fallback immediately before bypassing GUI pre-flight checks
+if ! has_icu_lib; then
+    export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
 fi
 
 # Sub-3ms Unix domain socket fast-path for GNOME/Wayland global hotkeys (avoids spawning a second .NET runtime)
@@ -93,6 +101,19 @@ has_lib "libSM.so.6";           check_comp "$?" "X11 Session Mgmt (libSM)"      
 has_lib "libfontconfig.so.1";   check_comp "$?" "Fontconfig (libfontconfig)"    "libfontconfig1"    "fontconfig"        "fontconfig"    "libfontconfig1"    "fontconfig"
 has_lib "libpulse-simple.so.0"; check_comp "$?" "PulseAudio / PipeWire Client"  "libpulse0"         "pulseaudio-libs"   "libpulse"      "libpulse0"         "libpulse"
 command -v pactl >/dev/null 2>&1; check_comp "$?" "Audio Router CLI (pactl)"    "pulseaudio-utils"  "pulseaudio-utils"  "libpulse"      "pulseaudio-utils"  "pulseaudio-utils"
+
+if ! has_icu_lib; then
+    APT_ICU_PKG=""
+    if command -v apt-cache >/dev/null 2>&1; then
+        APT_ICU_PKG=$(apt-cache --names-only search '^libicu[0-9]+$' 2>/dev/null | awk '{print $1}' | sort -V | tail -n1)
+    fi
+    ZYP_ICU_PKG="libicu"
+    if command -v zypper >/dev/null 2>&1; then
+        DET_ZYP=$(zypper --non-interactive search -s libicu 2>/dev/null | grep -oE 'libicu[0-9_]+' | sort -V | tail -n1 || true)
+        [ -n "$DET_ZYP" ] && ZYP_ICU_PKG="$DET_ZYP"
+    fi
+    check_comp "1" "Unicode Globalization (libicu)" "${APT_ICU_PKG}" "libicu" "icu" "${ZYP_ICU_PKG}" "icu-libs"
+fi
 
 ask_install_dialog() {
     local msg="$1"

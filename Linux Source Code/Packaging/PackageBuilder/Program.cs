@@ -268,7 +268,8 @@ internal static class Program
             $"Priority: optional\n" +
             $"Architecture: amd64\n" +
             $"Installed-Size: {installedKb}\n" +
-            $"Depends: libc6 (>= 2.31), libstdc++6, libgcc-s1, zlib1g, libssl3 | libssl1.1, libicu76 | libicu75 | libicu74 | libicu72 | libicu71 | libicu70 | libicu67 | libicu66, libx11-6, libxext6, libxi6, libxrandr2, libxcursor1, libxrender1, libice6, libsm6, libfontconfig1, libfreetype6, libpulse0, pulseaudio-utils\n" +
+            $"Depends: libc6 (>= 2.31), libstdc++6, libgcc-s1 | libgcc1, zlib1g, libx11-6, libxext6, libxi6, libxrandr2, libxcursor1, libxrender1, libice6, libsm6, libfontconfig1, libfreetype6, libpulse0, pulseaudio-utils\n" +
+            $"Recommends: libssl3t64 | libssl3 | libssl1.1, libicu85 | libicu84 | libicu83 | libicu82 | libicu81 | libicu80 | libicu79 | libicu78 | libicu77 | libicu76 | libicu75 | libicu74 | libicu73 | libicu72 | libicu71 | libicu70 | libicu69 | libicu68 | libicu67 | libicu66\n" +
             $"Suggests: pipewire-pulse | pulseaudio, pkexec | policykit-1, zenity | kdialog\n" +
             $"Maintainer: YulianSer <https://github.com/YulianSer/SoloVoice-AI>\n" +
             $"Homepage: https://github.com/YulianSer/SoloVoice-AI\n" +
