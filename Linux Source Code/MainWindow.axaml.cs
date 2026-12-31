@@ -47,6 +47,7 @@ public partial class MainWindow : Window
     private string? _downloadedUpdatePkgPath;
     private bool _userPostponedAutoUpdate;
     private bool _isDownloadingUpdate;
+    private bool _isApplyingUpdate;
 
     // Global Hotkeys & Bottom HUD Overlay
     private readonly GlobalHotkeyManager _hotkeyManager = new();
@@ -1743,7 +1744,7 @@ public partial class MainWindow : Window
         if (_pendingUpdateInfo == null) return;
         if (!string.IsNullOrEmpty(_downloadedUpdatePkgPath))
         {
-            ApplyDownloadedUpdateAndExit(_downloadedUpdatePkgPath);
+            await ApplyDownloadedUpdateAndExitAsync(_downloadedUpdatePkgPath);
             return;
         }
         await StartUpdateDownloadAndInstallAsync(_pendingUpdateInfo);
@@ -1800,7 +1801,7 @@ public partial class MainWindow : Window
             AutoUpdateProgressBar.Value = 100;
             PostponeAutoUpdateBtn.IsEnabled = false;
             await Task.Delay(350);
-            ApplyDownloadedUpdateAndExit(pkg);
+            await ApplyDownloadedUpdateAndExitAsync(pkg);
         }
         catch
         {
@@ -1828,21 +1829,68 @@ public partial class MainWindow : Window
     private async void HeaderUpdateBtn_Click(object? sender, RoutedEventArgs e)
     {
         if (!string.IsNullOrEmpty(_downloadedUpdatePkgPath))
-            ApplyDownloadedUpdateAndExit(_downloadedUpdatePkgPath);
+        {
+            await ApplyDownloadedUpdateAndExitAsync(_downloadedUpdatePkgPath);
+        }
         else if (_pendingUpdateInfo != null)
-            await StartUpdateDownloadAndInstallAsync(_pendingUpdateInfo);
+        {
+            _userPostponedAutoUpdate = false;
+            if (_isDownloadingUpdate)
+                AutoUpdateModal.IsVisible = true;
+            else
+                await StartUpdateDownloadAndInstallAsync(_pendingUpdateInfo);
+        }
     }
 
-    private void ApplyDownloadedUpdateAndExit(string pkgPath)
+    private async Task ApplyDownloadedUpdateAndExitAsync(string pkgPath)
     {
-        bool inTray = !IsVisible;
-        RestoreRealMicInLinuxSafe();
-        if (GitHubAutoUpdater.LaunchSilentUpdater(pkgPath, inTray))
-            ExitApplication();
-        else
+        if (_isApplyingUpdate)
+            return;
+
+        _isApplyingUpdate = true;
+        bool relaunchInTray = !IsVisible;
+
+        try
         {
+            if (IsVisible && !CableModal.IsVisible)
+            {
+                UpdateNowBtn.IsVisible = false;
+                AutoUpdateProgressPanel.IsVisible = true;
+                AutoUpdateStatusText.Text = Loc.Get("upd_done_inst");
+                AutoUpdatePercentText.Text = "100%";
+                AutoUpdateProgressBar.Value = 100;
+                PostponeAutoUpdateBtn.IsEnabled = false;
+                AutoUpdateModal.IsVisible = true;
+            }
+
+            // Stay alive while Polkit (`pkexec`) shows the Ubuntu/Linux password dialog and installs the package!
+            // Exiting before `pkexec` completes would trigger Polkit's dead-parent SIGTERM and close the password prompt.
+            var (installed, _, relaunchExe) = await GitHubAutoUpdater.InstallPackageInPlaceAsync(pkgPath);
+            if (installed)
+            {
+                try { if (File.Exists(pkgPath)) File.Delete(pkgPath); } catch { }
+
+                // Release audio/hotkeys/tray AND single-instance Unix socket BEFORE spawning the updated v1.0.19 process
+                CleanupResourcesBeforeExit();
+                Program.ReleaseIpcSocketForRelaunch();
+                GitHubAutoUpdater.RelaunchUpdatedApplication(relaunchExe, relaunchInTray);
+                ExitApplication();
+                return;
+            }
+
+            // User cancelled password dialog or install failed — keep SoloVoice AI running with 1-click retry button in header
             AutoUpdateModal.IsVisible = false;
             PostponeAutoUpdateBtn.IsEnabled = true;
+            _userPostponedAutoUpdate = true;
+            if (_pendingUpdateInfo != null)
+            {
+                HeaderUpdateBtnText.Text = StripLeadingIcon(Loc.Fmt("hdr_btn_inst", _pendingUpdateInfo.DisplayVersion));
+                HeaderUpdateBtn.IsVisible = true;
+            }
+        }
+        finally
+        {
+            _isApplyingUpdate = false;
         }
     }
 }

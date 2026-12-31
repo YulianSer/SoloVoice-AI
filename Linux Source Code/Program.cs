@@ -202,6 +202,8 @@ internal static class Program
         catch { }
     }
 
+    internal static void ReleaseIpcSocketForRelaunch() => StopIpcListener();
+
     private static void StopIpcListener()
     {
         var s = Interlocked.Exchange(ref _ipcServerSocket, null);

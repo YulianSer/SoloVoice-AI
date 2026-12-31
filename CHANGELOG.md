@@ -1,3 +1,23 @@
+## What's New in v1.0.19 (EN)
+
+### Important Note for Linux `v1.0.18` Users
+* **Manual Update from Original `v1.0.18` on Linux:** If you already installed the original Linux `v1.0.18` build, automatic update installation to `v1.0.19` will not complete automatically (the update downloads properly, but the administrator password prompt closes immediately due to the bug fixed in this release), so please install `v1.0.19` manually once. Starting from `v1.0.19`, automatic updates to all future versions work properly. Alternatively, if you want automatic updates to work right from `v1.0.18` -> `v1.0.19`, simply reinstall `v1.0.18` from the updated Linux package files now uploaded to the `v1.0.18` GitHub Release.
+
+### Fixed
+* **Linux Auto-Update Password Prompt & Seamless Relaunch Fix (`LinuxAutoUpdater`):** Fixed an issue on Ubuntu and other Linux distributions where the Polkit (`pkexec`) administrator password dialog flashed briefly and disappeared without installing the update. Previously, SoloVoice AI exited immediately after spawning `pkexec`, triggering Polkit's `PR_SET_PDEATHSIG` dead-parent protection and terminating the authentication dialog. SoloVoice AI now remains alive while awaiting `pkexec` (so the system password dialog stays open calmly until authentication and `.deb` / `.rpm` installation complete, or keeps the app running with a 1-click retry button if cancelled), atomically updates `.AppImage` files via `rename` without `ETXTBSY`, and cleanly releases the single-instance IPC socket before relaunching the updated version directly in the user's graphical Wayland/X11 and PipeWire/PulseAudio session.
+
+---
+
+## Что нового в v1.0.19 (RU)
+
+### Важное примечание для пользователей Linux `v1.0.18`
+* **Обновление с установленной `v1.0.18` на Linux:** Если у вас уже установлена изначальная Linux-сборка `v1.0.18`, обновиться до `v1.0.19` необходимо вручную: в старой сборке `v1.0.18` пакет обновления скачивается, но автоматическая установка не завершается из-за проблемы с закрытием окна ввода пароля. Начиная с `v1.0.19`, автоматическое обновление на все будущие версии работает полностью корректно. Если же вы хотите, чтобы автообновление работало уже с `v1.0.18` на `v1.0.19`, просто переустановите `v1.0.18` — файлы Linux-установщиков в релизе `v1.0.18` на GitHub уже обновлены.
+
+### Исправлено
+* **Исправлено окно ввода пароля и перезапуск при автообновлении на Linux Ubuntu / Debian / Fedora (`LinuxAutoUpdater`):** Устранена ошибка, из-за которой после скачивания обновления на Ubuntu системное окно ввода пароля администратора (`pkexec` / Polkit) появлялось на долю секунды и сразу исчезало, а приложение закрывалось без обновления. Ранее процесс SoloVoice AI завершался сразу после вызова `pkexec`, из-за чего защита Polkit (`PR_SET_PDEATHSIG` при завершении родительского процесса) мгновенно закрывала диалог ввода пароля. Теперь приложение дожидается ввода пароля и завершения установки `.deb` / `.rpm` пакета (а при отмене ввода пароля не закрывается и оставляет кнопку повторной установки в верхней панели без повторного скачивания), обновляет `.AppImage` атомарно без блокировки `Text file busy` и корректно освобождает IPC-сокет перед автоматическим запуском обновлённой версии прямо в текущей пользовательской сессии Wayland/X11 и PipeWire/PulseAudio.
+
+---
+
 ## What's New in v1.0.18 (EN)
 
 ### Fixed & Unified

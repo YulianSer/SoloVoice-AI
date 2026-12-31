@@ -42,7 +42,7 @@ public static class GitHubAutoUpdater
     {
         get
         {
-            var v = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 17, 0);
+            var v = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 19, 0);
             return NormalizeVersion(v);
         }
     }
@@ -259,6 +259,7 @@ public static class GitHubAutoUpdater
 
         string dir = GetTempUpdateDirectory();
         Directory.CreateDirectory(dir);
+        TrySetUnixPermissions(dir, isDirectory: true, executable: true);
 
         string safeFile = Path.GetFileName(info.AssetName);
         string finalPath = Path.Combine(dir, safeFile);
@@ -308,6 +309,7 @@ public static class GitHubAutoUpdater
         }
 
         File.Move(partPath, finalPath, overwrite: true);
+        TrySetUnixPermissions(finalPath, isDirectory: false, executable: false);
         double doneMb = new FileInfo(finalPath).Length / 1048576.0;
         progress?.Report((100, doneMb, doneMb));
         return finalPath;
@@ -335,60 +337,211 @@ public static class GitHubAutoUpdater
         }
     }
 
-    public static bool LaunchSilentUpdater(string packagePath, bool relaunchInTray = false)
+    /// <summary>
+    /// Installs the verified downloaded update package (`.deb`, `.rpm`, or `.AppImage`) **while SoloVoice AI stays alive**.
+    ///
+    /// Why we MUST await `pkexec` before exiting SoloVoice AI:
+    /// Polkit (`pkexec`) sets `PR_SET_PDEATHSIG(SIGTERM)` and verifies its parent process (`getppid()`) remains alive
+    /// ("Refusing to render service to dead parents"). Exiting SoloVoice AI immediately after `Process.Start("pkexec")`
+    /// caused the kernel/Polkit to kill the password prompt after a few milliseconds. On Linux POSIX filesystems,
+    /// `dpkg`/`apt-get`/`dnf`/`rpm` and atomic `rename(2)` safely replace `/opt/solovoice-ai/*` and `.AppImage` on disk
+    /// while the current process is still running in memory; once installation finishes (`exitCode == 0`), the caller
+    /// releases its single-instance IPC socket, spawns the newly installed binary in the user's desktop session, and exits.
+    /// </summary>
+    public static async Task<(bool Success, bool Cancelled, string RelaunchExecutable)> InstallPackageInPlaceAsync(string packagePath)
     {
         if (!File.Exists(packagePath))
-            return false;
+            return (false, false, "");
 
-        string relaunchFlag = relaunchInTray ? "--autostart" : "";
         try
         {
             string? currentAppImage = Environment.GetEnvironmentVariable("APPIMAGE");
             if (packagePath.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(currentAppImage))
             {
-                File.Copy(packagePath, currentAppImage, overwrite: true);
-                if (!OperatingSystem.IsWindows())
-                {
-                    File.SetUnixFileMode(currentAppImage,
-                        UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
-                        UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
-                        UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
-                }
-
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = currentAppImage,
-                    Arguments = relaunchFlag,
-                    UseShellExecute = false
-                });
-                return true;
+                // Atomic same-directory stage + rename(2) avoids ETXTBSY ("Text file busy") on a running AppImage
+                string stagedAppImage = currentAppImage + ".solovoice_upd_tmp";
+                File.Copy(packagePath, stagedAppImage, overwrite: true);
+                TrySetUnixPermissions(stagedAppImage, isDirectory: false, executable: true);
+                File.Move(stagedAppImage, currentAppImage, overwrite: true);
+                return (true, false, currentAppImage);
             }
+
+            TrySetUnixPermissions(packagePath, isDirectory: false, executable: false);
 
             if (packagePath.EndsWith(".deb", StringComparison.OrdinalIgnoreCase))
             {
-                string script = $"apt-get install -y \"{packagePath}\" && su - \"$SUDO_USER\" -c \"nohup /usr/bin/solovoice-ai {relaunchFlag} >/dev/null 2>&1 &\" || true";
-                var psi = new ProcessStartInfo { FileName = "pkexec", UseShellExecute = false };
-                psi.ArgumentList.Add("sh");
-                psi.ArgumentList.Add("-c");
-                psi.ArgumentList.Add(script);
-                return Process.Start(psi) != null;
+                const string debScript =
+                    "chmod 0644 \"$1\" 2>/dev/null || true; " +
+                    "DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades \"$1\" || " +
+                    "(dpkg -i \"$1\" && DEBIAN_FRONTEND=noninteractive apt-get install -f -y)";
+
+                int code = await RunPrivilegedInstallScriptAsync(debScript, packagePath);
+                if (code == 0)
+                    return (true, false, ResolveInstalledSystemLauncher());
+                return (false, code is 126 or 127, "");
             }
 
             if (packagePath.EndsWith(".rpm", StringComparison.OrdinalIgnoreCase))
             {
-                string installCmd = LinuxDependencyChecker.CommandExists("dnf")
-                    ? $"dnf install -y \"{packagePath}\""
-                    : $"zypper --non-interactive install --allow-unsigned-rpm \"{packagePath}\"";
-                var psi = new ProcessStartInfo { FileName = "pkexec", UseShellExecute = false };
-                psi.ArgumentList.Add("sh");
-                psi.ArgumentList.Add("-c");
-                psi.ArgumentList.Add(installCmd);
-                return Process.Start(psi) != null;
+                const string rpmScript =
+                    "chmod 0644 \"$1\" 2>/dev/null || true; " +
+                    "if command -v dnf >/dev/null 2>&1; then " +
+                        "dnf install -y \"$1\" || rpm -Uvh --replacepkgs --force \"$1\"; " +
+                    "elif command -v zypper >/dev/null 2>&1; then " +
+                        "zypper --non-interactive install --allow-unsigned-rpm \"$1\" || rpm -Uvh --replacepkgs --force \"$1\"; " +
+                    "else " +
+                        "rpm -Uvh --replacepkgs --force \"$1\"; " +
+                    "fi";
+
+                int code = await RunPrivilegedInstallScriptAsync(rpmScript, packagePath);
+                if (code == 0)
+                    return (true, false, ResolveInstalledSystemLauncher());
+                return (false, code is 126 or 127, "");
             }
         }
         catch { }
 
-        return false;
+        return (false, false, "");
+    }
+
+    public static bool RelaunchUpdatedApplication(string executablePath, bool relaunchInTray)
+    {
+        try
+        {
+            string target = string.IsNullOrWhiteSpace(executablePath)
+                ? ResolveInstalledSystemLauncher()
+                : executablePath;
+
+            if (!File.Exists(target))
+                return false;
+
+            ProcessStartInfo psi;
+            if (LinuxDependencyChecker.CommandExists("setsid"))
+            {
+                psi = new ProcessStartInfo
+                {
+                    FileName = "setsid",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                psi.ArgumentList.Add(target);
+            }
+            else
+            {
+                psi = new ProcessStartInfo
+                {
+                    FileName = target,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+            }
+
+            if (relaunchInTray)
+                psi.ArgumentList.Add("--autostart");
+
+            return Process.Start(psi) != null;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string ResolveInstalledSystemLauncher()
+    {
+        if (File.Exists("/usr/bin/solovoice-ai"))
+            return "/usr/bin/solovoice-ai";
+        if (File.Exists("/opt/solovoice-ai/SoloVoice"))
+            return "/opt/solovoice-ai/SoloVoice";
+        return Environment.ProcessPath ?? "/usr/bin/solovoice-ai";
+    }
+
+    private static async Task<int> RunPrivilegedInstallScriptAsync(string shScript, string packagePath)
+    {
+        // Primary path: standard Freedesktop Polkit (`pkexec`) used by Ubuntu GNOME, KDE Plasma, Mint, Pop!_OS, Fedora
+        if (LinuxDependencyChecker.CommandExists("pkexec"))
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "pkexec",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            psi.ArgumentList.Add("sh");
+            psi.ArgumentList.Add("-c");
+            psi.ArgumentList.Add(shScript);
+            psi.ArgumentList.Add("solovoice-updater");
+            psi.ArgumentList.Add(packagePath);
+
+            using var proc = Process.Start(psi);
+            if (proc != null)
+            {
+                await proc.WaitForExitAsync();
+                return proc.ExitCode;
+            }
+        }
+
+        // Fallback for minimal window managers without `pkexec`: graphical askpass (`zenity` / `kdialog`) + `sudo -A`
+        if (LinuxDependencyChecker.CommandExists("sudo") &&
+            (LinuxDependencyChecker.CommandExists("zenity") || LinuxDependencyChecker.CommandExists("kdialog")))
+        {
+            string askPassScript = Path.Combine(GetTempUpdateDirectory(), $"sv_askpass_{Guid.NewGuid():N}.sh");
+            try
+            {
+                string promptBody = LinuxDependencyChecker.CommandExists("zenity")
+                    ? "#!/bin/sh\nexec zenity --password --title=\"SoloVoice AI Update\"\n"
+                    : "#!/bin/sh\nexec kdialog --title \"SoloVoice AI Update\" --password \"Administrator password required to install SoloVoice AI update:\"\n";
+
+                await File.WriteAllTextAsync(askPassScript, promptBody);
+                TrySetUnixPermissions(askPassScript, isDirectory: false, executable: true);
+
+                var psi = new ProcessStartInfo
+                {
+                    FileName = "sudo",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                psi.Environment["SUDO_ASKPASS"] = askPassScript;
+                psi.ArgumentList.Add("-A");
+                psi.ArgumentList.Add("sh");
+                psi.ArgumentList.Add("-c");
+                psi.ArgumentList.Add(shScript);
+                psi.ArgumentList.Add("solovoice-updater");
+                psi.ArgumentList.Add(packagePath);
+
+                using var proc = Process.Start(psi);
+                if (proc != null)
+                {
+                    await proc.WaitForExitAsync();
+                    return proc.ExitCode == 0 ? 0 : 126;
+                }
+            }
+            catch { }
+            finally
+            {
+                try { if (File.Exists(askPassScript)) File.Delete(askPassScript); } catch { }
+            }
+        }
+
+        return -1;
+    }
+
+    private static void TrySetUnixPermissions(string path, bool isDirectory, bool executable)
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        try
+        {
+            UnixFileMode mode = UnixFileMode.UserRead | UnixFileMode.UserWrite |
+                                UnixFileMode.GroupRead | UnixFileMode.OtherRead;
+            if (isDirectory || executable)
+            {
+                mode |= UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+            }
+            File.SetUnixFileMode(path, mode);
+        }
+        catch { }
     }
 
     public static string FormatReleaseNotesForUi(string? rawMarkdown, string? langCode)

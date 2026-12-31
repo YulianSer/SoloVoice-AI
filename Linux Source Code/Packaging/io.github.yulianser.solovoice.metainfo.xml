@@ -28,6 +28,11 @@
   </provides>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.0.19" date="2026-12-31">
+      <description>
+        <p>Fixed Linux graphical Polkit password prompt lifecycle during automatic updates so the authentication dialog remains open until package installation completes, followed by clean user-session relaunch.</p>
+      </description>
+    </release>
     <release version="1.0.18" date="2026-12-29">
       <description>
         <p>Fixed bottom HUD overlay on Linux X11 and Wayland desktops (including tray mode) and unified crisp vector icons across Windows and Linux.</p>

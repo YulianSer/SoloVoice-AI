@@ -27,7 +27,7 @@ internal static class Program
 
     public static int Main(string[] args)
     {
-        string version = "1.0.18";
+        string version = "1.0.19";
         string publishDir = "";
         string packagingDir = "";
         string outputDir = "";
