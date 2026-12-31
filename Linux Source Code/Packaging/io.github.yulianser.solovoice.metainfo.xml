@@ -28,6 +28,11 @@
   </provides>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.0.18" date="2026-12-29">
+      <description>
+        <p>Fixed bottom HUD overlay on Linux X11 and Wayland desktops (including tray mode) and unified crisp vector icons across Windows and Linux.</p>
+      </description>
+    </release>
     <release version="1.0.17" date="2026-12-27">
       <description>
         <p>Initial native Linux release (.deb, .rpm, .AppImage) with PipeWire/PulseAudio virtual microphone and automatic dependency checker.</p>

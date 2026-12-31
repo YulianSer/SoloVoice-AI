@@ -1,3 +1,21 @@
+## What's New in v1.0.18 (EN)
+
+### Fixed & Unified
+* **Linux Bottom HUD Overlay Fix on Wayland, GNOME Mutter, KDE & OpenGL Desktops (`OsdOverlayWindow`):** Rebuilt the Linux bottom OSD notification as a dedicated single-surface 32-bit ARGB X11 `override_redirect` HUD (`XCreateWindow` + CPU vector `RenderTargetBitmap` + `XPutImage` + empty `XShape` `ShapeInput` click-through region + `XRandR` primary monitor positioning, with 24-bit rounded `ShapeBounding` fallback for non-composited X11). Fixes complete invisibility caused by nested OpenGL subwindow `ConfigureNotify` suppression under GNOME Mutter / XWayland and eliminates window-manager focus-stealing suppression when SoloVoice AI is minimized to the system tray.
+* **GNOME / Ubuntu Wayland Global Hotkey Command Registration Fix (`LinuxGlobalHotkeyManager`):** Fixed a `g_variant_parse` command-quoting error when registering custom shortcuts via `gsettings` (`org.gnome.settings-daemon.plugins.media-keys.custom-keybinding`), ensuring global hotkeys reliably trigger mode switching and the bottom OSD popup on GNOME Wayland even when the app is hidden in the system tray or when an AppImage path contains spaces.
+* **Windows 10 Exit Button Missing-Glyph Fix (`⏻`) & 1:1 Cross-Platform Vector Icon Unification:** Replaced all OS-font-dependent Unicode symbols and emoji glyphs (`⏻`, `⚙`, `▾`, `—`, `□`, `✕`, `🎙`, `⚡`, `🧠`, `🎭`, `↻`, `🎧`, `🔴`, `▶`, `↺`, `🌐`, `⌨`, `🎛`, `⬇`, `📋`, and all 12 Voice Changer icons) with crisp `#FFFFFF` monochrome vector `<Path>` geometry and unified button/dropdown templates 1:1 across Windows 10, Windows 11, and Linux across all 26 languages—eliminating the missing-glyph box (`□`) on the top-right Exit button in Windows 10 while keeping all Windows audio, DSP, hotkey, and OSD logic untouched.
+
+---
+
+## Что нового в v1.0.18 (RU)
+
+### Исправлено и приведено к единому стилю
+* **Исправлен нижний HUD-оверлей на Linux (Wayland, GNOME Mutter, KDE и OpenGL-окружения, `OsdOverlayWindow`):** Нижнее всплывающее уведомление на Linux полностью переписано на прямое однослойное 32-битное ARGB-окно X11 с `override_redirect` (`XCreateWindow` + векторный рендер `RenderTargetBitmap` на CPU + `XPutImage` + сквозная для кликов маска `XShape` `ShapeInput` + позиционирование по `XRandR`, а также скруглённая маска `ShapeBounding` для X11 без композитора). Полностью устранена проблема, из-за которой вложенное OpenGL-подокно не получало `ConfigureNotify` в GNOME Mutter / XWayland и оставалось прозрачным, а также гарантирован показ плашки поверх любых окон, когда приложение свёрнуто в системный трей.
+* **Исправлена регистрация глобальных горячих клавиш в GNOME / Ubuntu Wayland (`LinuxGlobalHotkeyManager`):** Устранена ошибка экранирования `g_variant_parse` при записи команды в `gsettings` (`org.gnome.settings-daemon.plugins.media-keys.custom-keybinding`), благодаря чему глобальные комбинации клавиш стабильно переключают режимы и вызывают нижний оверлей в GNOME Wayland даже при свёрнутом в трей окне и при наличии пробелов в пути к `.AppImage`.
+* **Исправлен квадратик (`□`) вместо значка выхода на Windows 10 и приведён к единому виду дизайн всех кнопок и пиктограмм (Windows 10/11 и Linux):** Все зависящие от системных шрифтов символы Unicode и эмодзи (`⏻`, `⚙`, `▾`, `—`, `□`, `✕`, `🎙`, `⚡`, `🧠`, `🎭`, `↻`, `🎧`, `🔴`, `▶`, `↺`, `🌐`, `⌨`, `🎛`, `⬇`, `📋` и все 12 значков модулятора голоса) заменены на идентичную чёткую белую (`#FFFFFF`) векторную графику `<Path>`, а стили кнопок и выпадающих списков полностью выровнены 1-в-1 между Windows 10, Windows 11 и Linux на всех 26 языках без малейшего вмешательства в звуковой движок, горячие клавиши и оверлей Windows.
+
+---
+
 ## What's New in v1.0.17 (EN)
 
 ### Added — Full Native Linux Port (`.deb`, `.rpm`, `.AppImage`)

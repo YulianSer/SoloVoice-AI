@@ -465,7 +465,7 @@ public partial class MainWindow : Window
             string ed = string.IsNullOrWhiteSpace(_audioEngine.VoicemeeterBridge.ConnectedEditionName)
                 ? "Voicemeeter"
                 : _audioEngine.VoicemeeterBridge.ConnectedEditionName;
-            LblVmStatus.Text = Loc.Fmt("vm_stat_active", ed, _settings.VoicemeeterStripNumber);
+            LblVmStatus.Text = "✓ " + StripLeadingIcon(Loc.Fmt("vm_stat_active", ed, _settings.VoicemeeterStripNumber));
         }
         else if (!string.IsNullOrWhiteSpace(_audioEngine.VoicemeeterBridge.LastError) && _settings.UseVoicemeeterSdk)
         {
@@ -570,22 +570,38 @@ public partial class MainWindow : Window
         }
     }
 
+    private static string StripLeadingIcon(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return text;
+
+        int i = 0;
+        while (i < text.Length)
+        {
+            char ch = text[i];
+            if (char.IsLetterOrDigit(ch) || ch == '—' || ch == '-' || ch == '(' || ch == '«' || ch == '„' || ch == '"')
+                break;
+            i++;
+        }
+        return i > 0 && i < text.Length ? text[i..].TrimStart() : text;
+    }
+
     private void ApplyLanguageStrings()
     {
         HeaderVersionText.Text = $"v{GitHubAutoUpdater.CurrentDisplayVersion}";
 
         Title = Loc.Get("win_title");
         HeaderSubtitleText.Text = Loc.Get("hdr_sub");
-        SettingsBtnText.Text = Loc.Get("btn_settings");
-        TrayBtnText.Text = Loc.Get("btn_tray");
-        ExitBtnText.Text = Loc.Get("btn_exit");
+        SettingsBtnText.Text = StripLeadingIcon(Loc.Get("btn_settings"));
+        TrayBtnText.Text = StripLeadingIcon(Loc.Get("btn_tray"));
+        ExitBtnText.Text = StripLeadingIcon(Loc.Get("btn_exit"));
 
         // Settings Modal
-        SettingsModalTitle.Text = Loc.Get("set_title");
-        LblSettingsLangHeader.Text = Loc.Get("set_lang_hdr");
+        SettingsModalTitle.Text = StripLeadingIcon(Loc.Get("set_title"));
+        LblSettingsLangHeader.Text = StripLeadingIcon(Loc.Get("set_lang_hdr"));
         LblSettingsLangDesc.Text = Loc.Get("set_lang_desc");
 
-        LblHotkeysHeader.Text = Loc.Get("hk_hdr");
+        LblHotkeysHeader.Text = StripLeadingIcon(Loc.Get("hk_hdr"));
         LblHotkeysDesc.Text = Loc.Get("hk_desc");
         LblHkToggle.Text = Loc.Get("hk_toggle");
         LblHkMax.Text = Loc.Get("hk_max");
@@ -594,7 +610,7 @@ public partial class MainWindow : Window
         SettingsOsdOverlayCheck.Content = Loc.Get("hk_osd_chk");
         RefreshHotkeyButtonsUi();
 
-        LblVmHeader.Text = Loc.Get("vm_hdr");
+        LblVmHeader.Text = StripLeadingIcon(Loc.Get("vm_hdr"));
         LblVmDesc.Text = Loc.Get("vm_desc");
         SettingsVmEnableCheck.Content = Loc.Get("vm_enable_chk");
         LblVmStrip.Text = Loc.Get("vm_strip_lbl");
@@ -620,12 +636,17 @@ public partial class MainWindow : Window
         LblMeterOutput.Text = Loc.Get("m_out");
 
         // Tabs
-        TabIsolationRadio.Content = Loc.Get("tab_iso");
-        TabVoiceChangerRadio.Content = Loc.Get("tab_vc");
+        TabIsolationRadio.ApplyTemplate();
+        if (TabIsolationRadio.Template.FindName("TabIsoTitleText", TabIsolationRadio) is TextBlock tabIsoTxt)
+            tabIsoTxt.Text = StripLeadingIcon(Loc.Get("tab_iso"));
+
+        TabVoiceChangerRadio.ApplyTemplate();
+        if (TabVoiceChangerRadio.Template.FindName("TabVcTitleText", TabVoiceChangerRadio) is TextBlock tabVcTxt)
+            tabVcTxt.Text = StripLeadingIcon(Loc.Get("tab_vc"));
 
         // Left Column Cards
         LblCardDevices.Text = Loc.Get("dev_title");
-        RefreshDevicesBtn.Content = Loc.Get("btn_refresh");
+        RefreshDevicesBtnText.Text = StripLeadingIcon(Loc.Get("btn_refresh"));
         LblInputMic.Text = Loc.Get("dev_in");
         LblOutputCable.Text = Loc.Get("dev_out");
 
@@ -635,9 +656,9 @@ public partial class MainWindow : Window
         LblCardTest.Text = Loc.Get("test_title");
         LblTestDesc.Text = Loc.Get("test_desc");
         if (!_audioEngine.Processor.IsRecordingAbTest)
-            RecordAbBtn.Content = Loc.Get("btn_rec_test");
-        PlayRawBtn.Content = Loc.Get("btn_play_raw");
-        PlayCleanBtn.Content = Loc.Get("btn_play_clean");
+            RecordAbBtnText.Text = StripLeadingIcon(Loc.Get("btn_rec_test"));
+        PlayRawBtnText.Text = StripLeadingIcon(Loc.Get("btn_play_raw"));
+        PlayCleanBtnText.Text = StripLeadingIcon(Loc.Get("btn_play_clean"));
 
         // Right Column: Presets & Mic Types
         LblRightHeader.Text = Loc.Get("proc_title");
@@ -655,10 +676,10 @@ public partial class MainWindow : Window
         PresetSoftRadio.ToolTip = Loc.Get("pre_soft_exp");
 
         LblMicTypeHeader.Text = Loc.Get("mic_hdr");
-        LblMicHeadset.Text = Loc.Get("mic_headset");
-        LblMicCondenser.Text = Loc.Get("mic_condenser");
-        LblMicDynamic.Text = Loc.Get("mic_dynamic");
-        LblMicLaptop.Text = Loc.Get("mic_laptop");
+        LblMicHeadset.Text = StripLeadingIcon(Loc.Get("mic_headset"));
+        LblMicCondenser.Text = StripLeadingIcon(Loc.Get("mic_condenser"));
+        LblMicDynamic.Text = StripLeadingIcon(Loc.Get("mic_dynamic"));
+        LblMicLaptop.Text = StripLeadingIcon(Loc.Get("mic_laptop"));
 
         // Detailed Setting Descriptions
         LblSliderTse.Text = Loc.Get("sl_tse");
@@ -681,23 +702,23 @@ public partial class MainWindow : Window
 
         // Voice Changer Tab (12 Tuned Default Presets)
         LblVcPresetsHeader.Text = Loc.Get("vc_hdr");
-        ResetVcBtn.Content = Loc.Get("btn_vc_reset");
+        ResetVcBtnText.Text = StripLeadingIcon(Loc.Get("btn_vc_reset"));
 
-        VcTitle1.Text = Loc.Get("vc1_t"); VcSub1.Text = Loc.Get("vc1_s");
-        VcTitle2.Text = Loc.Get("vc2_t"); VcSub2.Text = Loc.Get("vc2_s");
-        VcTitle3.Text = Loc.Get("vc3_t"); VcSub3.Text = Loc.Get("vc3_s");
-        VcTitle4.Text = Loc.Get("vc4_t"); VcSub4.Text = Loc.Get("vc4_s");
-        VcTitle5.Text = Loc.Get("vc5_t"); VcSub5.Text = Loc.Get("vc5_s");
-        VcTitle6.Text = Loc.Get("vc6_t"); VcSub6.Text = Loc.Get("vc6_s");
-        VcTitle7.Text = Loc.Get("vc7_t"); VcSub7.Text = Loc.Get("vc7_s");
-        VcTitle8.Text = Loc.Get("vc8_t"); VcSub8.Text = Loc.Get("vc8_s");
-        VcTitle9.Text = Loc.Get("vc9_t"); VcSub9.Text = Loc.Get("vc9_s");
-        VcTitle10.Text = Loc.Get("vc10_t"); VcSub10.Text = Loc.Get("vc10_s");
-        VcTitle11.Text = Loc.Get("vc11_t"); VcSub11.Text = Loc.Get("vc11_s");
-        VcTitle12.Text = Loc.Get("vc12_t"); VcSub12.Text = Loc.Get("vc12_s");
+        VcTitle1.Text = StripLeadingIcon(Loc.Get("vc1_t")); VcSub1.Text = Loc.Get("vc1_s");
+        VcTitle2.Text = StripLeadingIcon(Loc.Get("vc2_t")); VcSub2.Text = Loc.Get("vc2_s");
+        VcTitle3.Text = StripLeadingIcon(Loc.Get("vc3_t")); VcSub3.Text = Loc.Get("vc3_s");
+        VcTitle4.Text = StripLeadingIcon(Loc.Get("vc4_t")); VcSub4.Text = Loc.Get("vc4_s");
+        VcTitle5.Text = StripLeadingIcon(Loc.Get("vc5_t")); VcSub5.Text = Loc.Get("vc5_s");
+        VcTitle6.Text = StripLeadingIcon(Loc.Get("vc6_t")); VcSub6.Text = Loc.Get("vc6_s");
+        VcTitle7.Text = StripLeadingIcon(Loc.Get("vc7_t")); VcSub7.Text = Loc.Get("vc7_s");
+        VcTitle8.Text = StripLeadingIcon(Loc.Get("vc8_t")); VcSub8.Text = Loc.Get("vc8_s");
+        VcTitle9.Text = StripLeadingIcon(Loc.Get("vc9_t")); VcSub9.Text = Loc.Get("vc9_s");
+        VcTitle10.Text = StripLeadingIcon(Loc.Get("vc10_t")); VcSub10.Text = Loc.Get("vc10_s");
+        VcTitle11.Text = StripLeadingIcon(Loc.Get("vc11_t")); VcSub11.Text = Loc.Get("vc11_s");
+        VcTitle12.Text = StripLeadingIcon(Loc.Get("vc12_t")); VcSub12.Text = Loc.Get("vc12_s");
 
         // Enrollment Modal
-        EnrollModalTitle.Text = Loc.Get("enr_modal_title");
+        EnrollModalTitle.Text = StripLeadingIcon(Loc.Get("enr_modal_title"));
         EnrollModalInstruction.Text = Loc.Get("enr_modal_inst");
         EnrollSamplePassage.Text = Loc.Get("enr_sample_text");
         EnrollProgressStatus.Text = Loc.Get("enr_recording");
@@ -722,9 +743,9 @@ public partial class MainWindow : Window
 
         if (_pendingUpdateInfo != null)
         {
-            HeaderUpdateBtn.Content = _downloadedUpdateExePath != null
+            HeaderUpdateBtnText.Text = StripLeadingIcon(_downloadedUpdateExePath != null
                 ? Loc.Fmt("hdr_btn_inst", _pendingUpdateInfo.DisplayVersion)
-                : Loc.Fmt("hdr_btn_upd", _pendingUpdateInfo.DisplayVersion);
+                : Loc.Fmt("hdr_btn_upd", _pendingUpdateInfo.DisplayVersion));
             PostponeAutoUpdateBtn.Content = Loc.Get("btn_upd_later");
             UpdateNowBtn.Content = Loc.Get("btn_upd_now");
             PopulateUpdateChangelogUi(_pendingUpdateInfo);
@@ -1351,7 +1372,7 @@ public partial class MainWindow : Window
                 : _audioEngine.VoicemeeterBridge.ConnectedEditionName;
             CableStatusCard.Background = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#0F2922"));
             CableStatusCard.BorderBrush = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#10B981"));
-            CableStatusText.Text = Loc.Fmt("vm_cbl_banner", ed, _settings.VoicemeeterStripNumber);
+            CableStatusText.Text = StripLeadingIcon(Loc.Fmt("vm_cbl_banner", ed, _settings.VoicemeeterStripNumber));
             OpenCableWizardBtn.Content = "SDK";
             return;
         }
@@ -1502,13 +1523,13 @@ public partial class MainWindow : Window
 
     private void UpdateMicTypeExplanation()
     {
-        LblMicTypeExplain.Text = _settings.MicType switch
+        LblMicTypeExplain.Text = StripLeadingIcon(_settings.MicType switch
         {
             MicrophoneType.Headset => Loc.Get("mic_exp_headset"),
             MicrophoneType.Dynamic => Loc.Get("mic_exp_dynamic"),
             MicrophoneType.LaptopWebcam => Loc.Get("mic_exp_laptop"),
             _ => Loc.Get("mic_exp_condenser")
-        };
+        });
     }
 
     private void UpdateSliderLabels()
@@ -1525,17 +1546,17 @@ public partial class MainWindow : Window
         EnrollmentStatusText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 255, 255));
         if (!_audioEngine.Processor.TseEngine.IsModelLoaded)
         {
-            EnrollmentStatusText.Text = $"⚠️ {_audioEngine.Processor.TseEngine.ModelDiagnostics}";
+            EnrollmentStatusText.Text = $"⚠ {_audioEngine.Processor.TseEngine.ModelDiagnostics}";
         }
         else if (_enrollment.IsEnrolled)
         {
-            EnrollmentStatusText.Text = Loc.Get("prof_active");
-            EnrollVoiceBtn.Content = Loc.Get("btn_upd_sample");
+            EnrollmentStatusText.Text = "✓ " + StripLeadingIcon(Loc.Get("prof_active"));
+            EnrollVoiceBtnText.Text = StripLeadingIcon(Loc.Get("btn_upd_sample"));
         }
         else
         {
             EnrollmentStatusText.Text = Loc.Get("prof_empty");
-            EnrollVoiceBtn.Content = Loc.Get("btn_rec_sample");
+            EnrollVoiceBtnText.Text = StripLeadingIcon(Loc.Get("btn_rec_sample"));
         }
     }
 
@@ -1820,12 +1841,14 @@ public partial class MainWindow : Window
             float progress = _audioEngine.Processor.AbTestProgress;
             float ab = progress * 100f;
             int remSec = Math.Max(1, (int)Math.Ceiling((1f - progress) * 10f));
-            RecordAbBtn.Content = Loc.Fmt("rec_progress", remSec, ab);
+            RecordAbBtnText.Text = StripLeadingIcon(Loc.Fmt("rec_progress", remSec, ab));
             AbStatusText.Text = Loc.Get("rec_speak");
+            _wasAbRecordingOnUi = true;
         }
-        else if (RecordAbBtn.Content is string rs && rs.StartsWith("⏺"))
+        else if (_wasAbRecordingOnUi)
         {
-            RecordAbBtn.Content = Loc.Get("btn_rec_test");
+            _wasAbRecordingOnUi = false;
+            RecordAbBtnText.Text = StripLeadingIcon(Loc.Get("btn_rec_test"));
             var (raw, clean) = _audioEngine.Processor.GetAbTestBuffers();
             bool has = raw != null && clean != null;
             PlayRawBtn.IsEnabled = has;
@@ -1834,6 +1857,8 @@ public partial class MainWindow : Window
         }
     }
 
+    private bool _wasAbRecordingOnUi;
+
     // --- Window & System Tray Lifecycle ---
 
     private void Window_StateChanged(object sender, EventArgs e)
@@ -1841,7 +1866,8 @@ public partial class MainWindow : Window
         bool isMax = WindowState == WindowState.Maximized;
         RootWindowBorder.Margin = isMax ? new Thickness(7) : new Thickness(0);
         RootWindowBorder.BorderThickness = isMax ? new Thickness(0) : new Thickness(1.2);
-        MaxRestoreBtn.Content = isMax ? "❐" : "□";
+        MaxRestoreBox.Width = isMax ? 9 : 10;
+        MaxRestoreBox.Height = isMax ? 9 : 10;
 
         var chrome = System.Windows.Shell.WindowChrome.GetWindowChrome(this);
         if (chrome != null)
@@ -2254,19 +2280,19 @@ public partial class MainWindow : Window
     {
         if (_audioEngine.MonitorEnabled)
         {
-            string onTxt = Loc.Get("mon_on");
-            MonitorToggleBtn.Content = onTxt;
+            string onTxt = StripLeadingIcon(Loc.Get("mon_on"));
+            MonitorToggleBtnText.Text = onTxt;
             MonitorToggleBtn.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(16, 185, 129));
-            VcMonitorBtn.Content = onTxt;
+            VcMonitorBtnText.Text = onTxt;
             VcMonitorBtn.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(16, 185, 129));
             AbStatusText.Text = Loc.Get("mon_active");
         }
         else
         {
-            string offTxt = Loc.Get("mon_off");
-            MonitorToggleBtn.Content = offTxt;
+            string offTxt = StripLeadingIcon(Loc.Get("mon_off"));
+            MonitorToggleBtnText.Text = offTxt;
             MonitorToggleBtn.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(35, 45, 66));
-            VcMonitorBtn.Content = offTxt;
+            VcMonitorBtnText.Text = offTxt;
             VcMonitorBtn.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(35, 45, 66));
             AbStatusText.Text = "";
         }
@@ -2282,7 +2308,8 @@ public partial class MainWindow : Window
         PlayCleanBtn.IsEnabled = false;
 
         _audioEngine.Processor.StartAbTestRecording(10f);
-        RecordAbBtn.Content = Loc.Fmt("rec_progress", 10, 0f);
+        RecordAbBtnText.Text = StripLeadingIcon(Loc.Fmt("rec_progress", 10, 0f));
+        _wasAbRecordingOnUi = true;
     }
 
     private void PlayRawBtn_Click(object sender, RoutedEventArgs e)
@@ -2291,7 +2318,7 @@ public partial class MainWindow : Window
         if (raw == null) return;
         _audioEngine.MonitorEnabled = false;
         SyncMonitorButtonsVisual();
-        AbStatusText.Text = PlayRawBtn.Content?.ToString() ?? "";
+        AbStatusText.Text = PlayRawBtnText.Text;
         _audioEngine.PlayClipToMonitor(raw);
     }
 
@@ -2301,7 +2328,7 @@ public partial class MainWindow : Window
         if (clean == null) return;
         _audioEngine.MonitorEnabled = false;
         SyncMonitorButtonsVisual();
-        AbStatusText.Text = PlayCleanBtn.Content?.ToString() ?? "";
+        AbStatusText.Text = PlayCleanBtnText.Text;
         _audioEngine.PlayClipToMonitor(clean);
     }
 
@@ -2396,7 +2423,7 @@ public partial class MainWindow : Window
         string notes = GitHubAutoUpdater.FormatReleaseNotesForUi(update.RawReleaseNotes, Loc.CurrentCode);
         if (!string.IsNullOrWhiteSpace(notes))
         {
-            AutoUpdateChangelogHeader.Text = Loc.Fmt("upd_notes_hdr", update.DisplayVersion);
+            AutoUpdateChangelogHeader.Text = StripLeadingIcon(Loc.Fmt("upd_notes_hdr", update.DisplayVersion));
             AutoUpdateChangelogText.Text = notes;
             AutoUpdateChangelogBox.Visibility = Visibility.Visible;
         }
@@ -2423,7 +2450,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            AutoUpdateTitle.Text = Loc.Fmt("upd_prompt_title", update.DisplayVersion);
+            AutoUpdateTitle.Text = StripLeadingIcon(Loc.Fmt("upd_prompt_title", update.DisplayVersion));
             AutoUpdateDesc.Text = Loc.Fmt("upd_prompt_desc", update.DisplayVersion);
 
             AutoUpdateProgressPanel.Visibility = Visibility.Collapsed;
@@ -2436,7 +2463,7 @@ public partial class MainWindow : Window
             else
             {
                 _userPostponedAutoUpdate = true;
-                HeaderUpdateBtn.Content = Loc.Fmt("hdr_btn_upd", update.DisplayVersion);
+                HeaderUpdateBtnText.Text = StripLeadingIcon(Loc.Fmt("hdr_btn_upd", update.DisplayVersion));
                 HeaderUpdateBtn.Visibility = Visibility.Visible;
             }
         }
@@ -2464,7 +2491,7 @@ public partial class MainWindow : Window
         _isDownloadingUpdate = true;
         _userPostponedAutoUpdate = false;
 
-        AutoUpdateTitle.Text = Loc.Fmt("upd_dl_title", update.DisplayVersion);
+        AutoUpdateTitle.Text = StripLeadingIcon(Loc.Fmt("upd_dl_title", update.DisplayVersion));
         AutoUpdateDesc.Text = Loc.Get("upd_dl_desc");
         PopulateUpdateChangelogUi(update);
 
@@ -2497,7 +2524,7 @@ public partial class MainWindow : Window
 
             if (_userPostponedAutoUpdate && _downloadedUpdateExePath == null)
             {
-                HeaderUpdateBtn.Content = $"⬇ v{update.DisplayVersion} ({p.Percent}%)";
+                HeaderUpdateBtnText.Text = $"v{update.DisplayVersion} ({p.Percent}%)";
             }
         });
 
@@ -2515,7 +2542,7 @@ public partial class MainWindow : Window
 
             if (_userPostponedAutoUpdate)
             {
-                HeaderUpdateBtn.Content = Loc.Fmt("hdr_btn_inst", update.DisplayVersion);
+                HeaderUpdateBtnText.Text = StripLeadingIcon(Loc.Fmt("hdr_btn_inst", update.DisplayVersion));
                 HeaderUpdateBtn.Visibility = Visibility.Visible;
                 return;
             }
@@ -2544,9 +2571,9 @@ public partial class MainWindow : Window
         AutoUpdateModal.Visibility = Visibility.Collapsed;
         if (_pendingUpdateInfo != null)
         {
-            HeaderUpdateBtn.Content = _downloadedUpdateExePath != null
+            HeaderUpdateBtnText.Text = StripLeadingIcon(_downloadedUpdateExePath != null
                 ? Loc.Fmt("hdr_btn_inst", _pendingUpdateInfo.DisplayVersion)
-                : Loc.Fmt("hdr_btn_upd", _pendingUpdateInfo.DisplayVersion);
+                : Loc.Fmt("hdr_btn_upd", _pendingUpdateInfo.DisplayVersion));
             HeaderUpdateBtn.Visibility = Visibility.Visible;
         }
     }

@@ -16,6 +16,7 @@ internal static class Program
     private static Socket? _ipcServerSocket;
     private static string _ipcSocketPath = "";
     public static event Action? ExternalActivateRequested;
+    public static event Action? ExternalHideToTrayRequested;
     public static event Action? ExternalGracefulExitRequested;
     public static event Action<HotkeyAction>? ExternalHotkeyRequested;
 
@@ -36,6 +37,12 @@ internal static class Program
             GlobalHotkeyManager.CleanupDesktopCompositorShortcutsStatic();
             var saved = AppStorage.Load();
             AudioDeviceManager.TeardownVirtualMicrophone(saved.Settings.LastRealMicDeviceId ?? saved.Settings.PreferredInputDeviceId);
+            return 0;
+        }
+
+        if (args.Any(a => string.Equals(a, "--hide-tray", StringComparison.OrdinalIgnoreCase)))
+        {
+            SignalExistingInstance("HIDE");
             return 0;
         }
 
@@ -170,6 +177,8 @@ internal static class Program
                             string cmd = Encoding.UTF8.GetString(buf, 0, n).Trim();
                             if (cmd == "ACTIVATE")
                                 ExternalActivateRequested?.Invoke();
+                            else if (cmd == "HIDE")
+                                ExternalHideToTrayRequested?.Invoke();
                             else if (cmd == "EXIT")
                                 ExternalGracefulExitRequested?.Invoke();
                             else if (cmd.StartsWith("HOTKEY:", StringComparison.OrdinalIgnoreCase) &&

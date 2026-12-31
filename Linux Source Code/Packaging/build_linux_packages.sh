@@ -10,7 +10,7 @@ LINUX_SRC_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REPO_ROOT="$(cd "${LINUX_SRC_DIR}/.." && pwd)"
 OUT_DIR="${1:-${REPO_ROOT}/dist-linux}"
 
-VERSION=$(grep -oPm1 '(?<=<Version>)[^<]+' "${LINUX_SRC_DIR}/SoloVoice.Linux.csproj" || echo "1.0.17")
+VERSION=$(grep -oPm1 '(?<=<Version>)[^<]+' "${LINUX_SRC_DIR}/SoloVoice.Linux.csproj" || echo "1.0.18")
 echo "=== Building SoloVoice AI v${VERSION} for Linux (x86_64) ==="
 
 mkdir -p "${OUT_DIR}"

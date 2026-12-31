@@ -147,17 +147,28 @@ public partial class MainWindow : Window
 
     private void SaveConfiguration() => AppStorage.Save(_settings, _enrollment);
 
+    public bool IsPermanentlyClosed => _isCleanedUp;
+
     public void BringToFrontFromExternalLaunch()
     {
-        ShowInTaskbar = true;
-        if (!IsVisible)
-            Show();
-        if (WindowState == WindowState.Minimized)
-            WindowState = WindowState.Normal;
-        Activate();
-        if (!_uiTimer.IsEnabled)
-            _uiTimer.Start();
+        if (_isCleanedUp)
+            return;
+
+        try
+        {
+            ShowInTaskbar = true;
+            if (!IsVisible)
+                Show();
+            if (WindowState == WindowState.Minimized)
+                WindowState = WindowState.Normal;
+            Activate();
+            if (!_uiTimer.IsEnabled)
+                _uiTimer.Start();
+        }
+        catch { }
     }
+
+    public void HideToTrayFromIpc() => HideToSystemTray();
 
     public void ToggleIsolationFromTray()
     {
@@ -506,10 +517,10 @@ public partial class MainWindow : Window
         ExitBtnText.Text = StripLeadingIcon(Loc.Get("btn_exit"));
 
         SettingsModalTitle.Text = StripLeadingIcon(Loc.Get("set_title"));
-        LblSettingsLangHeader.Text = Loc.Get("set_lang_hdr");
+        LblSettingsLangHeader.Text = StripLeadingIcon(Loc.Get("set_lang_hdr"));
         LblSettingsLangDesc.Text = Loc.Get("set_lang_desc");
 
-        LblHotkeysHeader.Text = Loc.Get("hk_hdr");
+        LblHotkeysHeader.Text = StripLeadingIcon(Loc.Get("hk_hdr"));
         LblHotkeysDesc.Text = Loc.Get("hk_desc");
         LblHkToggle.Text = Loc.Get("hk_toggle");
         LblHkMax.Text = Loc.Get("hk_max");
@@ -934,13 +945,13 @@ public partial class MainWindow : Window
 
     private void UpdateMicTypeExplanation()
     {
-        LblMicTypeExplain.Text = _settings.MicType switch
+        LblMicTypeExplain.Text = StripLeadingIcon(_settings.MicType switch
         {
             MicrophoneType.Headset => Loc.Get("mic_exp_headset"),
             MicrophoneType.Dynamic => Loc.Get("mic_exp_dynamic"),
             MicrophoneType.LaptopWebcam => Loc.Get("mic_exp_laptop"),
             _ => Loc.Get("mic_exp_condenser")
-        };
+        });
     }
 
     private void UpdateSliderLabels()
@@ -956,11 +967,11 @@ public partial class MainWindow : Window
     {
         if (!_audioEngine.Processor.TseEngine.IsModelLoaded)
         {
-            EnrollmentStatusText.Text = $"⚠️ {_audioEngine.Processor.TseEngine.ModelDiagnostics}";
+            EnrollmentStatusText.Text = $"⚠ {_audioEngine.Processor.TseEngine.ModelDiagnostics}";
         }
         else if (_enrollment.IsEnrolled)
         {
-            EnrollmentStatusText.Text = "☑ " + StripLeadingIcon(Loc.Get("prof_active"));
+            EnrollmentStatusText.Text = "✓ " + StripLeadingIcon(Loc.Get("prof_active"));
             EnrollVoiceBtnText.Text = StripLeadingIcon(Loc.Get("btn_upd_sample"));
         }
         else
@@ -1134,9 +1145,12 @@ public partial class MainWindow : Window
     {
         if (e.Property == WindowStateProperty)
         {
-            RootWindowBorder.BorderThickness = WindowState == WindowState.Maximized
+            bool isMax = WindowState == WindowState.Maximized;
+            RootWindowBorder.BorderThickness = isMax
                 ? new Thickness(0)
                 : new Thickness(1.2);
+            MaxRestoreBox.Width = isMax ? 9 : 10;
+            MaxRestoreBox.Height = isMax ? 9 : 10;
         }
     }
 
@@ -1202,6 +1216,11 @@ public partial class MainWindow : Window
         }
         CleanupResourcesBeforeExit();
         base.OnClosing(e);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+                desktop.Shutdown(0);
+        });
     }
 
     private void HideToSystemTray()
@@ -1557,8 +1576,8 @@ public partial class MainWindow : Window
         if (allGood)
         {
             VbInstallStatusText.Text = Loc.Pick(
-                "☑ Все системные компоненты Linux установлены, виртуальный микрофон «SoloVoice AI Microphone» активен.",
-                "☑ All Linux system components are installed and 'SoloVoice AI Microphone' is active.");
+                "✓ Все системные компоненты Linux установлены, виртуальный микрофон «SoloVoice AI Microphone» активен.",
+                "✓ All Linux system components are installed and 'SoloVoice AI Microphone' is active.");
         }
         else if (health.HasMissingPackages)
         {
@@ -1677,7 +1696,7 @@ public partial class MainWindow : Window
         string notes = GitHubAutoUpdater.FormatReleaseNotesForUi(update.RawReleaseNotes, Loc.CurrentCode);
         if (!string.IsNullOrWhiteSpace(notes))
         {
-            AutoUpdateChangelogHeader.Text = Loc.Fmt("upd_notes_hdr", update.DisplayVersion);
+            AutoUpdateChangelogHeader.Text = StripLeadingIcon(Loc.Fmt("upd_notes_hdr", update.DisplayVersion));
             AutoUpdateChangelogText.Text = notes;
             AutoUpdateChangelogBox.IsVisible = true;
         }
@@ -1701,7 +1720,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            AutoUpdateTitle.Text = Loc.Fmt("upd_prompt_title", update.DisplayVersion);
+            AutoUpdateTitle.Text = StripLeadingIcon(Loc.Fmt("upd_prompt_title", update.DisplayVersion));
             AutoUpdateDesc.Text = Loc.Fmt("upd_prompt_desc", update.DisplayVersion);
             AutoUpdateProgressPanel.IsVisible = false;
             UpdateNowBtn.IsVisible = true;
@@ -1713,7 +1732,7 @@ public partial class MainWindow : Window
             else
             {
                 _userPostponedAutoUpdate = true;
-                HeaderUpdateBtn.Content = Loc.Fmt("hdr_btn_upd", update.DisplayVersion);
+                HeaderUpdateBtnText.Text = StripLeadingIcon(Loc.Fmt("hdr_btn_upd", update.DisplayVersion));
                 HeaderUpdateBtn.IsVisible = true;
             }
         }
@@ -1736,7 +1755,7 @@ public partial class MainWindow : Window
         _isDownloadingUpdate = true;
         _userPostponedAutoUpdate = false;
 
-        AutoUpdateTitle.Text = Loc.Fmt("upd_dl_title", update.DisplayVersion);
+        AutoUpdateTitle.Text = StripLeadingIcon(Loc.Fmt("upd_dl_title", update.DisplayVersion));
         AutoUpdateDesc.Text = Loc.Get("upd_dl_desc");
         PopulateUpdateChangelogUi(update);
 
@@ -1771,7 +1790,7 @@ public partial class MainWindow : Window
             _downloadedUpdatePkgPath = pkg;
             if (_userPostponedAutoUpdate)
             {
-                HeaderUpdateBtn.Content = Loc.Fmt("hdr_btn_inst", update.DisplayVersion);
+                HeaderUpdateBtnText.Text = StripLeadingIcon(Loc.Fmt("hdr_btn_inst", update.DisplayVersion));
                 HeaderUpdateBtn.IsVisible = true;
                 return;
             }
@@ -1799,9 +1818,9 @@ public partial class MainWindow : Window
         AutoUpdateModal.IsVisible = false;
         if (_pendingUpdateInfo != null)
         {
-            HeaderUpdateBtn.Content = _downloadedUpdatePkgPath != null
+            HeaderUpdateBtnText.Text = StripLeadingIcon(_downloadedUpdatePkgPath != null
                 ? Loc.Fmt("hdr_btn_inst", _pendingUpdateInfo.DisplayVersion)
-                : Loc.Fmt("hdr_btn_upd", _pendingUpdateInfo.DisplayVersion);
+                : Loc.Fmt("hdr_btn_upd", _pendingUpdateInfo.DisplayVersion));
             HeaderUpdateBtn.IsVisible = true;
         }
     }

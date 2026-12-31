@@ -49,11 +49,12 @@
                                     <GradientStop Color="#4F46E5" Offset="1"/>
                                 </LinearGradientBrush>
                             </Border.Background>
-                            <TextBlock Text="🎙" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Path Data="{StaticResource IconStudioMic}" Width="14.5" Height="14.5" Stretch="Uniform" Fill="#FFFFFF"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock Text="SoloVoice AI" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="#FFFFFF"/>
                         <Border Background="#151E30" BorderBrush="#26344F" BorderThickness="1" CornerRadius="6" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="HeaderVersionText" Text="v1.0.17" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                            <TextBlock x:Name="HeaderVersionText" Text="v1.0.18" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
                         </Border>
                         <Border Background="#182235" CornerRadius="6" Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center">
                             <TextBlock x:Name="HeaderSubtitleText" Text="Real-Time AI Voice Isolation" FontSize="11" Foreground="#FFFFFF" Opacity="0.92"/>
@@ -61,7 +62,12 @@
                         <Button x:Name="HeaderUpdateBtn" shell:WindowChrome.IsHitTestVisibleInChrome="True"
                                 Style="{StaticResource PrimaryButtonStyle}" Background="#059669" BorderBrush="#10B981"
                                 Padding="10,4" FontSize="11.5" Margin="10,0,0,0" Visibility="Collapsed"
-                                Content="⬇ Обновить" Click="HeaderUpdateBtn_Click"/>
+                                Click="HeaderUpdateBtn_Click">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconDownload}" Width="12" Height="12" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock x:Name="HeaderUpdateBtnText" Text="Обновить" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
 
                     <!-- Live CPU & Latency Badge -->
@@ -74,23 +80,39 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Settings, Tray & Window Controls -->
+                    <!-- Settings, Tray & Window Controls (Unified Vector Icons — Zero Font Dependency on Win10/Win11/Linux) -->
                     <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button x:Name="SettingsBtn" Style="{StaticResource TitleBarButtonStyle}" Width="Auto" Margin="0,0,6,0"
                                 Click="OpenSettingsBtn_Click">
-                            <TextBlock x:Name="SettingsBtnText" Text="⚙ Настройки" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" Margin="10,0"/>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0">
+                                <Path Data="{StaticResource IconSettingsGear}" Width="13" Height="13" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBlock x:Name="SettingsBtnText" Text="Настройки" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                            </StackPanel>
                         </Button>
                         <Button x:Name="TrayBtn" Style="{StaticResource TitleBarButtonStyle}" Width="Auto" Margin="0,0,4,0"
                                 Click="HideToTrayButton_Click">
-                            <TextBlock x:Name="TrayBtnText" Text="▾ В трей" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" Margin="10,0"/>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0">
+                                <Path Data="{StaticResource IconTrayChevron}" Width="9" Height="9" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                <TextBlock x:Name="TrayBtnText" Text="В трей" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                            </StackPanel>
                         </Button>
                         <Button x:Name="ExitBtn" Style="{StaticResource TitleBarButtonStyle}" Width="Auto" Margin="0,0,6,0"
                                 Click="FullExitButton_Click">
-                            <TextBlock x:Name="ExitBtnText" Text="⏻ Выход" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" Margin="10,0"/>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0">
+                                <Path Data="{StaticResource IconPowerExit}" Width="12.5" Height="12.5" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                <TextBlock x:Name="ExitBtnText" Text="Выход" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                            </StackPanel>
                         </Button>
-                        <Button Style="{StaticResource TitleBarButtonStyle}" Content="—" Click="MinimizeButton_Click"/>
-                        <Button x:Name="MaxRestoreBtn" Style="{StaticResource TitleBarButtonStyle}" Content="□" Click="MaxRestoreButton_Click"/>
-                        <Button Style="{StaticResource TitleBarButtonStyle}" Content="✕" Click="CloseButton_Click"/>
+                        <Button Style="{StaticResource TitleBarButtonStyle}" Click="MinimizeButton_Click">
+                            <Border Width="11" Height="1.4" Background="#FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Button>
+                        <Button x:Name="MaxRestoreBtn" Style="{StaticResource TitleBarButtonStyle}" Click="MaxRestoreButton_Click">
+                            <Border x:Name="MaxRestoreBox" Width="10" Height="10" BorderBrush="#FFFFFF" BorderThickness="1.35" CornerRadius="1"/>
+                        </Button>
+                        <Button Style="{StaticResource TitleBarButtonStyle}" Click="CloseButton_Click">
+                            <Path Data="M 0 0 L 9.5 9.5 M 9.5 0 L 0 9.5" Stroke="#FFFFFF" StrokeThickness="1.4"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Button>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -123,7 +145,8 @@
                                                     <ColumnDefinition Width="*"/>
                                                 </Grid.ColumnDefinitions>
                                                 <Border x:Name="PowerDotWrap" Width="34" Height="34" CornerRadius="17" Background="#10B981" Margin="0,0,12,0">
-                                                    <TextBlock Text="⚡" FontSize="16" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    <Path Data="{StaticResource IconBolt}" Width="14" Height="15" Stretch="Uniform" Fill="#FFFFFF"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Border>
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                     <TextBlock x:Name="MasterTitleText" Text="ИЗОЛЯЦИЯ АКТИВНА" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF"/>
@@ -137,10 +160,14 @@
 
                             <Border Background="#161D2C" BorderBrush="#25324C" BorderThickness="1"
                                     CornerRadius="9" Padding="11,6" Margin="0,8,0,0">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Ellipse x:Name="LiveStateDot" Width="9" Height="9" Fill="#10B981" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="LiveStateText" Text="Готов к работе" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                </StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Ellipse x:Name="LiveStateDot" Grid.Column="0" Width="9" Height="9" Fill="#10B981" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="LiveStateText" Grid.Column="1" Text="Готов к работе" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                </Grid>
                             </Border>
                         </StackPanel>
 
@@ -229,12 +256,15 @@
                             <RadioButton.Template>
                                 <ControlTemplate TargetType="RadioButton">
                                     <Border x:Name="TabBd" Background="Transparent" CornerRadius="8" Padding="18,6">
-                                        <TextBlock x:Name="TabTxt" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF" Opacity="0.8"/>
+                                        <StackPanel x:Name="TabWrap" Orientation="Horizontal" VerticalAlignment="Center" Opacity="0.8">
+                                            <Path Data="{StaticResource IconBrainIso}" Width="14" Height="14" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                            <TextBlock x:Name="TabIsoTitleText" Text="Изоляция голоса" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                        </StackPanel>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsChecked" Value="True">
                                             <Setter TargetName="TabBd" Property="Background" Value="#25314D"/>
-                                            <Setter TargetName="TabTxt" Property="Opacity" Value="1.0"/>
+                                            <Setter TargetName="TabWrap" Property="Opacity" Value="1.0"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -245,8 +275,9 @@
                             <RadioButton.Template>
                                 <ControlTemplate TargetType="RadioButton">
                                     <Border x:Name="TabBd" Background="Transparent" CornerRadius="8" Padding="18,6">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock x:Name="TabTxt" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF" Opacity="0.8"/>
+                                        <StackPanel x:Name="TabWrap" Orientation="Horizontal" VerticalAlignment="Center" Opacity="0.8">
+                                            <Path Data="{StaticResource IconTheaterMasks}" Width="15" Height="14" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                            <TextBlock x:Name="TabVcTitleText" Text="Модулятор голоса" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                             <Border x:Name="VcActivePill" Background="#10B981" CornerRadius="5" Padding="6,1" Margin="8,0,0,0" Visibility="Collapsed">
                                                 <TextBlock x:Name="VcActivePillText" Text="ON" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF"/>
                                             </Border>
@@ -255,7 +286,7 @@
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsChecked" Value="True">
                                             <Setter TargetName="TabBd" Property="Background" Value="#31255A"/>
-                                            <Setter TargetName="TabTxt" Property="Opacity" Value="1.0"/>
+                                            <Setter TargetName="TabWrap" Property="Opacity" Value="1.0"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -280,7 +311,12 @@
                                 <Grid Margin="0,0,0,8">
                                     <TextBlock x:Name="LblCardDevices" Text="Аудиоустройства" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                     <Button x:Name="RefreshDevicesBtn" Style="{StaticResource ModernButtonStyle}" Padding="9,4" FontSize="11.5" HorizontalAlignment="Right"
-                                            Click="RefreshDevicesButton_Click" Content="↻ Обновить"/>
+                                            Click="RefreshDevicesButton_Click">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconRefresh}" Width="11.5" Height="11.5" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                            <TextBlock x:Name="RefreshDevicesBtnText" Text="Обновить" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
                                 </Grid>
 
                                 <TextBlock x:Name="LblInputMic" Text="Входное устройство (микрофон):" FontSize="11.5" Foreground="#FFFFFF" Opacity="0.94" Margin="0,0,0,4"/>
@@ -322,8 +358,12 @@
                                            FontSize="11.5" Foreground="#FFFFFF" Opacity="0.95" TextWrapping="Wrap" Margin="0,0,0,10"/>
 
                                 <Button x:Name="EnrollVoiceBtn" Style="{StaticResource PrimaryButtonStyle}" Padding="12,10" FontSize="13"
-                                        Content="🎙 Записать образец голоса (12 сек)"
-                                        Click="StartVoiceEnrollmentBtn_Click"/>
+                                        Click="StartVoiceEnrollmentBtn_Click">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Data="{StaticResource IconStudioMic}" Width="14" Height="14" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                        <TextBlock x:Name="EnrollVoiceBtnText" Text="Записать образец голоса (12 сек)" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
                             </StackPanel>
                         </Border>
 
@@ -346,11 +386,19 @@
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
                                     <Button x:Name="MonitorToggleBtn" Grid.Column="0" Style="{StaticResource ModernButtonStyle}"
-                                            Padding="8,9" FontSize="12"
-                                            Content="🎧 Прослушивание: ВЫКЛ" Click="MonitorToggleBtn_Click"/>
+                                            Padding="8,9" FontSize="12" Click="MonitorToggleBtn_Click">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconHeadset}" Width="13" Height="13" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <TextBlock x:Name="MonitorToggleBtnText" Text="Прослушивание: ВЫКЛ" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
                                     <Button x:Name="RecordAbBtn" Grid.Column="2" Style="{StaticResource ModernButtonStyle}"
-                                            Padding="8,9" FontSize="12"
-                                            Content="🔴 Записать тест (10 сек)" Click="RecordAbBtn_Click"/>
+                                            Padding="8,9" FontSize="12" Click="RecordAbBtn_Click">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconRecordDot}" Width="12" Height="12" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <TextBlock x:Name="RecordAbBtnText" Text="Записать тест (10 сек)" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
                                 </Grid>
 
                                 <Grid>
@@ -360,9 +408,19 @@
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
                                     <Button x:Name="PlayRawBtn" Grid.Column="0" Style="{StaticResource ModernButtonStyle}" IsEnabled="False"
-                                            Padding="10,8" FontSize="12" Content="▶ Оригинал" Click="PlayRawBtn_Click"/>
+                                            Padding="10,8" FontSize="12" Click="PlayRawBtn_Click">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconPlay}" Width="10" Height="10" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <TextBlock x:Name="PlayRawBtnText" Text="Оригинал" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
                                     <Button x:Name="PlayCleanBtn" Grid.Column="2" Style="{StaticResource ModernButtonStyle}" IsEnabled="False"
-                                            Padding="10,8" FontSize="12" Content="▶ С обработкой" Click="PlayCleanBtn_Click"/>
+                                            Padding="10,8" FontSize="12" Click="PlayCleanBtn_Click">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconPlay}" Width="10" Height="10" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <TextBlock x:Name="PlayCleanBtnText" Text="С обработкой" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -414,16 +472,28 @@
                                     <TextBlock x:Name="LblMicTypeHeader" Text="Тип вашего микрофона (калибровка частот):" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,5"/>
                                     <UniformGrid Columns="4" Margin="-3,0,-3,5">
                                         <RadioButton x:Name="MicHeadsetRadio" GroupName="MicTypeGroup" Style="{StaticResource PresetRadioStyle}" Tag="Headset" Click="MicTypeRadio_Click">
-                                            <TextBlock x:Name="LblMicHeadset" Text="🎧 Гарнитура" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                <Path Data="{StaticResource IconHeadset}" Width="12.5" Height="12.5" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                <TextBlock x:Name="LblMicHeadset" Text="Гарнитура" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                            </StackPanel>
                                         </RadioButton>
                                         <RadioButton x:Name="MicCondenserRadio" GroupName="MicTypeGroup" Style="{StaticResource PresetRadioStyle}" Tag="Condenser" IsChecked="True" Click="MicTypeRadio_Click">
-                                            <TextBlock x:Name="LblMicCondenser" Text="🎙 Конденсаторный" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                <Path Data="{StaticResource IconStudioMic}" Width="12.5" Height="12.5" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                <TextBlock x:Name="LblMicCondenser" Text="Конденсаторный" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                            </StackPanel>
                                         </RadioButton>
                                         <RadioButton x:Name="MicDynamicRadio" GroupName="MicTypeGroup" Style="{StaticResource PresetRadioStyle}" Tag="Dynamic" Click="MicTypeRadio_Click">
-                                            <TextBlock x:Name="LblMicDynamic" Text="🎤 Динамический" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                <Path Data="{StaticResource IconDynamicMic}" Width="12.5" Height="12.5" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                <TextBlock x:Name="LblMicDynamic" Text="Динамический" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                            </StackPanel>
                                         </RadioButton>
                                         <RadioButton x:Name="MicLaptopRadio" GroupName="MicTypeGroup" Style="{StaticResource PresetRadioStyle}" Tag="LaptopWebcam" Click="MicTypeRadio_Click">
-                                            <TextBlock x:Name="LblMicLaptop" Text="💻 Ноутбук / Вебка" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                <Path Data="{StaticResource IconLaptop}" Width="13" Height="12.5" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                <TextBlock x:Name="LblMicLaptop" Text="Ноутбук / Вебка" FontSize="11.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                            </StackPanel>
                                         </RadioButton>
                                     </UniformGrid>
 
@@ -554,7 +624,8 @@
                                     <ControlTemplate TargetType="Button">
                                         <Border x:Name="VcPowerBd" Background="#181F2E" BorderBrush="#475569" BorderThickness="1.5" CornerRadius="11" Padding="16,7">
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <TextBlock Text="🎭" FontSize="20" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                                <Path Data="{StaticResource IconTheaterMasks}" Width="20" Height="19" Stretch="Uniform" Fill="#FFFFFF"
+                                                      Opacity="0.85" VerticalAlignment="Center" Margin="0,0,12,0"/>
                                                 <StackPanel VerticalAlignment="Center">
                                                     <TextBlock x:Name="VcMasterTitle" Text="МОДУЛЯТОР ГОЛОСА: ВЫКЛЮЧЕН" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
                                                     <TextBlock x:Name="VcMasterSub" Text="Выберите любой готовый образ ниже — настройки уже сбалансированы по умолчанию" FontSize="11.5" Foreground="#FFFFFF" Opacity="0.9"/>
@@ -566,98 +637,144 @@
                             </Button>
 
                             <Button x:Name="VcMonitorBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}" Height="52" Padding="16,0" Margin="0,0,10,0"
-                                    Content="🎧 Прослушивание: ВЫКЛ" Click="MonitorToggleBtn_Click"/>
+                                    Click="MonitorToggleBtn_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Data="{StaticResource IconHeadset}" Width="14" Height="14" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                    <TextBlock x:Name="VcMonitorBtnText" Text="Прослушивание: ВЫКЛ" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
 
                             <Button x:Name="ResetVcBtn" Grid.Column="2" Style="{StaticResource ModernButtonStyle}" Height="52" Padding="16,0"
-                                    Content="↺ Обычный голос" Click="ResetVoiceChangerBtn_Click"/>
+                                    Click="ResetVoiceChangerBtn_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Data="{StaticResource IconResetArrow}" Width="13.5" Height="13.5" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                    <TextBlock x:Name="ResetVcBtnText" Text="Обычный голос" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
                         </Grid>
 
                         <TextBlock x:Name="LblVcPresetsHeader" Grid.Row="1"
                                    Text="Выберите готовый голосовой эффект (применяется поверх очищенного голоса в реальном времени):"
                                    FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF" Margin="0,0,0,10"/>
 
-                        <!-- 12 Preset Cards (4x3 Grid) -->
+                        <!-- 12 Preset Cards (4x3 Grid — Unified White Monochrome Vector Silhouettes) -->
                         <UniformGrid Grid.Row="2" Columns="4" Rows="3" Margin="-5,-4">
                             <RadioButton x:Name="VcPresetToughRadio" GroupName="VcPresetGroup" Style="{StaticResource PresetRadioStyle}" Margin="5,5" Tag="DeepToughGuy" Click="VcPresetRadio_Click">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock x:Name="VcTitle1" Text="🧔 Низкий баритон" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Path Data="{StaticResource IconVcBaritone}" Width="15" Height="15" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock x:Name="VcTitle1" Text="Низкий баритон" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    </StackPanel>
                                     <TextBlock x:Name="VcSub1" Text="Глубокий бархатный мужской тембр" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </RadioButton>
 
                             <RadioButton x:Name="VcPresetRadioHost" GroupName="VcPresetGroup" Style="{StaticResource PresetRadioStyle}" Margin="5,5" Tag="RadioHost" Click="VcPresetRadio_Click">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock x:Name="VcTitle2" Text="🎙 Радиоведущий" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Path Data="{StaticResource IconStudioMic}" Width="14.5" Height="14.5" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock x:Name="VcTitle2" Text="Радиоведущий" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    </StackPanel>
                                     <TextBlock x:Name="VcSub2" Text="Тёплый дикторский голос FM-студии" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </RadioButton>
 
                             <RadioButton x:Name="VcPresetDemonRadio" GroupName="VcPresetGroup" Style="{StaticResource PresetRadioStyle}" Margin="5,5" Tag="DemonBoss" Click="VcPresetRadio_Click">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock x:Name="VcTitle3" Text="👹 Повелитель тьмы" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Path Data="{StaticResource IconVcOverlord}" Width="15" Height="15" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock x:Name="VcTitle3" Text="Повелитель тьмы" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    </StackPanel>
                                     <TextBlock x:Name="VcSub3" Text="Демонический бас с суб-октавой" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </RadioButton>
 
                             <RadioButton x:Name="VcPresetChipmunkRadio" GroupName="VcPresetGroup" Style="{StaticResource PresetRadioStyle}" Margin="5,5" Tag="Chipmunk" Click="VcPresetRadio_Click">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock x:Name="VcTitle4" Text="🐿 Бурундук (Гелий)" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Path Data="{StaticResource IconVcChipmunk}" Width="15" Height="15" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock x:Name="VcTitle4" Text="Бурундук (Гелий)" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    </StackPanel>
                                     <TextBlock x:Name="VcSub4" Text="Весёлый мультяшный высокий голос" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </RadioButton>
 
                             <RadioButton x:Name="VcPresetAnimeRadio" GroupName="VcPresetGroup" Style="{StaticResource PresetRadioStyle}" Margin="5,5" Tag="HighAnime" Click="VcPresetRadio_Click">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock x:Name="VcTitle5" Text="🌸 Высокий голос" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Path Data="{StaticResource IconVcFlower}" Width="15" Height="15" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock x:Name="VcTitle5" Text="Высокий голос" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    </StackPanel>
                                     <TextBlock x:Name="VcSub5" Text="Мягкое повышение тона без писка" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </RadioButton>
 
                             <RadioButton x:Name="VcPresetRobotRadio" GroupName="VcPresetGroup" Style="{StaticResource PresetRadioStyle}" Margin="5,5" Tag="CyborgRobot" Click="VcPresetRadio_Click">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock x:Name="VcTitle6" Text="🤖 Киборг-робот" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Path Data="{StaticResource IconVcRobot}" Width="15" Height="15" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock x:Name="VcTitle6" Text="Киборг-робот" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    </StackPanel>
                                     <TextBlock x:Name="VcSub6" Text="Синтетический металлический голос" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </RadioButton>
 
                             <RadioButton x:Name="VcPresetRadioSwat" GroupName="VcPresetGroup" Style="{StaticResource PresetRadioStyle}" Margin="5,5" Tag="SwatRadio" Click="VcPresetRadio_Click">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock x:Name="VcTitle7" Text="📻 Рация спецназа" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Path Data="{StaticResource IconVcWalkie}" Width="15" Height="15" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock x:Name="VcTitle7" Text="Рация спецназа" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    </StackPanel>
                                     <TextBlock x:Name="VcSub7" Text="Тактическая радиосвязь с помехами" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </RadioButton>
 
                             <RadioButton x:Name="VcPresetPhoneRadio" GroupName="VcPresetGroup" Style="{StaticResource PresetRadioStyle}" Margin="5,5" Tag="VintagePhone" Click="VcPresetRadio_Click">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock x:Name="VcTitle8" Text="☎️ Старый телефон" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Path Data="{StaticResource IconVcPhone}" Width="15" Height="15" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock x:Name="VcTitle8" Text="Старый телефон" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    </StackPanel>
                                     <TextBlock x:Name="VcSub8" Text="Звук ретро-трубки из 90-х" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </RadioButton>
 
                             <RadioButton x:Name="VcPresetMegaphoneRadio" GroupName="VcPresetGroup" Style="{StaticResource PresetRadioStyle}" Margin="5,5" Tag="Megaphone" Click="VcPresetRadio_Click">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock x:Name="VcTitle9" Text="📢 Мегафон" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Path Data="{StaticResource IconVcMegaphone}" Width="15" Height="15" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock x:Name="VcTitle9" Text="Мегафон" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    </StackPanel>
                                     <TextBlock x:Name="VcSub9" Text="Уличный громкоговоритель с эхом" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </RadioButton>
 
                             <RadioButton x:Name="VcPresetGiantRadio" GroupName="VcPresetGroup" Style="{StaticResource PresetRadioStyle}" Margin="5,5" Tag="CaveGiant" Click="VcPresetRadio_Click">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock x:Name="VcTitle10" Text="🗿 Великан в пещере" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Path Data="{StaticResource IconVcGiant}" Width="15" Height="15" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock x:Name="VcTitle10" Text="Великан в пещере" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    </StackPanel>
                                     <TextBlock x:Name="VcSub10" Text="Массивный бас и эхо подземелья" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </RadioButton>
 
                             <RadioButton x:Name="VcPresetAlienRadio" GroupName="VcPresetGroup" Style="{StaticResource PresetRadioStyle}" Margin="5,5" Tag="AlienUfo" Click="VcPresetRadio_Click">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock x:Name="VcTitle11" Text="👽 Пришелец" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Path Data="{StaticResource IconVcAlien}" Width="15" Height="15" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock x:Name="VcTitle11" Text="Пришелец" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    </StackPanel>
                                     <TextBlock x:Name="VcSub11" Text="Космическое частотное вибрато НЛО" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </RadioButton>
 
                             <RadioButton x:Name="VcPresetGhostRadio" GroupName="VcPresetGroup" Style="{StaticResource PresetRadioStyle}" Margin="5,5" Tag="GhostHorror" Click="VcPresetRadio_Click">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock x:Name="VcTitle12" Text="👻 Призрак" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Path Data="{StaticResource IconVcGhost}" Width="15" Height="15" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock x:Name="VcTitle12" Text="Призрак" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    </StackPanel>
                                     <TextBlock x:Name="VcSub12" Text="Потусторонний голос с холодным эхом" FontSize="11" Foreground="#FFFFFF" Opacity="0.88" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </RadioButton>
@@ -671,8 +788,11 @@
                 <Border shell:WindowChrome.IsHitTestVisibleInChrome="True" Width="610" VerticalAlignment="Center" HorizontalAlignment="Center"
                         Background="#121722" BorderBrush="#4F46E5" BorderThickness="1.5" CornerRadius="16" Padding="26,24">
                     <StackPanel>
-                        <TextBlock x:Name="EnrollModalTitle" Text="🎙 Создание голосового профиля (12 секунд)"
-                                   FontSize="18" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,8"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <Path Data="{StaticResource IconStudioMic}" Width="17" Height="17" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="EnrollModalTitle" Text="Создание голосового профиля (12 секунд)"
+                                       FontSize="18" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                        </StackPanel>
                         <TextBlock x:Name="EnrollModalInstruction"
                                    Text="Говорите в микрофон в обычном темпе в тихой обстановке. Вы можете рассказать вслух о своих планах на день своими словами или прочитать пример ниже:"
                                    FontSize="12.5" Foreground="#FFFFFF" Opacity="0.92" TextWrapping="Wrap" Margin="0,0,0,14"/>
@@ -710,7 +830,10 @@
                         <Grid Grid.Row="0" Margin="0,0,0,12">
                             <TextBlock x:Name="CableModalHeader" Text="Настройка виртуального аудиокабеля"
                                        FontSize="17.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
-                            <Button Style="{StaticResource TitleBarButtonStyle}" HorizontalAlignment="Right" Content="✕" Click="CloseCableModalBtn_Click"/>
+                            <Button Style="{StaticResource TitleBarButtonStyle}" HorizontalAlignment="Right" Click="CloseCableModalBtn_Click">
+                                <Path Data="M 0 0 L 9.5 9.5 M 9.5 0 L 0 9.5" Stroke="#FFFFFF" StrokeThickness="1.4"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Button>
                         </Grid>
 
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
@@ -783,8 +906,11 @@
                 <Border shell:WindowChrome.IsHitTestVisibleInChrome="True" Width="560" VerticalAlignment="Center" HorizontalAlignment="Center"
                         Background="#121722" BorderBrush="#10B981" BorderThickness="1.5" CornerRadius="16" Padding="24,22">
                     <StackPanel>
-                        <TextBlock x:Name="AutoUpdateTitle" Text="⬇ Доступно обновление SoloVoice AI"
-                                   FontSize="16.5" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,8"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <Path Data="{StaticResource IconDownload}" Width="15.5" Height="15.5" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="AutoUpdateTitle" Text="Доступно обновление SoloVoice AI"
+                                       FontSize="16.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                        </StackPanel>
                         <TextBlock x:Name="AutoUpdateDesc"
                                    Text="На GitHub вышла новая версия программы."
                                    FontSize="12.2" Foreground="#FFFFFF" Opacity="0.93" TextWrapping="Wrap" LineHeight="19" Margin="0,0,0,12"/>
@@ -793,8 +919,11 @@
                         <Border x:Name="AutoUpdateChangelogBox" Visibility="Collapsed"
                                 Background="#0B0F18" BorderBrush="#24324B" BorderThickness="1" CornerRadius="11" Padding="14,11" Margin="0,0,0,16">
                             <StackPanel>
-                                <TextBlock x:Name="AutoUpdateChangelogHeader" Text="📋 Что нового в версии:"
-                                           FontSize="12.2" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,6"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <Path Data="{StaticResource IconClipboard}" Width="13" Height="13" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock x:Name="AutoUpdateChangelogHeader" Text="Что нового в версии:"
+                                               FontSize="12.2" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                </StackPanel>
                                 <ScrollViewer MaxHeight="210" VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
                                     <TextBlock x:Name="AutoUpdateChangelogText"
                                                Text=""
@@ -836,9 +965,15 @@
                         </Grid.RowDefinitions>
 
                         <Grid Grid.Row="0" Margin="0,0,0,12">
-                            <TextBlock x:Name="SettingsModalTitle" Text="⚙ Настройки приложения"
-                                       FontSize="17.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
-                            <Button Style="{StaticResource TitleBarButtonStyle}" HorizontalAlignment="Right" Content="✕" Click="CloseSettingsModalBtn_Click"/>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconSettingsGear}" Width="16" Height="16" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock x:Name="SettingsModalTitle" Text="Настройки приложения"
+                                           FontSize="17.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <Button Style="{StaticResource TitleBarButtonStyle}" HorizontalAlignment="Right" Click="CloseSettingsModalBtn_Click">
+                                <Path Data="M 0 0 L 9.5 9.5 M 9.5 0 L 0 9.5" Stroke="#FFFFFF" StrokeThickness="1.4"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Button>
                         </Grid>
 
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,5,0">
@@ -846,8 +981,11 @@
                                 <!-- Language Selection Card -->
                                 <Border Background="#0D121D" BorderBrush="#4F46E5" BorderThickness="1.2" CornerRadius="12" Padding="15,11" Margin="0,0,0,10">
                                     <StackPanel>
-                                        <TextBlock x:Name="LblSettingsLangHeader" Text="🌐 Язык интерфейса / Language"
-                                                   FontSize="13.2" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,3"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                                            <Path Data="{StaticResource IconGlobe}" Width="14" Height="14" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                            <TextBlock x:Name="LblSettingsLangHeader" Text="Язык интерфейса / Language"
+                                                       FontSize="13.2" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                        </StackPanel>
                                         <TextBlock x:Name="LblSettingsLangDesc" Text="Выберите язык приложения (применяется мгновенно без перезапуска):"
                                                    FontSize="11.2" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap" Margin="0,0,0,8"/>
                                         <ComboBox x:Name="SettingsLangCombo" Style="{StaticResource DarkComboBoxStyle}"
@@ -858,8 +996,11 @@
                                 <!-- Global Hotkeys & Bottom HUD Overlay Card -->
                                 <Border Background="#0D121D" BorderBrush="#312E81" BorderThickness="1.2" CornerRadius="12" Padding="15,11" Margin="0,0,0,10">
                                     <StackPanel>
-                                        <TextBlock x:Name="LblHotkeysHeader" Text="⌨ Комбинации клавиш (Горячие клавиши)"
-                                                   FontSize="13.2" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,3"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                                            <Path Data="{StaticResource IconKeyboard}" Width="15" Height="14" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                            <TextBlock x:Name="LblHotkeysHeader" Text="Комбинации клавиш (Горячие клавиши)"
+                                                       FontSize="13.2" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                        </StackPanel>
                                         <TextBlock x:Name="LblHotkeysDesc"
                                                    Text="Нажмите на кнопку и задайте любую клавишу или сочетание (работают в фоне поверх всех окон). Esc или ✕ — сбросить:"
                                                    FontSize="11" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap" Margin="0,0,0,9"/>
@@ -875,8 +1016,10 @@
                                                        FontSize="11.8" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,8,0" TextWrapping="Wrap"/>
                                             <Button x:Name="HkToggleBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}" Padding="10,6" FontSize="11.5"
                                                     Tag="ToggleIsolation" Content="Не назначено" Click="HotkeyRecordBtn_Click"/>
-                                            <Button Grid.Column="2" Style="{StaticResource ModernButtonStyle}" Padding="0" Width="28" Height="28" FontSize="11" HorizontalAlignment="Right"
-                                                    Tag="ToggleIsolation" Content="✕" Click="HotkeyClearBtn_Click"/>
+                                            <Button Grid.Column="2" Style="{StaticResource ModernButtonStyle}" Padding="0" Width="28" Height="28" HorizontalAlignment="Right"
+                                                    Tag="ToggleIsolation" Click="HotkeyClearBtn_Click">
+                                                <Path Data="M 0 0 L 8 8 M 8 0 L 0 8" Stroke="#FFFFFF" StrokeThickness="1.35" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Button>
                                         </Grid>
 
                                         <!-- Row 2: Maximum Mode -->
@@ -890,8 +1033,10 @@
                                                        FontSize="11.8" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,8,0" TextWrapping="Wrap"/>
                                             <Button x:Name="HkMaxBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}" Padding="10,6" FontSize="11.5"
                                                     Tag="PresetMax" Content="Не назначено" Click="HotkeyRecordBtn_Click"/>
-                                            <Button Grid.Column="2" Style="{StaticResource ModernButtonStyle}" Padding="0" Width="28" Height="28" FontSize="11" HorizontalAlignment="Right"
-                                                    Tag="PresetMax" Content="✕" Click="HotkeyClearBtn_Click"/>
+                                            <Button Grid.Column="2" Style="{StaticResource ModernButtonStyle}" Padding="0" Width="28" Height="28" HorizontalAlignment="Right"
+                                                    Tag="PresetMax" Click="HotkeyClearBtn_Click">
+                                                <Path Data="M 0 0 L 8 8 M 8 0 L 0 8" Stroke="#FFFFFF" StrokeThickness="1.35" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Button>
                                         </Grid>
 
                                         <!-- Row 3: Balanced Mode -->
@@ -905,8 +1050,10 @@
                                                        FontSize="11.8" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,8,0" TextWrapping="Wrap"/>
                                             <Button x:Name="HkBalBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}" Padding="10,6" FontSize="11.5"
                                                     Tag="PresetBalanced" Content="Не назначено" Click="HotkeyRecordBtn_Click"/>
-                                            <Button Grid.Column="2" Style="{StaticResource ModernButtonStyle}" Padding="0" Width="28" Height="28" FontSize="11" HorizontalAlignment="Right"
-                                                    Tag="PresetBalanced" Content="✕" Click="HotkeyClearBtn_Click"/>
+                                            <Button Grid.Column="2" Style="{StaticResource ModernButtonStyle}" Padding="0" Width="28" Height="28" HorizontalAlignment="Right"
+                                                    Tag="PresetBalanced" Click="HotkeyClearBtn_Click">
+                                                <Path Data="M 0 0 L 8 8 M 8 0 L 0 8" Stroke="#FFFFFF" StrokeThickness="1.35" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Button>
                                         </Grid>
 
                                         <!-- Row 4: Gentle Mode -->
@@ -920,8 +1067,10 @@
                                                        FontSize="11.8" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,8,0" TextWrapping="Wrap"/>
                                             <Button x:Name="HkSoftBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}" Padding="10,6" FontSize="11.5"
                                                     Tag="PresetSoft" Content="Не назначено" Click="HotkeyRecordBtn_Click"/>
-                                            <Button Grid.Column="2" Style="{StaticResource ModernButtonStyle}" Padding="0" Width="28" Height="28" FontSize="11" HorizontalAlignment="Right"
-                                                    Tag="PresetSoft" Content="✕" Click="HotkeyClearBtn_Click"/>
+                                            <Button Grid.Column="2" Style="{StaticResource ModernButtonStyle}" Padding="0" Width="28" Height="28" HorizontalAlignment="Right"
+                                                    Tag="PresetSoft" Click="HotkeyClearBtn_Click">
+                                                <Path Data="M 0 0 L 8 8 M 8 0 L 0 8" Stroke="#FFFFFF" StrokeThickness="1.35" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Button>
                                         </Grid>
 
                                         <CheckBox x:Name="SettingsOsdOverlayCheck" IsChecked="True" Foreground="#FFFFFF" FontSize="11.5"
@@ -933,8 +1082,11 @@
                                 <!-- Voicemeeter Audio SDK Direct Integration Card -->
                                 <Border Background="#0D121D" BorderBrush="#0F766E" BorderThickness="1.2" CornerRadius="12" Padding="15,11" Margin="0,0,0,10">
                                     <StackPanel>
-                                        <TextBlock x:Name="LblVmHeader" Text="🎛 Интеграция с Voicemeeter (Voicemeeter Audio SDK)"
-                                                   FontSize="13.2" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,3"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                                            <Path Data="{StaticResource IconSlidersVm}" Width="14" Height="14" Stretch="Uniform" Fill="#FFFFFF" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                            <TextBlock x:Name="LblVmHeader" Text="Интеграция с Voicemeeter (Voicemeeter Audio SDK)"
+                                                       FontSize="13.2" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                        </StackPanel>
                                         <TextBlock x:Name="LblVmDesc"
                                                    Text="Для пользователей Voicemeeter: прямая обработка микрофона прямо внутри микшера через официальный Voicemeeter SDK без VB-Cable:"
                                                    FontSize="11" Foreground="#FFFFFF" Opacity="0.9" TextWrapping="Wrap" Margin="0,0,0,8"/>

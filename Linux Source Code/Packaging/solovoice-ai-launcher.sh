@@ -21,10 +21,32 @@ if ! ls /usr/lib*/libicuuc.so.* /usr/lib/*-linux-gnu/libicuuc.so.* /lib*/libicuu
     fi
 fi
 
+# Sub-3ms Unix domain socket fast-path for GNOME/Wayland global hotkeys (avoids spawning a second .NET runtime)
+if [ "${1:-}" = "--hotkey" ] && [ -n "${2:-}" ]; then
+    SOCK_PATH="${XDG_RUNTIME_DIR:-/tmp}/solovoice_ai_ipc.sock"
+    if [ ! -S "$SOCK_PATH" ]; then
+        SOCK_PATH="/tmp/solovoice_ai_ipc_${USER:-default}.sock"
+    fi
+    if [ -S "$SOCK_PATH" ] && command -v python3 >/dev/null 2>&1; then
+        case "$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')" in
+            toggle|toggleisolation) IPC_CMD="HOTKEY:ToggleIsolation" ;;
+            max|presetmax)          IPC_CMD="HOTKEY:PresetMax" ;;
+            balanced|presetbalanced) IPC_CMD="HOTKEY:PresetBalanced" ;;
+            soft|presetsoft)        IPC_CMD="HOTKEY:PresetSoft" ;;
+            *)                      IPC_CMD="" ;;
+        esac
+        if [ -n "$IPC_CMD" ]; then
+            if python3 -c "import socket,sys; s=socket.socket(socket.AF_UNIX); s.settimeout(0.5); s.connect(sys.argv[1]); s.sendall(sys.argv[2].encode()); s.close()" "$SOCK_PATH" "$IPC_CMD" >/dev/null 2>&1; then
+                exit 0
+            fi
+        fi
+    fi
+fi
+
 # Headless CLI flags bypass GUI pre-flight checks
 for arg in "$@"; do
     case "$arg" in
-        --check|--restore-mic|--export-icons|--hotkey)
+        --check|--restore-mic|--export-icons|--hotkey|--hide-tray)
             exec "$APP_BIN" "$@"
             ;;
     esac

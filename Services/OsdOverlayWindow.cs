@@ -41,9 +41,22 @@ public sealed class OsdOverlayWindow : Window
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
 
+    private static readonly Geometry GeomMic = Geometry.Parse(
+        "M 12 2 A 3.4 3.4 0 0 0 8.6 5.4 V 11.2 A 3.4 3.4 0 0 0 15.4 11.2 V 5.4 A 3.4 3.4 0 0 0 12 2 Z M 5.2 10.6 A 1 1 0 0 1 7.2 10.6 A 4.8 4.8 0 0 0 16.8 10.6 A 1 1 0 0 1 18.8 10.6 A 6.8 6.8 0 0 1 13 17.33 V 20 H 16.2 A 1 1 0 0 1 16.2 22 H 7.8 A 1 1 0 0 1 7.8 20 H 11 V 17.33 A 6.8 6.8 0 0 1 5.2 10.6 Z");
+    private static readonly Geometry GeomPause = Geometry.Parse(
+        "M 6 4 H 10 V 20 H 6 Z M 14 4 H 18 V 20 H 14 Z");
+    private static readonly Geometry GeomBolt = Geometry.Parse(
+        "M 13.5 1.5 L 4.5 13 H 11.2 L 9.5 22.5 L 19.5 10.5 H 12.6 Z");
+    private static readonly Geometry GeomLeaf = Geometry.Parse(
+        "M 19.5 3.5 C 12 3.5 6 7.5 4.5 14.5 C 4.2 16 4.5 17.5 5.2 18.8 L 3 21 L 4.4 22.4 L 6.8 20 C 8.3 20.6 10 20.8 11.8 20.5 C 18.2 19.2 21 12.8 19.5 3.5 Z");
+    private static readonly Geometry GeomMasks = Geometry.Parse(
+        "M 3 3.5 H 13.5 V 10.5 C 13.5 14.1 11.1 16.8 8.25 16.8 C 5.4 16.8 3 14.1 3 10.5 Z M 5.8 7.4 A 1.1 1.1 0 1 0 5.8 9.6 A 1.1 1.1 0 1 0 5.8 7.4 Z M 10.7 7.4 A 1.1 1.1 0 1 0 10.7 9.6 A 1.1 1.1 0 1 0 10.7 7.4 Z M 5.8 11.8 C 6.4 13.3 10.1 13.3 10.7 11.8 Z M 15 7.5 H 21 V 13.8 C 21 17.2 18.8 19.8 16 19.8 C 14.2 19.8 12.7 18.8 11.8 17.2 C 13.8 16.1 15 13.7 15 10.8 Z");
+    private static readonly Geometry GeomWarn = Geometry.Parse(
+        "M 12 2.5 L 22 20.5 H 2 Z M 11 9 V 14.5 H 13 V 9 Z M 11 16.5 V 18.5 H 13 V 16.5 Z");
+
     private readonly Border _pillBorder;
     private readonly Border _iconCircle;
-    private readonly TextBlock _iconText;
+    private readonly System.Windows.Shapes.Path _iconPath;
     private readonly TextBlock _captionText;
     private readonly TextBlock _statusText;
     private readonly TranslateTransform _slideTransform;
@@ -74,11 +87,13 @@ public sealed class OsdOverlayWindow : Window
 
         _slideTransform = new TranslateTransform(0, 0);
 
-        _iconText = new TextBlock
+        _iconPath = new System.Windows.Shapes.Path
         {
-            Text = "🎙",
-            FontSize = 18,
-            Foreground = System.Windows.Media.Brushes.White,
+            Data = GeomMic,
+            Width = 17,
+            Height = 17,
+            Stretch = Stretch.Uniform,
+            Fill = System.Windows.Media.Brushes.White,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -91,7 +106,7 @@ public sealed class OsdOverlayWindow : Window
             Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(16, 185, 129)),
             Margin = new Thickness(0, 0, 13, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Child = _iconText
+            Child = _iconPath
         };
 
         _captionText = new TextBlock
@@ -185,6 +200,17 @@ public sealed class OsdOverlayWindow : Window
         catch { }
     }
 
+    private static Geometry ResolveVectorIcon(string icon)
+    {
+        if (string.IsNullOrEmpty(icon)) return GeomMic;
+        if (icon.Contains("⏸", StringComparison.Ordinal)) return GeomPause;
+        if (icon.Contains("⚡", StringComparison.Ordinal)) return GeomBolt;
+        if (icon.Contains("🍃", StringComparison.Ordinal)) return GeomLeaf;
+        if (icon.Contains("🎭", StringComparison.Ordinal)) return GeomMasks;
+        if (icon.Contains("⚠", StringComparison.Ordinal)) return GeomWarn;
+        return GeomMic;
+    }
+
     public void ShowToast(
         string icon,
         string statusLine,
@@ -207,7 +233,7 @@ public sealed class OsdOverlayWindow : Window
         _pillBorder.Opacity = 1.0;
         _slideTransform.Y = 0.0;
 
-        _iconText.Text = icon;
+        _iconPath.Data = ResolveVectorIcon(icon);
         _statusText.Text = statusLine;
         _iconCircle.Background = new SolidColorBrush(accentColor);
         _pillBorder.BorderBrush = new SolidColorBrush(

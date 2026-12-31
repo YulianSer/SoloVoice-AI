@@ -642,14 +642,27 @@ public sealed unsafe class GlobalHotkeyManager : IDisposable
                 string schemaWithPath = $"org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:{slotPath}";
                 var match = activeBindings.FirstOrDefault(b => b.Action == slot.Action);
 
-                if (match.KeyCode != Key.None)
+                // Only register modifier combinations or dedicated function/navigation/numpad keys in GNOME compositor
+                // so bare typing keys (a..z, 0..9) are never swallowed globally!
+                bool safeCompositorShortcut = match.KeyCode != Key.None &&
+                    (match.Mods != 0 ||
+                     match.KeyCode is (>= Key.F1 and <= Key.F12)
+                         or (>= Key.NumPad0 and <= Key.NumPad9)
+                         or Key.PageUp or Key.PageDown or Key.Insert or Key.Home or Key.End);
+
+                if (safeCompositorShortcut)
                 {
                     string gtkAccel = FormatGtkAccelerator(match.Mods, match.KeyCode);
                     if (!string.IsNullOrEmpty(gtkAccel))
                     {
+                        // IMPORTANT: gsettings parses arguments with g_variant_parse() first — a string starting with '"'
+                        // followed by trailing CLI flags fails with 'expected end of input' and leaves command empty!
+                        // Using an unquoted clean path (or 'sh -c ...' when spaces exist) always starts with '/' or 's'
+                        // and parses as a valid GVariant string 's' 100% of the time.
+                        string gsettingsCmd = BuildSafeGsettingsCommand(selfCmd, slot.CliArg);
                         preservedPaths.Add(slotPath);
                         RunProcessCapture("gsettings", ["set", schemaWithPath, "name", slot.Label]);
-                        RunProcessCapture("gsettings", ["set", schemaWithPath, "command", $"\"{selfCmd}\" --hotkey {slot.CliArg}"]);
+                        RunProcessCapture("gsettings", ["set", schemaWithPath, "command", gsettingsCmd]);
                         RunProcessCapture("gsettings", ["set", schemaWithPath, "binding", gtkAccel]);
                         continue;
                     }
@@ -668,11 +681,24 @@ public sealed unsafe class GlobalHotkeyManager : IDisposable
         catch { }
     }
 
+    private static string BuildSafeGsettingsCommand(string exePath, string hotkeyArg)
+    {
+        bool needsShellQuoting = exePath.Any(ch => char.IsWhiteSpace(ch) || ch is '\'' or '"' or '$' or '&' or ';' or '(' or ')');
+        if (!needsShellQuoting)
+            return $"{exePath} --hotkey {hotkeyArg}";
+
+        string singleQuoteEscaped = exePath.Replace("'", "'\\''", StringComparison.Ordinal);
+        return $"sh -c \"'{singleQuoteEscaped}' --hotkey {hotkeyArg}\"";
+    }
+
     private static string ResolveSelfExecutableForCli()
     {
         string? appImg = Environment.GetEnvironmentVariable("APPIMAGE");
         if (!string.IsNullOrWhiteSpace(appImg) && File.Exists(appImg))
             return appImg;
+
+        if (File.Exists("/usr/bin/solovoice-ai"))
+            return "/usr/bin/solovoice-ai";
 
         if (File.Exists("/opt/solovoice-ai/SoloVoice"))
             return "/opt/solovoice-ai/SoloVoice";
@@ -687,6 +713,7 @@ public sealed unsafe class GlobalHotkeyManager : IDisposable
             >= Key.A and <= Key.Z => ((char)('a' + (key - Key.A))).ToString(),
             >= Key.D0 and <= Key.D9 => ((char)('0' + (key - Key.D0))).ToString(),
             >= Key.F1 and <= Key.F12 => $"F{1 + (key - Key.F1)}",
+            >= Key.NumPad0 and <= Key.NumPad9 => $"KP_{(int)(key - Key.NumPad0)}",
             Key.PageUp => "Page_Up",
             Key.PageDown => "Page_Down",
             Key.Home => "Home",

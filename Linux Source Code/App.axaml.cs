@@ -38,6 +38,9 @@ public partial class App : Application
             Program.ExternalActivateRequested += () =>
                 Dispatcher.UIThread.Post(() => _mainWin?.BringToFrontFromExternalLaunch());
 
+            Program.ExternalHideToTrayRequested += () =>
+                Dispatcher.UIThread.Post(() => _mainWin?.HideToTrayFromIpc());
+
             Program.ExternalGracefulExitRequested += () =>
                 Dispatcher.UIThread.Post(() => _mainWin?.ExitFromExternalInstaller());
 

@@ -223,8 +223,8 @@ public static class LinuxDependencyChecker
         }
 
         return (true, Loc.Pick(
-            "✅ Все компоненты Linux проверены, виртуальный микрофон «SoloVoice AI Microphone» активен!",
-            "✅ All Linux audio components verified — 'SoloVoice AI Microphone' is active!"));
+            "✓ Все компоненты Linux проверены, виртуальный микрофон «SoloVoice AI Microphone» активен!",
+            "✓ All Linux audio components verified — 'SoloVoice AI Microphone' is active!"));
     }
 
     public static void TryStartUserAudioDaemon()
@@ -234,6 +234,10 @@ public static class LinuxDependencyChecker
             if (CommandExists("systemctl"))
             {
                 RunDetached("systemctl", ["--user", "start", "pipewire", "pipewire-pulse", "wireplumber"]);
+            }
+            if (CommandExists("pulseaudio"))
+            {
+                RunDetached("pulseaudio", ["--start"]);
             }
         }
         catch { }
